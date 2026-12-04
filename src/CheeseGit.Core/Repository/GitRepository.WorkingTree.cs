@@ -183,6 +183,23 @@ public sealed partial class GitRepository
             return content.Size > maxBytes ? content with { Bytes = null } : content;
         }, ct);
 
+    /// <summary>Above this, a file's diff offers no hidden lines: holding and splitting it is not worth it.</summary>
+    public const long MaxContextBytes = 16 * 1024 * 1024;
+
+    /// <summary>
+    /// The old side of a text diff, for showing the unchanged lines between and after its hunks.
+    /// Null when there is nothing to expand or it cannot be shown: an added file, a binary file,
+    /// a submodule, an LFS pointer, or a file over <see cref="MaxContextBytes"/>.
+    /// </summary>
+    public Task<ContextSource?> ReadContextAsync(FileDiff diff, CancellationToken ct = default) =>
+        Task.Run(() =>
+        {
+            if (diff.IsBinary || diff.Hunks.Count == 0 || diff.OldBlob is not { } blob) return null;
+            if (diff.OldMode == "160000" || diff.NewMode == "160000" || LfsPointer.IsPointerDiff(diff)) return null;
+            if (this.CatFile.Read(blob, MaxContextBytes) is not ({ Type: "blob" } obj, var size) || size > MaxContextBytes) return null;
+            return ContextSource.Parse(blob, obj.Content);
+        }, ct);
+
     public async Task StageAsync(IEnumerable<GitPath> paths, CancellationToken ct = default)
     {
         var list = paths.ToList();
