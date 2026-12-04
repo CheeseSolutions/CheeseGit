@@ -128,13 +128,20 @@ faster (850 → 180 ms on 100k commits).
   names both blobs, which the image and LFS views read (`ReadDiffSideAsync`).
 - `DiffView` is custom-drawn and virtualized, unified or split, with text selection, line actions for staging, and
   search. A 50k-line diff loads in ~0.6 s.
+- **Hidden lines** come from the old blob (`ReadContextAsync`, `DiffGaps`): lines between hunks are the same on
+  both sides, and the old blob is in the object database for every diff (index, HEAD or parent), unlike a
+  working-tree file, which would also skip the clean filter and autocrlf git applied before diffing. It is read
+  after the diff is shown, so showing a diff waits for nothing more. Expanding is view-only: revealed rows are
+  cells outside the `FileDiff`, so `LineSelection` indices and `PartialPatch` are untouched. `DiffView` keeps them
+  as ranges of old line numbers, which survive a refresh that moves the hunks while the old blob stays.
 - **Line staging** builds a partial patch (`PartialPatch`): within a change block, selected additions go after the
   last selected deletion, so staging, unstaging and discarding the same lines agree.
 - **Syntax highlighting** uses TextMateSharp with the full VS Code grammar set (only 0.8 MB compressed over a curated
   set), mapped to 12 theme categories so colours follow the theme. Grammars load in ~150 ms and tokenize at
   0.2–0.4 ms a line, so diffs tokenize on a background thread and the view repaints every 50 ms. Above 10,000 lines
   there is no colour. Each hunk is tokenized on its own, per side, so a hunk that starts inside a block comment is
-  coloured wrongly. Some grammars are patched on load (`PatchedGrammars`; XML comments).
+  coloured wrongly. Revealed lines are coloured from the whole old file, tokenized once on the first expansion.
+  Some grammars are patched on load (`PatchedGrammars`; XML comments).
 
 ## Askpass
 

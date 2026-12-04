@@ -119,13 +119,29 @@ public sealed class SyntaxHighlighter
     public SyntaxSpan[][] Tokenize(string fileName, IReadOnlyList<string> lines)
     {
         var result = new SyntaxSpan[lines.Count][];
+        if (!this.Tokenize(fileName, lines, result, CancellationToken.None))
+        {
+            for (var i = 0; i < lines.Count; i++) result[i] = Plain(lines[i]);
+        }
+        return result;
+    }
+
+    /// <summary>
+    /// Like <see cref="Tokenize(string, IReadOnlyList{string})"/>, filling <paramref name="into"/> line
+    /// by line so a reader on another thread can draw what is done so far. Returns false, leaving every
+    /// slot null, when the file type has no grammar or the file is too long.
+    /// </summary>
+    public bool Tokenize(string fileName, IReadOnlyList<string> lines, SyntaxSpan[]?[] into, CancellationToken ct)
+    {
         var grammar = lines.Count <= MaxLines ? this.GrammarFor(fileName) : null;
+        if (grammar is null) return false;
         IStateStack? state = null;
         for (var i = 0; i < lines.Count; i++)
         {
-            result[i] = grammar is null ? Plain(lines[i]) : Line(grammar, lines[i], ref state);
+            ct.ThrowIfCancellationRequested();
+            into[i] = this.Line(grammar, lines[i], ref state);
         }
-        return result;
+        return true;
     }
 
     /// <summary>Tokens for every line of a diff, indexed [hunk][line]; see <see cref="TokenizeDiff(FileDiff, SyntaxSpan[][][], CancellationToken)"/>.</summary>

@@ -50,7 +50,7 @@
                    IsVisible="{Binding Diff.HasMessage}" />
         <v:ImageDiffView DataContext="{Binding Diff.Images}" IsVisible="{Binding $parent[UserControl].((vm:ChangeDetailsViewModel)DataContext).Diff.HasImages}" />
         <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" IsVisible="{Binding Diff.ShowDiff}">
-          <c:DiffView Diff="{Binding Diff.Diff}" Split="{Binding Diff.IsSplit}" Interactive="False"
+          <c:DiffView Diff="{Binding Diff.Diff}" Context="{Binding Diff.Context}" Split="{Binding Diff.IsSplit}" Interactive="False"
                       SearchQuery="{Binding Diff.SearchQuery}" CurrentMatch="{Binding Diff.CurrentMatch}"
                       MatchCount="{Binding Diff.MatchCount, Mode=OneWayToSource}" />
         </ScrollViewer>

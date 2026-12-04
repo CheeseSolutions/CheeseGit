@@ -35,6 +35,13 @@ public sealed partial class DiffViewModel(RepoTabViewModel tab, DiffViewMode vie
     public partial FileDiff? Diff { get; private set; }
 
     /// <summary>Why there is nothing to show (binary file, mode change only), or null.</summary>
+    /// <summary>
+    /// The old side of <see cref="Diff"/>, which shows the lines between its hunks on request. Read after
+    /// the diff is shown, so showing a diff waits for nothing more; null when it cannot be expanded.
+    /// </summary>
+    [ObservableProperty]
+    public partial ContextSource? Context { get; private set; }
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasMessage), nameof(ShowDiff), nameof(CanSearch))]
     public partial string? Message { get; private set; }
@@ -231,6 +238,7 @@ public sealed partial class DiffViewModel(RepoTabViewModel tab, DiffViewMode vie
     private void ResetContent()
     {
         this.Diff = null;
+        this.Context = null;
         this.Message = null;
         this.Images = null;
         this.IsLfs = false;
@@ -252,6 +260,7 @@ public sealed partial class DiffViewModel(RepoTabViewModel tab, DiffViewMode vie
         var diff = await tab.ReadAsync("Show diff", repo => loader is not null ? loader(repo) : commit is { } c ? repo.DiffCommitFileAsync(c, path) : repo.DiffFileAsync(path, area));
         if (version != this.loadVersion || diff is null) return;
         if (!force && this.Diff is { } current && SameDiff(current, diff)) return; // Keep the view (and its scroll position) as it is.
+        if (this.Context is { } context && context.Blob != diff.OldBlob) this.Context = null;
         var inStaging = loader is null && commit is null;
         // git diffs an LFS file's pointers: the panel shows the content they point to instead.
         var pointers = LfsPointer.IsPointerDiff(diff);
@@ -290,6 +299,18 @@ public sealed partial class DiffViewModel(RepoTabViewModel tab, DiffViewMode vie
         this.Message = Describe(diff, tab.IsRebasing
             ? "Conflicted file. Keep the version you want, stage it, then continue the rebase in the banner above."
             : "Conflicted file. Choose a version with Resolve conflicts in the banner above.");
+        await this.LoadContextAsync(diff, version);
+    }
+
+    private async Task LoadContextAsync(FileDiff diff, int version)
+    {
+        // Saving the file changes the diff but not its old side (the index): keep what was read.
+        if (this.Context is { } current && current.Blob == diff.OldBlob) return;
+        this.Context = null;
+        if (diff.IsBinary || diff.Hunks.Count == 0 || diff.OldBlob is null) return;
+        // Null (nothing to expand) comes back as a failed read would.
+        var context = await tab.ReadAsync<ContextSource>("Read file for context", async repo => (await repo.ReadContextAsync(diff))!);
+        if (version == this.loadVersion && ReferenceEquals(this.Diff, diff)) this.Context = context;
     }
 
     /// <summary>

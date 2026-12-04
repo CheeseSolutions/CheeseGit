@@ -35,6 +35,13 @@ How each part of the app behaves, and why where it is not obvious. Tests named h
 - A diff whose changed lines mix line endings labels each line `LF` or `CRLF`, so an LF ↔ CRLF change does not look
   like identical lines removed and added.
 - Conflicted files show the working tree against HEAD, so the markers are visible; their lines cannot be staged.
+- **Hidden lines** between hunks and after the last one can be shown, in staging, history and stash alike. A hunk
+  header with hidden lines above it has buttons in its line number gutter: ⌄ shows 20 more lines below the previous
+  hunk, ⌃ 20 more above this one, and a single ↕ shows them all when 20 or fewer are left. Clicking the header
+  shows the whole gap. After the last hunk, an "N more lines" row expands toward the end of the file. Revealed lines
+  are plain context: they can be searched and copied, and staging is unaffected. A refresh keeps them while the
+  old side is the same (saving the file does not reset them; staging it does). There is nothing to expand for
+  added, binary, LFS or submodule diffs, nor for files over 16 MB.
 - **Images** (png, apng, jpg, gif, bmp, webp, ico, wbmp: what Skia decodes): Before and After cards side by side,
   each with dimensions and size, and a line saying what changed. Transparency sits on a checkerboard. Small images
   scale up by a whole factor to about 128 px with nearest-neighbour sampling; large ones shrink to fit. Versions over

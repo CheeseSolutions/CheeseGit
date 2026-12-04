@@ -28,6 +28,9 @@ internal static class Program
     /// <summary>UI zoom in percent for the snapshot (see <c>MainViewModel.UiScaleChoices</c>).</summary>
     public static string? SnapshotScale { get; } = Env("CHEESEGIT_SNAPSHOT_SCALE");
 
+    /// <summary>In snapshot mode, show every line a diff leaves out between and after its hunks.</summary>
+    public static bool SnapshotExpand { get; } = Env("CHEESEGIT_SNAPSHOT_EXPAND") == "1";
+
     /// <summary>In snapshot mode, show diffs side by side.</summary>
     public static bool SnapshotSplit { get; } = Env("CHEESEGIT_SNAPSHOT_SPLIT") == "1";
 

@@ -10,6 +10,7 @@ using Avalonia.Media.TextFormatting;
 using Avalonia.Threading;
 using CheeseGit.App.Syntax;
 using CheeseGit.App.Theming;
+using CheeseGit.App.ViewModels;
 using CheeseGit.Core.Diagnostics;
 using CheeseGit.Core.Diff;
 
@@ -51,6 +52,12 @@ public sealed class DiffView : Control, ILogicalScrollable
     /// <summary>While set, the text is drawn scrambled (problem-report screenshots, see <see cref="Services.ReportCapture"/>).</summary>
     public static readonly StyledProperty<Anonymizer?> AnonymizerProperty = AvaloniaProperty.Register<DiffView, Anonymizer?>(nameof(Anonymizer));
 
+    /// <summary>
+    /// The old side of <see cref="Diff"/>, which lets the lines between hunks be shown. Ignored unless it is
+    /// the diff's old blob; null hides the expand buttons.
+    /// </summary>
+    public static readonly StyledProperty<ContextSource?> ContextProperty = AvaloniaProperty.Register<DiffView, ContextSource?>(nameof(Context));
+
     public static readonly DirectProperty<DiffView, int> MatchCountProperty =
         AvaloniaProperty.RegisterDirect<DiffView, int>(nameof(MatchCount), o => o.MatchCount, (o, v) => o.MatchCount = v);
 
@@ -79,6 +86,10 @@ public sealed class DiffView : Control, ILogicalScrollable
     private ThemeManager? themes;
     private SyntaxSpan[][][]? syntax;
     private CancellationTokenSource? syntaxCancel;
+    private readonly LineRanges revealed = new();
+    private DiffExpansion? expansion;
+    private (ContextSource Source, SyntaxSpan[]?[] Tokens)? contextSyntax;
+    private CancellationTokenSource? contextSyntaxCancel;
 
     static DiffView()
     {
@@ -101,6 +112,12 @@ public sealed class DiffView : Control, ILogicalScrollable
     {
         get => this.GetValue(SplitProperty);
         set => this.SetValue(SplitProperty, value);
+    }
+
+    public ContextSource? Context
+    {
+        get => this.GetValue(ContextProperty);
+        set => this.SetValue(ContextProperty, value);
     }
 
     public bool Interactive
@@ -209,9 +226,19 @@ public sealed class DiffView : Control, ILogicalScrollable
         base.OnPropertyChanged(change);
         if (change.Property == DiffProperty || change.Property == SplitProperty)
         {
-            var oldPath = (change.Property == DiffProperty ? change.OldValue as FileDiff : this.Diff)?.Path;
-            if (change.Property == DiffProperty) this.Highlight();
-            this.Rebuild(keepScroll: change.Property == DiffProperty && oldPath is { } p && this.Diff is { } d && p == d.Path);
+            var oldDiff = change.Property == DiffProperty ? change.OldValue as FileDiff : this.Diff;
+            if (change.Property == DiffProperty)
+            {
+                // What was expanded stays while the old side is the same file: saving it moves the hunks, not the lines.
+                if (oldDiff?.Path != this.Diff?.Path || oldDiff?.OldBlob != this.Diff?.OldBlob) this.revealed.Clear();
+                this.Highlight();
+            }
+            this.Rebuild(keepScroll: change.Property == DiffProperty && oldDiff?.Path is { } p && this.Diff is { } d && p == d.Path);
+        }
+        else if (change.Property == ContextProperty)
+        {
+            this.Rebuild(keepScroll: true);
+            if (Program.SnapshotPath is not null && Program.SnapshotExpand) this.ExpandAll();
         }
         else if (change.Property == SearchQueryProperty)
         {
@@ -241,7 +268,7 @@ public sealed class DiffView : Control, ILogicalScrollable
     /// </summary>
     internal string Shown(DiffCell cell)
     {
-        if (this.Anonymizer is not { } anonymizer) return cell.Text;
+        if (this.Anonymizer is not { } anonymizer || cell.Kind == CellKind.Expander) return cell.Text;
         if (cell.Kind == CellKind.Hunk && cell.Text.StartsWith("@@", StringComparison.Ordinal))
         {
             var end = cell.Text.IndexOf("@@", 2, StringComparison.Ordinal);
@@ -256,7 +283,9 @@ public sealed class DiffView : Control, ILogicalScrollable
         this.hover = default;
         var diff = this.Diff;
         var oldRows = this.rows;
-        this.rows = diff is null ? [] : this.Split ? DiffRows.Split(diff) : DiffRows.Unified(diff);
+        this.expansion = diff is { IsBinary: false } && this.Context is { } context && context.Blob == diff.OldBlob ? new DiffExpansion(diff, context, this.revealed) : null;
+        this.rows = diff is null ? [] : this.Split ? DiffRows.Split(diff, this.expansion) : DiffRows.Unified(diff, this.expansion);
+        if (this.expansion is { } shown && !this.revealed.IsEmpty) this.HighlightContext(shown.Source);
         // Every repository refresh re-reads the diff, so any file saved in the repository would drop the selection, even mid-drag.
         if (!keepScroll || !this.SelectionUnchanged(oldRows)) this.selection = null;
         this.maxChars = 0;
@@ -273,7 +302,7 @@ public sealed class DiffView : Control, ILogicalScrollable
 
         void Measure(DiffCell cell)
         {
-            if (cell.Kind != CellKind.Hunk) this.maxChars = Math.Max(this.maxChars, cell.Text.Length + (cell.NoNewlineAtEnd ? 2 : 0) + (cell.LineEnding is { } eol ? eol.Length + 1 : 0));
+            if (!cell.IsLabel) this.maxChars = Math.Max(this.maxChars, cell.Text.Length + (cell.NoNewlineAtEnd ? 2 : 0) + (cell.LineEnding is { } eol ? eol.Length + 1 : 0));
             this.maxLineNumber = Math.Max(this.maxLineNumber, Math.Max(cell.OldNumber, cell.NewNumber));
         }
     }
@@ -306,9 +335,9 @@ public sealed class DiffView : Control, ILogicalScrollable
         this.SyntaxProgress(tokens);
     }
 
-    private void SyntaxProgress(SyntaxSpan[][][] tokens)
+    private void SyntaxProgress(object tokens)
     {
-        if (!ReferenceEquals(tokens, this.syntax)) return;
+        if (!ReferenceEquals(tokens, this.syntax) && !(this.contextSyntax is var (_, context) && ReferenceEquals(tokens, context))) return;
         this.textCache.Clear();
         this.InvalidateVisual();
     }
@@ -364,7 +393,7 @@ public sealed class DiffView : Control, ILogicalScrollable
 
         void Find(int row, int side, DiffCell cell)
         {
-            if (cell.Kind is CellKind.Hunk or CellKind.Empty) return;
+            if (cell.IsLabel || cell.Kind == CellKind.Empty) return;
             var at = 0;
             while ((at = cell.Text.IndexOf(query, at, StringComparison.OrdinalIgnoreCase)) >= 0)
             {
@@ -439,7 +468,7 @@ public sealed class DiffView : Control, ILogicalScrollable
         // Background: hunk header, addition, deletion, or the hovered action target.
         IBrush? background = cell.Kind switch
         {
-            CellKind.Hunk => this.Res("AccentSoft"),
+            CellKind.Hunk or CellKind.Expander => this.Res("AccentSoft"),
             CellKind.Addition => this.Res("SuccessSoft"),
             CellKind.Deletion => this.Res("DangerSoft"),
             CellKind.Empty => this.Res("BgSurface"),
@@ -457,11 +486,19 @@ public sealed class DiffView : Control, ILogicalScrollable
 
         var textY = y + (RowHeight - FontSize * 1.3) / 2;
 
-        if (cell.Kind == CellKind.Hunk)
+        if (cell.IsLabel)
         {
             if (side == 1) return; // The header spans both sides; drawn once.
-            var headerX = x0 + this.ActionsWidth + 8;
-            if (this.Interactive) this.DrawGlyph(context, discard ? "✕" : this.Staged ? "↑" : "↓", x0, y, ActionCellWidth * 2, this.hover.Target == HoverTarget.Hunk && this.hover.Row == r, discard);
+            if (this.Interactive && cell.Kind == CellKind.Hunk)
+            {
+                this.DrawGlyph(context, discard ? "✕" : this.Staged ? "↑" : "↓", x0, y, ActionCellWidth * 2, this.hover.Target == HoverTarget.Hunk && this.hover.Row == r, discard);
+            }
+            foreach (var (direction, button) in this.ExpandButtons(cell))
+            {
+                var hovered = this.hover.Row == r && this.hover.Target == HoverTarget.Expand && this.hover.Side == (int)direction;
+                this.DrawExpand(context, direction, button.Translate(new Vector(x0, y)), hovered);
+            }
+            var headerX = x0 + (this.expansion is null ? this.ActionsWidth : this.ExpandRight) + 8;
             context.DrawText(this.Format(this.Shown(cell), this.Res("FgMuted"), UiFont, 11.5), new Point(headerX, y + (RowHeight - 11.5 * 1.3) / 2));
             return;
         }
@@ -500,7 +537,7 @@ public sealed class DiffView : Control, ILogicalScrollable
     {
         var row = this.rows[r];
         var cell = side == 0 ? row.Left : row.Right!;
-        if (cell.Kind is CellKind.Empty or CellKind.Hunk) return;
+        if (cell.IsLabel || cell.Kind == CellKind.Empty) return;
         var textY = r * RowHeight - this.offset.Y + (RowHeight - FontSize * 1.3) / 2;
         var origin = new Point(contentX + 8 - this.offset.X, textY);
         var text = this.CachedText(r, side, cell);
@@ -567,6 +604,55 @@ public sealed class DiffView : Control, ILogicalScrollable
         context.DrawText(text, new Point(x + (width - text.WidthIncludingTrailingWhitespace) / 2, y + (RowHeight - text.Height) / 2));
     }
 
+    /// <summary>Where the expand buttons end: past the line number gutter, so the label after them lines up with the text.</summary>
+    private double ExpandRight => this.GutterWidth;
+
+    /// <summary>
+    /// The expand buttons of a hunk header or the expander row, relative to the row, in the line number
+    /// gutter: ⌄ (down from the previous hunk) on the left, ⌃ (up from this hunk) on the right, or one
+    /// button over both when a single step would show the whole gap.
+    /// </summary>
+    private IEnumerable<(ExpandDirection Direction, Rect Bounds)> ExpandButtons(DiffCell cell)
+    {
+        if (cell.Gap is not { } gap) yield break;
+        var left = this.ActionsWidth;
+        var width = this.ExpandRight - left;
+        var half = width / 2;
+        var first = gap.Before == 0;
+        var last = cell.Kind == CellKind.Expander;
+        if (!first && !last && cell.Hidden <= DiffExpansion.Step)
+        {
+            yield return (ExpandDirection.All, new Rect(left, 0, width, RowHeight));
+            yield break;
+        }
+        if (!first) yield return (ExpandDirection.Down, new Rect(left, 0, half, RowHeight));
+        if (!last) yield return (ExpandDirection.Up, new Rect(left + half, 0, width - half, RowHeight));
+    }
+
+    private void DrawExpand(DrawingContext context, ExpandDirection direction, Rect bounds, bool hovered)
+    {
+        if (hovered) context.FillRectangle(this.Res("AccentMedium"), bounds);
+        var pen = new Pen(hovered ? this.Res("Fg") : this.Res("FgMuted"), 1.5, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
+        var c = bounds.Center;
+        // Drawn rather than typed: the UI font has no chevrons, and ↑/↓ already mean unstage/stage on this row.
+        if (direction != ExpandDirection.Up) Chevron(c.Y + (direction == ExpandDirection.All ? 4.5 : 0), down: true);
+        if (direction != ExpandDirection.Down) Chevron(c.Y - (direction == ExpandDirection.All ? 4.5 : 0), down: false);
+
+        void Chevron(double y, bool down)
+        {
+            var d = down ? 2 : -2;
+            var geometry = new StreamGeometry();
+            using (var g = geometry.Open())
+            {
+                g.BeginFigure(new Point(c.X - 4, y - d), false);
+                g.LineTo(new Point(c.X, y + d));
+                g.LineTo(new Point(c.X + 4, y - d));
+                g.EndFigure(false);
+            }
+            context.DrawGeometry(null, pen, geometry);
+        }
+    }
+
     private void DrawNumber(DrawingContext context, int n, double x, double y, IBrush brush)
     {
         if (n <= 0) return;
@@ -580,13 +666,13 @@ public sealed class DiffView : Control, ILogicalScrollable
         // Bounded: the visible rows of a few screens.
         if (this.textCache.Count > 4000) this.textCache.Clear();
         text = this.Format(this.Shown(cell), this.Res("Fg"), Mono, FontSize);
-        if (this.syntax is { } syntax && cell.Hunk < syntax.Length && cell.Line >= 0 && cell.Line < syntax[cell.Hunk].Length)
+        var spans = cell.Revealed
+            ? this.contextSyntax is var (source, tokens) && ReferenceEquals(source, this.expansion?.Source) && cell.OldNumber <= tokens.Length ? tokens[cell.OldNumber - 1] : null
+            : this.syntax is { } syntax && cell.Hunk >= 0 && cell.Hunk < syntax.Length && cell.Line >= 0 && cell.Line < syntax[cell.Hunk].Length ? syntax[cell.Hunk][cell.Line] : null;
+        foreach (var span in spans ?? [])
         {
-            foreach (var span in syntax[cell.Hunk][cell.Line] ?? [])
-            {
-                if (span.Category == SyntaxCategory.Plain || span.Start + span.Length > cell.Text.Length) continue;
-                text.SetForegroundBrush(this.Res(ThemeManager.SyntaxKeys[(int)span.Category - 1]), span.Start, span.Length);
-            }
+            if (span.Category == SyntaxCategory.Plain || span.Start + span.Length > cell.Text.Length) continue;
+            text.SetForegroundBrush(this.Res(ThemeManager.SyntaxKeys[(int)span.Category - 1]), span.Start, span.Length);
         }
         this.textCache[(row, side)] = text;
         return text;
@@ -604,6 +690,9 @@ public sealed class DiffView : Control, ILogicalScrollable
         Group,
         Line,
         Text,
+
+        /// <summary>An expand button or a gap's label; <see cref="Hover.Side"/> holds the <see cref="ExpandDirection"/>.</summary>
+        Expand,
     }
 
     private readonly record struct Hover(HoverTarget Target, int Row, int Side)
@@ -618,7 +707,7 @@ public sealed class DiffView : Control, ILogicalScrollable
         (a.Row, a.Column).CompareTo((b.Row, b.Column)) <= 0 ? (a, b) : (b, a);
 
     /// <summary>Hunk headers and the blank cells of split rows are not text: a selection passes over them.</summary>
-    private static string SelectableText(DiffCell cell) => cell.Kind is CellKind.Hunk or CellKind.Empty ? "" : cell.Text;
+    private static string SelectableText(DiffCell cell) => cell.IsLabel || cell.Kind == CellKind.Empty ? "" : cell.Text;
 
     private DiffCell CellAt(int row, int side) => side == 0 ? this.rows[row].Left : this.rows[row].Right!;
 
@@ -711,6 +800,18 @@ public sealed class DiffView : Control, ILogicalScrollable
         var x = side == 1 ? p.X - half - 1 : p.X;
         var row = this.rows[r];
         var cell = side == 0 ? row.Left : row.Right!;
+        if (cell.IsLabel && cell.Gap is not null && p.X >= this.ActionsWidth)
+        {
+            // Spanning both sides, so the buttons are on the left whichever half the pointer is in.
+            foreach (var (direction, bounds) in this.ExpandButtons(cell))
+            {
+                if (p.X >= bounds.Left && p.X < bounds.Right) return new Hover(HoverTarget.Expand, r, (int)direction);
+            }
+            // The label itself shows the whole gap.
+            if (p.X >= this.ExpandRight) return new Hover(HoverTarget.Expand, r, (int)ExpandDirection.All);
+            return new Hover(HoverTarget.None, r, 0);
+        }
+        if (cell.Kind == CellKind.Expander) return new Hover(HoverTarget.None, r, 0);
         if (this.Interactive && x < this.ActionsWidth)
         {
             if (cell.Kind == CellKind.Hunk) return new Hover(HoverTarget.Hunk, r, 0);
@@ -748,8 +849,9 @@ public sealed class DiffView : Control, ILogicalScrollable
     {
         if (value == this.hover) return;
         this.hover = value;
-        this.Cursor = value.Target is HoverTarget.Hunk or HoverTarget.Group or HoverTarget.Line ? new Cursor(StandardCursorType.Hand)
+        this.Cursor = value.Target is HoverTarget.Hunk or HoverTarget.Group or HoverTarget.Line or HoverTarget.Expand ? new Cursor(StandardCursorType.Hand)
             : value.Target == HoverTarget.Text ? new Cursor(StandardCursorType.Ibeam) : Cursor.Default;
+        ToolTip.SetTip(this, value.Target == HoverTarget.Expand ? ExpandTip(this.rows[value.Row].Left, (ExpandDirection)value.Side) : null);
         this.InvalidateVisual();
     }
 
@@ -768,6 +870,12 @@ public sealed class DiffView : Control, ILogicalScrollable
         this.Focus();
         var hit = this.HitTest(point.Position);
         var discard = (e.KeyModifiers & KeyModifiers.Shift) != 0;
+        if (hit.Target == HoverTarget.Expand)
+        {
+            this.Expand(hit.Row, (ExpandDirection)hit.Side);
+            e.Handled = true;
+            return;
+        }
         if (hit.Target is HoverTarget.Hunk or HoverTarget.Group or HoverTarget.Line && this.Diff is { } diff)
         {
             var selections = this.SelectionsFor(hit, diff);
@@ -887,11 +995,79 @@ public sealed class DiffView : Control, ILogicalScrollable
         for (var r = start.Row; r <= end.Row && r < this.rows.Count; r++)
         {
             var cell = this.CellAt(r, sel.Side);
-            if (cell.Kind is CellKind.Hunk or CellKind.Empty || this.SelectedColumns(r, sel.Side, cell) is not { } range) continue;
+            if (cell.IsLabel || cell.Kind == CellKind.Empty || this.SelectedColumns(r, sel.Side, cell) is not { } range) continue;
             sb.Append(cell.Text, range.From, range.To - range.From);
             if (range.Continues) sb.Append('\n');
         }
         return sb.Length == 0 ? null : sb.ToString();
+    }
+
+    private static string ExpandTip(DiffCell cell, ExpandDirection direction)
+    {
+        var lines = direction == ExpandDirection.All ? cell.Hidden : Math.Min(cell.Hidden, DiffExpansion.Step);
+        var count = lines == 1 ? "1 line" : $"{lines} lines";
+        return direction switch
+        {
+            ExpandDirection.Down => $"Show {count} below",
+            ExpandDirection.Up => $"Show {count} above",
+            _ => cell.Kind == CellKind.Expander ? $"Show the remaining {count}" : $"Show the {count} hidden here",
+        };
+    }
+
+    /// <summary>Shows hidden lines of the gap on row <paramref name="row"/>'s header or expander.</summary>
+    public void Expand(int row, ExpandDirection direction)
+    {
+        if (this.expansion is not { } expansion || this.rows[row].Left.Gap is not { } gap) return;
+        var (top, bottom) = expansion.Shown(gap);
+        var from = gap.OldStart + top;
+        var to = gap.OldEnd - bottom;
+        switch (direction)
+        {
+            case ExpandDirection.Down:
+                this.revealed.Add(from, Math.Min(to, from + DiffExpansion.Step - 1));
+                break;
+            case ExpandDirection.Up:
+                this.revealed.Add(Math.Max(from, to - DiffExpansion.Step + 1), to);
+                break;
+            default:
+                this.revealed.Add(from, to);
+                break;
+        }
+        this.Rebuild(keepScroll: true);
+    }
+
+    /// <summary>Shows every hidden line (<c>CHEESEGIT_SNAPSHOT_EXPAND</c>, tests).</summary>
+    public void ExpandAll()
+    {
+        if (this.expansion is not { } expansion) return;
+        foreach (var gap in expansion.Gaps) this.revealed.Add(gap.OldStart, gap.OldEnd);
+        this.Rebuild(keepScroll: true);
+    }
+
+    // Revealed lines are coloured from the whole old file, tokenized once on the first expansion: unlike a
+    // hunk, a revealed block knows whether it starts inside a comment.
+    private async void HighlightContext(ContextSource source)
+    {
+        if (this.contextSyntax is var (current, _) && ReferenceEquals(current, source) || this.Diff is not { } diff) return;
+        this.contextSyntaxCancel?.Cancel();
+        var cancel = this.contextSyntaxCancel = new CancellationTokenSource();
+        var tokens = new SyntaxSpan[]?[source.Lines.Count];
+        this.contextSyntax = (source, tokens);
+        var name = DisplayText.Name(diff.Path);
+        var timer = new DispatcherTimer(TimeSpan.FromMilliseconds(50), DispatcherPriority.Background, (_, _) => this.SyntaxProgress(tokens));
+        timer.Start();
+        try
+        {
+            await Task.Run(() => SyntaxHighlighter.Shared.Tokenize(name, [.. source.Lines.Select(l => DiffRows.ToDisplay(l).Text)], tokens, cancel.Token), cancel.Token);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        finally
+        {
+            timer.Stop();
+        }
+        this.SyntaxProgress(tokens);
     }
 
     private List<LineSelection> SelectionsFor(Hover hit, FileDiff diff)
