@@ -151,6 +151,20 @@ public class DiffExpandTests
     }
 
     [AvaloniaFact]
+    public void Scrolled_to_the_end_the_end_row_clears_the_bottom_edge()
+    {
+        var view = new DiffView { Diff = Sample(), Context = Source() };
+        var window = new Window { Width = 900, Height = 120, Content = new ScrollViewer { Content = view } };
+        window.Show();
+        window.UpdateLayout();
+        view.Offset = new Vector(0, double.MaxValue);
+        window.UpdateLayout();
+        var endBottom = view.Rows.Count * DiffView.RowHeight - view.Offset.Y;
+        Assert.True(view.Bounds.Height - endBottom >= DiffView.RowHeight, $"the end row ends {view.Bounds.Height - endBottom} px above the bottom");
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void Line_actions_stage_the_same_lines_after_expanding()
     {
         var (window, view) = Show(Sample(), Source(), interactive: true);

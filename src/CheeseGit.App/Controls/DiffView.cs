@@ -354,7 +354,9 @@ public sealed class DiffView : Control, ILogicalScrollable
 
     private void UpdateExtent()
     {
-        var height = this.rows.Count * RowHeight;
+        // A row of space after the last one: the horizontal scrollbar overlays the bottom edge and grows as the
+        // pointer nears it, which made the "N more lines" row there hard to click.
+        var height = this.rows.Count == 0 ? 0 : (this.rows.Count + 1) * RowHeight;
         var contentWidth = this.maxChars * this.charWidth + 24;
         var available = this.Split ? this.viewport.Width / 2 - this.GutterWidth : this.viewport.Width - this.GutterWidth;
         var width = this.viewport.Width + Math.Max(0, contentWidth - available);
