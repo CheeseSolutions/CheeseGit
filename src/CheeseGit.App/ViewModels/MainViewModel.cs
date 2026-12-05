@@ -355,12 +355,26 @@ public sealed partial class MainViewModel : ObservableObject, IAppShell, IDispos
     public partial DesktopEntryStatus DesktopEntryStatus { get; private set; }
 
     /// <summary>The options menu offers it while the launcher lacks this AppImage.</summary>
-    public bool CanRegisterDesktopEntry => this.DesktopEntryStatus is DesktopEntryStatus.Missing or DesktopEntryStatus.Stale;
+    public bool CanRegisterDesktopEntry => this.DesktopEntryStatus is DesktopEntryStatus.Missing or DesktopEntryStatus.Stale or DesktopEntryStatus.Outdated;
 
     /// <summary>On start: an AppImage that is not in the launcher asks once (until dismissed).</summary>
     public void CheckDesktopEntry()
     {
         this.DesktopEntryStatus = DesktopEntry.Check(this.AppImagePath, this.DataHome);
+        if (this.DesktopEntryStatus == DesktopEntryStatus.Outdated && this.AppImagePath is { } appImage)
+        {
+            // Our own entry for this file, from an older version (e.g. the app id up to 0.8.2): bring it up to date
+            // quietly, or the launcher no longer matches the windows to it. If that fails, the menu still offers it.
+            try
+            {
+                DesktopEntry.Register(appImage, this.DataHome, IconPng());
+                this.DesktopEntryStatus = DesktopEntry.Check(appImage, this.DataHome);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+            }
+            return;
+        }
         if (!this.CanRegisterDesktopEntry || this.Settings.DesktopEntryDismissed) return;
         var (message, label) = this.DesktopEntryStatus == DesktopEntryStatus.Missing
             ? ("Add CheeseGit to your applications menu?", "Add")
@@ -372,16 +386,21 @@ public sealed partial class MainViewModel : ObservableObject, IAppShell, IDispos
         });
     }
 
+    private static byte[] IconPng()
+    {
+        using var icon = Avalonia.Platform.AssetLoader.Open(new Uri("avares://CheeseGit/Assets/icon.png"));
+        using var bytes = new MemoryStream();
+        icon.CopyTo(bytes);
+        return bytes.ToArray();
+    }
+
     [RelayCommand]
     private void RegisterDesktopEntry()
     {
         if (this.AppImagePath is not { } appImage) return;
         try
         {
-            using var icon = Avalonia.Platform.AssetLoader.Open(new Uri("avares://CheeseGit/Assets/icon.png"));
-            using var bytes = new MemoryStream();
-            icon.CopyTo(bytes);
-            DesktopEntry.Register(appImage, this.DataHome, bytes.ToArray());
+            DesktopEntry.Register(appImage, this.DataHome, IconPng());
             this.DesktopEntryStatus = DesktopEntry.Check(appImage, this.DataHome);
             this.ShowInfo("CheeseGit is in your applications menu.");
         }

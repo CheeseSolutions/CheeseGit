@@ -204,7 +204,7 @@ jobs:
         if: env.HAS_WINGET_TOKEN == 'true' && github.event.inputs.prerelease != 'true'
         uses: vedantmgoyal9/winget-releaser@v2
         with:
-          identifier: LPeter1997.CheeseGit
+          identifier: CheeseSolutions.CheeseGit
           version: ${{ env.VERSION }}
           release-tag: v${{ env.VERSION }}
           installers-regex: '-Setup\.exe$'

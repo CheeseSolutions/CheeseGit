@@ -2,7 +2,7 @@
 <!-- AppStream metadata for the Flatpak, deb and rpm (software centres, Flathub). Release entries are added
      by package.sh from the version it builds. -->
 <component type="desktop-application">
-  <id>io.github.LPeter1997.CheeseGit</id>
+  <id>io.github.CheeseSolutions.CheeseGit</id>
   <name>CheeseGit</name>
   <summary>A git client for every desktop</summary>
   <metadata_license>CC0-1.0</metadata_license>
@@ -23,7 +23,7 @@
       <li>Revert, cherry-pick, stash, and a conflict resolver that works with external merge tools</li>
     </ul>
   </description>
-  <launchable type="desktop-id">io.github.LPeter1997.CheeseGit.desktop</launchable>
+  <launchable type="desktop-id">io.github.CheeseSolutions.CheeseGit.desktop</launchable>
   <url type="homepage">https://github.com/CheeseSolutions/CheeseGit</url>
   <url type="bugtracker">https://github.com/CheeseSolutions/CheeseGit/issues</url>
   <url type="vcs-browser">https://github.com/CheeseSolutions/CheeseGit</url>

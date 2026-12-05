@@ -63,7 +63,7 @@ if [ "$os" = linux ]; then
         || { cat "$out/vpk.log"; exit 1; }
 
     # The distro tarball: the system's package manager updates it, so the updater is compiled out.
-    id=io.github.LPeter1997.CheeseGit
+    id=io.github.CheeseSolutions.CheeseGit
     top="$out/distro/cheesegit-$version"
     publish "$top/lib" -p:CheeseGitUpdater=false
     mkdir -p "$top/share/applications" "$top/share/metainfo" "$top/share/icons/hicolor/512x512/apps" "$top/share/licenses/cheesegit"
@@ -102,7 +102,7 @@ else
     # shellcheck disable=SC2086
     dotnet vpk pack --packId CheeseGit --packVersion "$version" --packTitle CheeseGit --packAuthors "Peter Lenkefi" \
         --packDir "$out/publish" --mainExe CheeseGit --icon CheeseGit.App/obj/CheeseGit.icns \
-        --bundleId io.github.LPeter1997.CheeseGit --runtime "$rid" --channel "$rid" --outputDir "$releases" $notes \
+        --bundleId io.github.CheeseSolutions.CheeseGit --runtime "$rid" --channel "$rid" --outputDir "$releases" $notes \
         > "$out/vpk.log" 2>&1 || { cat "$out/vpk.log"; exit 1; }
 
     # The .dmg holds the same (signed) bundle as the portable zip, with an Applications link to drag it to.

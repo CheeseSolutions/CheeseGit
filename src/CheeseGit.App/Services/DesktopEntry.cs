@@ -11,6 +11,12 @@ public enum DesktopEntryStatus
 
     /// <summary>The entry starts another file (the AppImage moved, or it is the old app's).</summary>
     Stale,
+
+    /// <summary>
+    /// The entry starts this file but an older CheeseGit wrote it (e.g. with the app id before
+    /// io.github.CheeseSolutions.CheeseGit). It is rewritten without asking.
+    /// </summary>
+    Outdated,
 }
 
 /// <summary>
@@ -21,7 +27,10 @@ public enum DesktopEntryStatus
 public static class DesktopEntry
 {
     /// <summary>The app id of the Linux packages (Flatpak, metainfo, desktop files) and the windows' WM_CLASS / app id.</summary>
-    public const string AppId = "io.github.LPeter1997.CheeseGit";
+    public const string AppId = "io.github.CheeseSolutions.CheeseGit";
+
+    /// <summary>The app id up to 0.8.2. Its icon file is removed when the entry is written again.</summary>
+    private const string FormerAppId = "io.github.LPeter1997.CheeseGit";
 
     /// <summary>The old app's file name, so registering replaces its entry instead of adding a second one.</summary>
     private const string FileName = "cheesegit.desktop";
@@ -37,6 +46,10 @@ public static class DesktopEntry
 
     public static string DesktopFilePath(string dataHome) => Path.Combine(dataHome, "applications", FileName);
 
+    private static string IconDirectory(string dataHome) => Path.Combine(dataHome, "icons", "hicolor", "512x512", "apps");
+
+    private static string IconPath(string dataHome) => Path.Combine(IconDirectory(dataHome), AppId + ".png");
+
     public static DesktopEntryStatus Check(string? appImage, string dataHome)
     {
         if (appImage is null) return DesktopEntryStatus.NotApplicable;
@@ -50,16 +63,17 @@ public static class DesktopEntry
             return DesktopEntryStatus.Missing;
         }
         var exec = text.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.StartsWith("Exec=", StringComparison.Ordinal));
-        return exec == "Exec=" + ExecLine(appImage) ? DesktopEntryStatus.Current : DesktopEntryStatus.Stale;
+        if (exec != "Exec=" + ExecLine(appImage)) return DesktopEntryStatus.Stale;
+        return text == Contents(ExecLine(appImage), IconPath(dataHome)) ? DesktopEntryStatus.Current : DesktopEntryStatus.Outdated;
     }
 
     /// <summary>Writes the icon and the entry. Throws on I/O errors; the caller reports them.</summary>
     public static void Register(string appImage, string dataHome, byte[] iconPng)
     {
-        var iconDir = Path.Combine(dataHome, "icons", "hicolor", "512x512", "apps");
-        Directory.CreateDirectory(iconDir);
-        var icon = Path.Combine(iconDir, AppId + ".png");
+        Directory.CreateDirectory(IconDirectory(dataHome));
+        var icon = IconPath(dataHome);
         File.WriteAllBytes(icon, iconPng);
+        File.Delete(Path.Combine(IconDirectory(dataHome), FormerAppId + ".png"));
 
         var file = DesktopFilePath(dataHome);
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
