@@ -1,0 +1,47 @@
+# managed by CheeseHub (templates/.github/workflows/dco.yml): edit it there, not in the app repo.
+# Every commit in a pull request needs a DCO sign-off (CheeseHub ADR 0011). Branch protection requires the `dco` check.
+name: dco
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: dco-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  dco:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every commit is signed off by its author or committer
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          bad=0
+          while IFS= read -r c; do
+            sha=$(jq -r .sha <<<"$c")
+            subject=$(jq -r '.commit.message | split("\n")[0]' <<<"$c")
+            # Merge commits (e.g. main merged into the branch) and bots are not checked.
+            if [ "$(jq '.parents | length' <<<"$c")" -gt 1 ] || [[ "$(jq -r '.author.login // ""' <<<"$c")" == *"[bot]" ]]; then
+              echo "skip ${sha:0:7} $subject"
+              continue
+            fi
+            author=$(jq -r '.commit.author.email | ascii_downcase' <<<"$c")
+            committer=$(jq -r '.commit.committer.email | ascii_downcase' <<<"$c")
+            signoffs=$(jq -r .commit.message <<<"$c" | grep -i '^Signed-off-by:' | grep -o '<[^>]*>' | tr -d '<>' | tr '[:upper:]' '[:lower:]' || true)
+            if grep -qxF -e "$author" -e "$committer" <<<"$signoffs"; then
+              echo "ok   ${sha:0:7} $subject"
+            else
+              echo "::error::${sha:0:7} \"$subject\" has no Signed-off-by: line for its author ($author) or committer. Fix: git rebase --signoff origin/${{ github.base_ref }}, then force-push."
+              bad=1
+            fi
+          done < <(gh api --paginate "repos/$REPO/pulls/$PR/commits" --jq '.[] | @json')
+          exit $bad
