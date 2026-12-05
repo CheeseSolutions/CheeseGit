@@ -3,7 +3,7 @@
 ## Decisions
 
 - **Releases live on GitHub** (`github.com/CheeseSolutions/CheeseGit`): the in-app updater reads them, and GitHub Actions
-  has runners for every RID. The working remote is Codeberg; GitHub gets `master` for CI and releases.
+  has runners for every RID. GitHub is the only remote (the Codeberg repo is archived); `main` is the default branch.
 - **Versions must be above 0.6.2**, the old Tauri app's last release in the same repository. Velopack ignores
   releases without its feed files, but the distro builds' notice compares tags and would offer the old app. Both
   package scripts require a version, and the release workflow rejects anything ≤ 0.6.2.
@@ -77,7 +77,7 @@
 ## CI
 
 - `.github/workflows/ci.yml`: tests on Ubuntu 22.04, Windows and macOS, and a real AOT publish per OS with the size
-  check. Runs on pushes to `master`/`rewrite` and pull requests that touch `src/`.
+  check. Runs on pushes to `main` that touch `src/` and on every pull request (its checks are required on `main`).
 - `.github/workflows/release.yml` (manual): checks the version, builds the six RIDs on their own runners, fills the
   manifests (kept as an artifact), and creates the release with every file at once. Optional secrets, listed in its
   header, enable macOS signing and notarization, Windows signing and winget updates. Without them, packages are
@@ -85,7 +85,7 @@
 
 ## Making a release
 
-1. `release.yml` must be on GitHub's default branch (`master`) for the Run workflow button to appear.
+1. `release.yml` must be on GitHub's default branch (`main`) for the Run workflow button to appear.
 2. Actions → release → Run workflow: a version above the last one, the release notes as base64
    (`base64 -w0 notes.md`), and "pre-release" for a test that installed copies will not pick up.
 3. Updates only show up from the second release on. Install a release from GitHub and update it on each OS before

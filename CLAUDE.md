@@ -138,4 +138,5 @@ hot paths. Comments explain *why* (the measurement or failure behind a choice), 
 
 ## Git workflow
 
-Work on the `rewrite` branch. Commit locally after each verified step. **Never push.**
+Work on a branch from `main`: one change per branch and pull request (squash-merged; `main` is protected). Commit
+locally after each verified step. **Never push.**
