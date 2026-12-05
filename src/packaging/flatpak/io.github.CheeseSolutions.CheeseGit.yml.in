@@ -3,7 +3,7 @@
 #
 # The app is the release tarball built with -p:CheeseGitUpdater=false: Flatpak updates it, so the app only
 # says when a new version exists. git is not in the runtime and is bundled (docs/release.md); ssh and gpg are.
-id: io.github.LPeter1997.CheeseGit
+id: io.github.CheeseSolutions.CheeseGit
 runtime: org.freedesktop.Platform
 runtime-version: '26.08'
 sdk: org.freedesktop.Sdk

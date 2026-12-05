@@ -29,7 +29,7 @@ fill() { # <template> <output>
 }
 out="$dir/manifests"
 mkdir -p "$out/winget"
-fill "$here/flatpak/io.github.LPeter1997.CheeseGit.yml.in" "$out/io.github.LPeter1997.CheeseGit.yml"
+fill "$here/flatpak/io.github.CheeseSolutions.CheeseGit.yml.in" "$out/io.github.CheeseSolutions.CheeseGit.yml"
 fill "$here/aur/PKGBUILD.in" "$out/PKGBUILD"
 for f in "$here"/winget/*.yaml.in; do
     fill "$f" "$out/winget/$(basename "$f" .in)"

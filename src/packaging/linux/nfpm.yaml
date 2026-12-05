@@ -25,12 +25,12 @@ contents:
     dst: /usr/bin/cheesegit
     type: symlink
   # The shared folders under /usr/share belong to the system, so only these files are listed.
-  - src: ./share/applications/io.github.LPeter1997.CheeseGit.desktop
-    dst: /usr/share/applications/io.github.LPeter1997.CheeseGit.desktop
-  - src: ./share/metainfo/io.github.LPeter1997.CheeseGit.metainfo.xml
-    dst: /usr/share/metainfo/io.github.LPeter1997.CheeseGit.metainfo.xml
-  - src: ./share/icons/hicolor/512x512/apps/io.github.LPeter1997.CheeseGit.png
-    dst: /usr/share/icons/hicolor/512x512/apps/io.github.LPeter1997.CheeseGit.png
+  - src: ./share/applications/io.github.CheeseSolutions.CheeseGit.desktop
+    dst: /usr/share/applications/io.github.CheeseSolutions.CheeseGit.desktop
+  - src: ./share/metainfo/io.github.CheeseSolutions.CheeseGit.metainfo.xml
+    dst: /usr/share/metainfo/io.github.CheeseSolutions.CheeseGit.metainfo.xml
+  - src: ./share/icons/hicolor/512x512/apps/io.github.CheeseSolutions.CheeseGit.png
+    dst: /usr/share/icons/hicolor/512x512/apps/io.github.CheeseSolutions.CheeseGit.png
   # rpm marks it %license; Debian keeps it as the package's copyright file.
   - src: ./share/licenses/cheesegit/LICENSE
     dst: /usr/share/licenses/cheesegit/LICENSE

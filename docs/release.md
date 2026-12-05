@@ -9,9 +9,12 @@
   package scripts require a version, and the release workflow rejects anything ≤ 0.6.2.
 - **The Velopack channel is the RID** (`win-x64`, `osx-arm64`, `linux-x64`, …): every architecture shares one release
   without file name clashes, and an installed copy keeps updating from its own channel.
-- **Linux app id `io.github.LPeter1997.CheeseGit`** for the Flatpak, metainfo, desktop files, icons and the windows'
-  WM_CLASS / Wayland app id. The AppImage's own desktop entry keeps the old app's `cheesegit.desktop` name, so it
-  replaces that entry.
+- **Linux app id `io.github.CheeseSolutions.CheeseGit`** for the Flatpak, metainfo, desktop files, icons and the windows'
+  WM_CLASS / Wayland app id, and the macOS bundle id. Up to 0.8.2 it was `io.github.LPeter1997.CheeseGit`; the AppImage
+  rewrites an entry that an older version wrote for the same file, so the launcher keeps matching its windows. The
+  AppImage's own desktop entry keeps the old app's `cheesegit.desktop` name, so it replaces that entry.
+- **winget id `CheeseSolutions.CheeseGit`** (`LPeter1997.CheeseGit` was never published). The Velopack `packId` stays
+  `CheeseGit`: it is the update identity of every installed copy.
 - **git is not bundled**, except in the Flatpak, whose runtime has none.
 - **The AOT compiler has a security floor** (`src/Directory.Build.targets`): an SDK picks the ILCompiler it was built
   with, and that pack also supplies the runtime compiled into the binary. A vulnerability advisory on it fails restore

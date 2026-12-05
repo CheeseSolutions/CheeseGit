@@ -25,8 +25,8 @@ public sealed class DesktopEntryTests : IDisposable
 
         var text = File.ReadAllText(Path.Combine(this.dataHome, "applications", "cheesegit.desktop"));
         Assert.Contains("Exec=/opt/apps/CheeseGit.AppImage %F\n", text);
-        Assert.Contains("StartupWMClass=io.github.LPeter1997.CheeseGit\n", text);
-        var icon = Path.Combine(this.dataHome, "icons", "hicolor", "512x512", "apps", "io.github.LPeter1997.CheeseGit.png");
+        Assert.Contains("StartupWMClass=io.github.CheeseSolutions.CheeseGit\n", text);
+        var icon = Path.Combine(this.dataHome, "icons", "hicolor", "512x512", "apps", "io.github.CheeseSolutions.CheeseGit.png");
         Assert.Contains($"Icon={icon}\n", text);
         Assert.Equal([1, 2, 3], File.ReadAllBytes(icon));
     }
@@ -38,6 +38,42 @@ public sealed class DesktopEntryTests : IDisposable
         File.WriteAllText(Path.Combine(this.dataHome, "applications", "cheesegit.desktop"),
             "[Desktop Entry]\nName=CheeseGit\nExec=/tmp/.mount_CheeseabcXYZ/usr/bin/cheesegit\nStartupWMClass=cheesegit\n");
         Assert.Equal(DesktopEntryStatus.Stale, DesktopEntry.Check("/opt/CheeseGit.AppImage", this.dataHome));
+    }
+
+    /// <summary>What 0.8.2 wrote: the same file, with the app id before io.github.CheeseSolutions.CheeseGit.</summary>
+    private void WriteEntryFrom082(string appImage)
+    {
+        var icons = Path.Combine(this.dataHome, "icons", "hicolor", "512x512", "apps");
+        Directory.CreateDirectory(icons);
+        var oldIcon = Path.Combine(icons, "io.github.LPeter1997.CheeseGit.png");
+        File.WriteAllBytes(oldIcon, [9]);
+        Directory.CreateDirectory(Path.Combine(this.dataHome, "applications"));
+        File.WriteAllText(Path.Combine(this.dataHome, "applications", "cheesegit.desktop"),
+            DesktopEntry.Contents(DesktopEntry.ExecLine(appImage), oldIcon).Replace(DesktopEntry.AppId, "io.github.LPeter1997.CheeseGit"));
+    }
+
+    [Fact]
+    public void An_entry_from_an_older_version_for_this_file_is_outdated()
+    {
+        this.WriteEntryFrom082("/opt/CheeseGit.AppImage");
+        Assert.Equal(DesktopEntryStatus.Outdated, DesktopEntry.Check("/opt/CheeseGit.AppImage", this.dataHome));
+        Assert.Equal(DesktopEntryStatus.Stale, DesktopEntry.Check("/home/me/CheeseGit.AppImage", this.dataHome));
+    }
+
+    [AvaloniaFact]
+    public void An_outdated_entry_is_rewritten_without_asking()
+    {
+        this.WriteEntryFrom082("/opt/CheeseGit.AppImage");
+        using var main = this.Main(new AppSettings { DesktopEntryDismissed = true });
+        main.CheckDesktopEntry();
+
+        Assert.Equal(DesktopEntryStatus.Current, main.DesktopEntryStatus);
+        AppHarness.NoAlerts(main);
+        var text = File.ReadAllText(Path.Combine(this.dataHome, "applications", "cheesegit.desktop"));
+        Assert.Contains("StartupWMClass=io.github.CheeseSolutions.CheeseGit\n", text);
+        var icons = Path.Combine(this.dataHome, "icons", "hicolor", "512x512", "apps");
+        Assert.True(File.Exists(Path.Combine(icons, "io.github.CheeseSolutions.CheeseGit.png")));
+        Assert.False(File.Exists(Path.Combine(icons, "io.github.LPeter1997.CheeseGit.png")));
     }
 
     [Theory]

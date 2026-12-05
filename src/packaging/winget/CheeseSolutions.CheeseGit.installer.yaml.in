@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.9.0.schema.json
 # Velopack's Setup.exe installs per user (no admin) into %LocalAppData%\CheeseGit and updates itself.
-PackageIdentifier: LPeter1997.CheeseGit
+PackageIdentifier: CheeseSolutions.CheeseGit
 PackageVersion: @VERSION@
 InstallerType: exe
 Scope: user
