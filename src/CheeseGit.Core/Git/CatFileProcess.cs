@@ -108,7 +108,17 @@ public sealed class CatFileProcess(GitRunner git, string repo) : IDisposable
         this.Stop();
         var psi = git.CreateStartInfo(repo, ["cat-file", "--batch"], GitAccess.Read);
         psi.RedirectStandardError = false;
-        this.process = Process.Start(psi) ?? throw new IOException("Failed to start git cat-file.");
+        try
+        {
+            this.process = Process.Start(psi) ?? throw new IOException("Failed to start git cat-file.");
+        }
+        catch (System.ComponentModel.Win32Exception e)
+        {
+            // As GitRunner does, but a vanished repository (a tab closed while a read was on its way) is an I/O
+            // error that callers already expect, not a missing git.
+            if (!Directory.Exists(repo)) throw new DirectoryNotFoundException($"The repository folder is gone: {repo}", e);
+            throw new GitNotFoundException(git.GitExecutable, e);
+        }
         this.stdin = this.process.StandardInput.BaseStream;
         this.stdout = new BufferedStream(this.process.StandardOutput.BaseStream, 1 << 16);
     }
