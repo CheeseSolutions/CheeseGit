@@ -384,7 +384,7 @@
                        Text="{Binding Diff.ConflictHint}" />
           </Border>
           <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
-            <c:DiffView Name="DiffView" Diff="{Binding Diff.Diff}" Split="{Binding Diff.IsSplit}" Interactive="{Binding Diff.CanEditLines}" Staged="{Binding Diff.IsStagedArea}"
+            <c:DiffView Name="DiffView" Diff="{Binding Diff.Diff}" Context="{Binding Diff.Context}" Split="{Binding Diff.IsSplit}" Interactive="{Binding Diff.CanEditLines}" Staged="{Binding Diff.IsStagedArea}"
                         DiscardMode="{Binding ShiftHeld}" SearchQuery="{Binding Diff.SearchQuery}" CurrentMatch="{Binding Diff.CurrentMatch}"
                         MatchCount="{Binding Diff.MatchCount, Mode=OneWayToSource}" LinesActivated="OnLinesActivated" />
           </ScrollViewer>

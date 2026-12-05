@@ -11,6 +11,9 @@ public enum CellKind : byte
     Deletion,
     /// <summary>The empty side of a split row (a deletion with no matching addition, or the reverse).</summary>
     Empty,
+
+    /// <summary>The row after the last hunk that shows the rest of the file (a label, not text).</summary>
+    Expander,
 }
 
 /// <summary>One side of a displayed diff row, precomputed once per diff so drawing only reads it.</summary>
@@ -18,9 +21,10 @@ public sealed class DiffCell
 {
     public CellKind Kind { get; init; }
 
+    /// <summary>Index of the hunk, or -1 (a revealed line, the expander row).</summary>
     public int Hunk { get; init; }
 
-    /// <summary>Index of the line in its hunk, or -1 (hunk header, empty side).</summary>
+    /// <summary>Index of the line in its hunk, or -1 (hunk header, empty side, revealed line).</summary>
     public int Line { get; init; } = -1;
 
     public int OldNumber { get; init; }
@@ -46,7 +50,19 @@ public sealed class DiffCell
 
     public int GroupEnd { get; set; } = -1;
 
+    /// <summary>An unchanged line the diff left out, shown on request (<see cref="DiffExpansion"/>).</summary>
+    public bool Revealed { get; init; }
+
+    /// <summary>On a hunk header or the expander row: the gap above it that still hides lines.</summary>
+    public DiffGap? Gap { get; init; }
+
+    /// <summary>How many lines of <see cref="Gap"/> are hidden.</summary>
+    public int Hidden { get; init; }
+
     public bool IsChange => this.Kind is CellKind.Addition or CellKind.Deletion;
+
+    /// <summary>A hunk header or the expander row: drawn across both sides, not part of the text.</summary>
+    public bool IsLabel => this.Kind is CellKind.Hunk or CellKind.Expander;
 }
 
 /// <summary>A displayed row. Unified rows have only <see cref="Left"/>; split rows have both sides.</summary>
@@ -60,32 +76,32 @@ public static class DiffRows
     // A minified megabyte on one line would take seconds to shape; nobody reads past this.
     public const int MaxLineChars = 4000;
 
-    public static List<DiffRow> Unified(FileDiff diff)
+    public static List<DiffRow> Unified(FileDiff diff, DiffExpansion? expansion = null)
     {
         var rows = new List<DiffRow>();
         var eol = HasMixedLineEndings(diff);
         for (var h = 0; h < diff.Hunks.Count; h++)
         {
             var hunk = diff.Hunks[h];
-            rows.Add(new DiffRow(new DiffCell { Kind = CellKind.Hunk, Hunk = h, Text = hunk.Header }, null));
+            AddGap(rows, diff, h, expansion, split: false);
             for (var l = 0; l < hunk.Lines.Count; l++)
             {
                 rows.Add(new DiffRow(Cell(hunk.Lines[l], h, l, eol), null));
             }
         }
+        AddGap(rows, diff, diff.Hunks.Count, expansion, split: false);
         MarkGroups(rows, r => r.Left);
         return rows;
     }
 
-    public static List<DiffRow> Split(FileDiff diff)
+    public static List<DiffRow> Split(FileDiff diff, DiffExpansion? expansion = null)
     {
         var rows = new List<DiffRow>();
         var eol = HasMixedLineEndings(diff);
         for (var h = 0; h < diff.Hunks.Count; h++)
         {
             var hunk = diff.Hunks[h];
-            var header = new DiffCell { Kind = CellKind.Hunk, Hunk = h, Text = hunk.Header };
-            rows.Add(new DiffRow(header, header));
+            AddGap(rows, diff, h, expansion, split: true);
             var lines = hunk.Lines;
             var i = 0;
             while (i < lines.Count)
@@ -110,9 +126,45 @@ public static class DiffRows
                 }
             }
         }
+        AddGap(rows, diff, diff.Hunks.Count, expansion, split: true);
         MarkGroups(rows, r => r.Left);
         MarkGroups(rows, r => r.Right!);
         return rows;
+    }
+
+    /// <summary>
+    /// The header of hunk <paramref name="before"/> (the expander row after the last hunk), with the gap's
+    /// revealed lines around it: those shown down from the previous hunk above it, those shown up from
+    /// the next hunk below it, so the header keeps marking where lines are still hidden.
+    /// </summary>
+    private static void AddGap(List<DiffRow> rows, FileDiff diff, int before, DiffExpansion? expansion, bool split)
+    {
+        var gap = expansion?.GapBefore(before);
+        var (top, bottom) = gap is { } g ? expansion!.Shown(g) : (0, 0);
+        var hidden = gap is { } c ? c.Count - top - bottom : 0;
+        for (var i = 0; i < top; i++) Add(gap!.Value.OldStart + i);
+        DiffCell? label = before < diff.Hunks.Count
+            ? new DiffCell { Kind = CellKind.Hunk, Hunk = before, Text = diff.Hunks[before].Header, Gap = hidden > 0 ? gap : null, Hidden = hidden }
+            : hidden > 0 ? new DiffCell { Kind = CellKind.Expander, Hunk = -1, Text = hidden == 1 ? "1 more line" : $"{hidden} more lines", Gap = gap, Hidden = hidden }
+            : null;
+        if (label is not null) rows.Add(new DiffRow(label, split ? label : null));
+        for (var i = bottom; i > 0; i--) Add(gap!.Value.OldEnd - i + 1);
+
+        void Add(int oldLine)
+        {
+            var source = expansion!.Source;
+            var cell = new DiffCell
+            {
+                Kind = CellKind.Context,
+                Hunk = -1,
+                Revealed = true,
+                OldNumber = oldLine,
+                NewNumber = gap!.Value.NewLine(oldLine),
+                Text = ToDisplay(source.Lines[oldLine - 1]).Text,
+                NoNewlineAtEnd = oldLine == source.Lines.Count && source.LastLineHasNoNewline,
+            };
+            rows.Add(new DiffRow(cell, split ? cell : null));
+        }
     }
 
     /// <summary>Runs of consecutive changes on one side, for the "stage this block" gutter action.</summary>
