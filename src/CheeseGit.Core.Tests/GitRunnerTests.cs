@@ -235,6 +235,21 @@ public class GitRunnerTests
     }
 
     [Fact]
+    public void Cat_file_in_a_deleted_repository_reports_the_missing_folder()
+    {
+        // A diff-context read can still be running when its repository is gone (a closed tab, a test's cleanup).
+        // Starting git there failed with a raw Win32Exception that no caller expected.
+        var repo = TempRepo.Init();
+        repo.CommitFile("a.txt", "a\n", "first");
+        var head = Oid.ParseHex(repo.Head());
+        var path = repo.Path;
+        repo.Dispose();
+        Assert.False(Directory.Exists(path));
+        using var cat = new CatFileProcess(new GitRunner(), path);
+        Assert.Throws<DirectoryNotFoundException>(() => cat.Read(head));
+    }
+
+    [Fact]
     public async Task Cat_file_reads_commits_and_blobs_and_survives_misses()
     {
         using var repo = TempRepo.Init();
