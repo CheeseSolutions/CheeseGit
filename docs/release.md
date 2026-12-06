@@ -39,8 +39,10 @@
 - **Flatpak:** the distro tarball on `org.freedesktop.Platform` 26.08 with git 2.56 built in (the runtime has ssh,
   ssh-agent and gpg). Home and removable media are readable, plus the ssh-agent socket and gnupg. External merge
   tools and hooks that need host programs do not run inside it.
-- **Icons:** `Assets/icon.png` is the only icon in the repository; `CheeseGit.IconGen` writes the `.ico` (16–64 px
-  DIBs, 256 px PNG) and `.icns` at build time.
+- **Icons:** the master is `packaging/icon/icon.svg` (the suite's colour roles, see CheeseHub
+  `docs/standards/icons-branding.md`). `Assets/icon.png` (512 px) is rendered from it, by hand for now, and is what
+  the build uses: `CheeseGit.IconGen` writes the `.ico` (16–64 px DIBs, 256 px PNG) and `.icns` from it at build time.
+  Re-render the PNG whenever the SVG changes (until the CheeseSolutions SDK renders from the SVG).
 
 ## Updates
 
