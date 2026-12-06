@@ -18,7 +18,7 @@ branches with a heuristic that dropped commits and edges. Each section below say
 | `CheeseGit.Core.Tests`, `CheeseGit.App.Tests` | Tests against real git in temp repositories; see `testing.md`. |
 | `CheeseGit.Fixtures` | Deterministic fixture repositories and the graph corpus. |
 | `CheeseGit.Cli` | `cheesegit-core`: a Native AOT harness (`status`, `log`, `graph`, `watch`, `bench`, `fixture`). |
-| `CheeseGit.IconGen` | Build-time tool: `Assets/icon.png` → `.ico` and `.icns`. Not in the solution; the app's build runs it. |
+| `CheeseGit.IconGen` | Build-time tool in `tools/`: `Assets/icon.png` → `.ico` and `.icns`. Not in the solution; the app's build runs it. |
 
 ## Git engine
 

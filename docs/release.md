@@ -16,7 +16,7 @@
 - **winget id `CheeseSolutions.CheeseGit`** (`LPeter1997.CheeseGit` was never published). The Velopack `packId` stays
   `CheeseGit`: it is the update identity of every installed copy.
 - **git is not bundled**, except in the Flatpak, whose runtime has none.
-- **The AOT compiler has a security floor** (`src/Directory.Build.targets`): an SDK picks the ILCompiler it was built
+- **The AOT compiler has a security floor** (`Directory.Build.targets`): an SDK picks the ILCompiler it was built
   with, and that pack also supplies the runtime compiled into the binary. A vulnerability advisory on it fails restore
   (NU1903, warnings are errors), so an SDK older than the fix gets the patched version. Raise the floor for a new
   advisory, or leave it once every SDK in use bundles the fix: it does nothing on those.
@@ -25,9 +25,9 @@
 
 | OS | Script | Output |
 |---|---|---|
-| Windows | `package.ps1 -Version x.y.z [-Rid win-arm64]` | `CheeseGit-<rid>-Setup.exe` (per user, no admin), `-Portable.zip`, `.nupkg` (+ delta) |
-| macOS | `package.sh x.y.z` | Velopack `.pkg`, portable zip, `.nupkg`, and a `.dmg` with an Applications link |
-| Linux | `package.sh x.y.z` | AppImage + `.nupkg` (in-app updates); distro tarball, `.deb`, `.rpm` (nfpm, or its container through podman/docker) |
+| Windows | `tools\package.ps1 -Version x.y.z [-Rid win-arm64]` | `CheeseGit-<rid>-Setup.exe` (per user, no admin), `-Portable.zip`, `.nupkg` (+ delta) |
+| macOS | `tools/package.sh x.y.z` | Velopack `.pkg`, portable zip, `.nupkg`, and a `.dmg` with an Applications link |
+| Linux | `tools/package.sh x.y.z` | AppImage + `.nupkg` (in-app updates); distro tarball, `.deb`, `.rpm` (nfpm, or its container through podman/docker) |
 
 - Native AOT does not cross-compile between operating systems; Windows needs the MSVC linker ("Desktop development
   with C++"). There is no single `.exe`: Skia, HarfBuzz, ANGLE and oniguruma stay native DLLs next to the binary.
@@ -59,9 +59,9 @@
   A local round trip (Linux AppImage, "On exit") is verified:
 
   ```sh
-  OUT=/tmp/u/v1 ./package.sh 0.7.0                     # the copy to update (AppImage, or install Setup.exe)
+  OUT=/tmp/u/v1 tools/package.sh 0.7.0                     # the copy to update (AppImage, or install Setup.exe)
   mkdir /tmp/u/prev && cp /tmp/u/v1/releases/{releases.*.json,RELEASES-*,assets.*.json,*-full.nupkg} /tmp/u/prev/
-  OUT=/tmp/u/v2 PREVIOUS=/tmp/u/prev NOTES=notes.md ./package.sh 0.7.1
+  OUT=/tmp/u/v2 PREVIOUS=/tmp/u/prev NOTES=notes.md tools/package.sh 0.7.1
   CHEESEGIT_UPDATE_SOURCE=/tmp/u/v2/releases <installed 0.7.0>   # click Update now or On exit
   ```
 
@@ -77,7 +77,7 @@
 ## CI
 
 - `.github/workflows/ci.yml`: tests on Ubuntu 22.04, Windows and macOS, and a real AOT publish per OS with the size
-  check. Runs on pushes to `main` that touch `src/` and on every pull request (its checks are required on `main`).
+  check. Runs on pushes to `main` that touch the code, tests, tools or build files, and on every pull request (its checks are required on `main`).
 - `.github/workflows/release.yml` (manual): checks the version, builds the six RIDs on their own runners, fills the
   manifests (kept as an artifact), and creates the release with every file at once. Optional secrets, listed in its
   header, enable macOS signing and notarization, Windows signing and winget updates. Without them, packages are

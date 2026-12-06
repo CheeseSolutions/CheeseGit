@@ -11,9 +11,9 @@
     <Using Include="Xunit" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\CheeseGit.Core\CheeseGit.Core.csproj" />
-    <ProjectReference Include="..\CheeseGit.Fixtures\CheeseGit.Fixtures.csproj" />
+    <ProjectReference Include="..\..\src\CheeseGit.Core\CheeseGit.Core.csproj" />
+    <ProjectReference Include="..\..\src\CheeseGit.Fixtures\CheeseGit.Fixtures.csproj" />
     <!-- The askpass tests run the harness as git's and ssh's helper. -->
-    <ProjectReference Include="..\CheeseGit.Cli\CheeseGit.Cli.csproj" />
+    <ProjectReference Include="..\..\src\CheeseGit.Cli\CheeseGit.Cli.csproj" />
   </ItemGroup>
 </Project>

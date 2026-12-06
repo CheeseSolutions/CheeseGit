@@ -19,9 +19,9 @@
     <Compile Include="..\CheeseGit.Core.Tests\TestEnvironment.cs" Link="TestEnvironment.cs" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\CheeseGit.App\CheeseGit.App.csproj" />
-    <ProjectReference Include="..\CheeseGit.Fixtures\CheeseGit.Fixtures.csproj" />
+    <ProjectReference Include="..\..\src\CheeseGit.App\CheeseGit.App.csproj" />
+    <ProjectReference Include="..\..\src\CheeseGit.Fixtures\CheeseGit.Fixtures.csproj" />
     <!-- The askpass tests use the harness as git's helper (the app itself cannot run under the test host). -->
-    <ProjectReference Include="..\CheeseGit.Cli\CheeseGit.Cli.csproj" />
+    <ProjectReference Include="..\..\src\CheeseGit.Cli\CheeseGit.Cli.csproj" />
   </ItemGroup>
 </Project>
