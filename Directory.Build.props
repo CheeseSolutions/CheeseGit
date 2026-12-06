@@ -7,6 +7,8 @@
     <InvariantGlobalization>true</InvariantGlobalization>
     <!-- Zero-warning policy: AOT and trim warnings must fail the build, not scroll by. -->
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- The .editorconfig code style (managed by CheeseHub) is checked in every build; CI also runs dotnet format. -->
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <!-- Line numbers in stack traces without loose .pdb files in publish output. -->
     <DebugType>embedded</DebugType>
   </PropertyGroup>
