@@ -63,7 +63,9 @@ csharp_style_expression_bodied_accessors = true:suggestion
 # Primary constructors for simple wiring (SHOULD).
 csharp_style_prefer_primary_constructors = true:suggestion
 
-# Naming (IDE1006). Each rule sets its own severity: a dotnet_diagnostic.IDE1006.severity line would override them all.
+# Naming (IDE1006). The build only enforces naming through this line, and it raises every rule that is not `none`
+# to warning (a per-rule `suggestion` is ignored).
+dotnet_diagnostic.IDE1006.severity = warning
 
 dotnet_naming_rule.interfaces_start_with_i.symbols = interfaces
 dotnet_naming_rule.interfaces_start_with_i.style = prefix_i
@@ -74,9 +76,9 @@ dotnet_naming_style.prefix_i.capitalization = pascal_case
 
 dotnet_naming_rule.async_methods_end_in_async.symbols = async_methods
 dotnet_naming_rule.async_methods_end_in_async.style = suffix_async
-# A hint only: an editorconfig can match `async` methods, not awaitables. async void handlers get none, and a
-# Task-returning method without `async` needs it too (coding.md: checked in review).
-dotnet_naming_rule.async_methods_end_in_async.severity = suggestion
+# Off: an editorconfig can match `async` methods, not awaitables (async void handlers need no suffix; a Task-returning
+# method without `async` does), and the line above would make it a warning. coding.md: checked in review.
+dotnet_naming_rule.async_methods_end_in_async.severity = none
 dotnet_naming_symbols.async_methods.applicable_kinds = method
 dotnet_naming_symbols.async_methods.required_modifiers = async
 dotnet_naming_style.suffix_async.required_suffix = Async
