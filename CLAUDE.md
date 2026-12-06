@@ -1,6 +1,6 @@
 # CheeseGit
 
-A free, cross-platform (Windows, macOS, Linux X11/Wayland) git GUI client: .NET 10 + Avalonia 12 + Native AOT, as a
+A free, cross-platform (Windows, macOS, Linux X11/Wayland) git GUI client: .NET 11 + Avalonia 12 + Native AOT, as a
 single process. It replaces the original Tauri + React app, which broke down on real repositories. That app is gone
 from the tree; its last state is commit `5764ed0` (`git show 5764ed0:src-tauri/tests/git_provider.rs` and the like) if
 its behaviour or look needs checking. Its users still run 0.6.2, which is why release versions must be above it.
@@ -33,7 +33,7 @@ old-app users over (see `docs/roadmap.md`).
 
 ## Commands
 
-Prerequisites: .NET 10 SDK and git on PATH (the minimum supported git is 2.34).
+Prerequisites: .NET 11 SDK (`global.json`: 11.0.100 or a later feature band) and git on PATH (the minimum supported git is 2.34).
 
 ```sh
 dotnet build

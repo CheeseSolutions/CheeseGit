@@ -1,6 +1,6 @@
 # Architecture
 
-CheeseGit is one Native AOT process: .NET 10, Avalonia 12, and the system git (2.34 or newer) driven through its
+CheeseGit is one Native AOT process: .NET 11, Avalonia 12, and the system git (2.34 or newer) driven through its
 command line. There is no libgit2: LibGit2Sharp is unproven under Native AOT, and the CLI keeps everything the user
 configured working (identity, signing, hooks, credential helpers, `core.autocrlf`, filters, LFS).
 
