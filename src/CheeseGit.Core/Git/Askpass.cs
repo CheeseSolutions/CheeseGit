@@ -75,19 +75,21 @@ public static class Askpass
         using var socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
         await socket.ConnectAsync(new UnixDomainSocketEndPoint(socketPath), ct);
         await using var stream = new NetworkStream(socket, ownsSocket: false);
-        await WriteStringAsync(stream, token, ct);
-        stream.WriteByte((byte)request.Kind);
-        await WriteStringAsync(stream, request.Prompt, ct);
-        await stream.FlushAsync(ct);
         var status = new byte[1];
         try
         {
+            await WriteStringAsync(stream, token, ct);
+            stream.WriteByte((byte)request.Kind);
+            await WriteStringAsync(stream, request.Prompt, ct);
+            await stream.FlushAsync(ct);
             // Async with the token: a synchronous read could not be cancelled.
             if (await stream.ReadAsync(status, ct) == 0 || status[0] != 0) return null;
         }
         catch (IOException)
         {
-            return null; // Hung up on (a wrong token): no answer.
+            // Hung up on (a wrong token): no answer. The app closes as soon as it has read the token, so this can
+            // happen while the prompt is still being sent (a broken pipe), not only while waiting for the status.
+            return null;
         }
         return await ReadStringAsync(stream, ct);
     }

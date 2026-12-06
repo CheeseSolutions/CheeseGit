@@ -63,6 +63,16 @@ public class AskpassTests
     }
 
     [Fact]
+    public async Task A_wrong_token_is_no_answer_even_while_the_question_is_still_being_sent()
+    {
+        // The app hangs up on a wrong token as soon as it has read it, possibly while the helper is still sending
+        // (a broken pipe; seen once in CI). A prompt far larger than the socket buffer makes that certain here.
+        using var server = new AskpassServer(Helper, (_, _) => Task.FromResult<string?>("secret"));
+        var prompt = new string('x', 8 << 20);
+        Assert.Null(await Askpass.AskAsync(server.SocketPath, "not-the-token", new AskpassRequest(prompt, AskpassKind.Secret), TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
     public async Task The_question_is_withdrawn_when_the_helper_goes_away()
     {
         var withdrawn = new TaskCompletionSource();
