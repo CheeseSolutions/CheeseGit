@@ -19,7 +19,7 @@ public sealed record LfsPointer(string Oid, long Size, byte[] Raw)
     private static readonly byte[] VersionHawser = "https://hawser.github.com/spec/v1"u8.ToArray();
 
     /// <summary>The first 10 hex digits, as git-lfs prints it.</summary>
-    public string ShortOid => this.Oid[..10];
+    public string ShortOid => Oid[..10];
 
     /// <summary>Parses <paramref name="content"/> as a pointer, or returns null when it is anything else.</summary>
     public static LfsPointer? TryParse(ReadOnlySpan<byte> content)

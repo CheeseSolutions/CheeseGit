@@ -13,22 +13,22 @@ namespace CheeseGit.App.ViewModels;
 public sealed record CommandCall(IReadOnlyList<string> Args, string CommandLine, int ExitCode, DateTimeOffset Started, TimeSpan Elapsed, string Stderr)
 {
     /// <summary>A non-zero exit is often an answer (<c>rev-parse --verify</c>), not a failure; the operation says whether it failed.</summary>
-    public bool NonZeroExit => this.ExitCode != 0;
+    public bool NonZeroExit => ExitCode != 0;
 
-    public bool HasStderr => this.Stderr.Length > 0;
+    public bool HasStderr => Stderr.Length > 0;
 
-    public string ElapsedText => FormatElapsed(this.Elapsed);
+    public string ElapsedText => FormatElapsed(Elapsed);
 
-    public string ExitText => this.NonZeroExit ? $"exit {this.ExitCode}" : "";
+    public string ExitText => NonZeroExit ? $"exit {ExitCode}" : "";
 
     public string ToClipboardText() =>
-        $"$ {this.CommandLine}\nexit code: {this.ExitCode} ({this.Elapsed.TotalMilliseconds:0} ms)" + (this.HasStderr ? $"\n--- stderr ---\n{this.Stderr}" : "");
+        $"$ {CommandLine}\nexit code: {ExitCode} ({Elapsed.TotalMilliseconds:0} ms)" + (HasStderr ? $"\n--- stderr ---\n{Stderr}" : "");
 
     /// <summary>The command line, anonymized when <paramref name="anonymizer"/> is given.</summary>
     internal string CommandLineFor(Anonymizer? anonymizer) =>
-        anonymizer is null ? this.CommandLine : CommandLogViewModel.FormatCommand(AnonymizeArgs(this.Args, anonymizer));
+        anonymizer is null ? CommandLine : CommandLogViewModel.FormatCommand(AnonymizeArgs(Args, anonymizer));
 
-    internal string StderrFor(Anonymizer? anonymizer) => anonymizer is null ? this.Stderr : anonymizer.Scrub(this.Stderr);
+    internal string StderrFor(Anonymizer? anonymizer) => anonymizer is null ? Stderr : anonymizer.Scrub(Stderr);
 
     /// <summary>
     /// Each argument by what it is: refs after <c>--end-of-options</c>, paths after
@@ -108,59 +108,59 @@ public sealed partial class OperationEntry(long id, string label, string reposit
     [NotifyPropertyChangedFor(nameof(Succeeded), nameof(Failed))]
     public partial string? Error { get; private set; }
 
-    public bool Failed => this.Error is not null;
+    public bool Failed => Error is not null;
 
     [ObservableProperty]
     public partial string Summary { get; private set; } = "";
 
-    public bool Succeeded => !this.Failed;
+    public bool Succeeded => !Failed;
 
-    public string Title => this.Count > 1 ? $"{this.Label} ×{this.Count}" : this.Label;
+    public string Title => Count > 1 ? $"{Label} ×{Count}" : Label;
 
-    public string TimeText => this.Started.ToLocalTime().ToString("HH:mm:ss");
+    public string TimeText => Started.ToLocalTime().ToString("HH:mm:ss");
 
     internal void Add(CommandCall call)
     {
-        this.Calls.Add(call);
-        this.UpdateSummary();
+        Calls.Add(call);
+        UpdateSummary();
     }
 
-    internal void MarkFailed(string message) => this.Error = DisplayText.Escape(message.Trim());
+    internal void MarkFailed(string message) => Error = DisplayText.Escape(message.Trim());
 
     /// <summary>
     /// The slowest earlier run of a folded row, kept beside the latest one: a report showed
     /// "Refresh ×9" with one fast run, and nothing of the slow ones while git crawled.
     /// </summary>
-    private (DateTimeOffset Started, TimeSpan Elapsed, CommandCall[] Calls)? slowest;
+    private (DateTimeOffset Started, TimeSpan Elapsed, CommandCall[] Calls)? _slowest;
 
     /// <summary>From the run's start to the end of its last call.</summary>
-    private TimeSpan RunElapsed => this.Calls.Count == 0 ? TimeSpan.Zero : this.Calls.Max(c => c.Started + c.Elapsed) - this.Started;
+    private TimeSpan RunElapsed => Calls.Count == 0 ? TimeSpan.Zero : Calls.Max(c => c.Started + c.Elapsed) - Started;
 
     /// <summary>The slowest earlier run, if it was slower than the latest one.</summary>
     private (DateTimeOffset Started, TimeSpan Elapsed, CommandCall[] Calls)? SlowerRun =>
-        this.slowest is { } s && s.Elapsed > this.RunElapsed ? s : null;
+        _slowest is { } s && s.Elapsed > RunElapsed ? s : null;
 
     /// <summary>Folds another background run into this row; the latest run's calls are shown, the slowest earlier run is kept for reports.</summary>
     internal void Repeat(long id, DateTimeOffset started)
     {
-        if (this.Calls.Count > 0 && this.RunElapsed is var elapsed && (this.slowest is not { } s || elapsed > s.Elapsed))
+        if (Calls.Count > 0 && RunElapsed is var elapsed && (_slowest is not { } s || elapsed > s.Elapsed))
         {
-            this.slowest = (this.Started, elapsed, [.. this.Calls]);
+            _slowest = (Started, elapsed, [.. Calls]);
         }
-        this.Id = id;
-        this.Started = started;
-        this.OnPropertyChanged(nameof(this.TimeText));
-        this.Count++;
-        this.Calls.Clear();
+        Id = id;
+        Started = started;
+        OnPropertyChanged(nameof(TimeText));
+        Count++;
+        Calls.Clear();
     }
 
     private void UpdateSummary()
     {
-        if (this.Calls.Count == 0) return;
-        var calls = this.Calls.Count == 1 ? "1 call" : $"{this.Calls.Count} calls";
-        this.Summary = $"{calls} · {CommandCall.FormatElapsed(this.RunElapsed)}"
-            + (this.SlowerRun is { } slower ? $" (slowest run {CommandCall.FormatElapsed(slower.Elapsed)})" : "")
-            + (this.Background ? " · background" : "");
+        if (Calls.Count == 0) return;
+        var calls = Calls.Count == 1 ? "1 call" : $"{Calls.Count} calls";
+        Summary = $"{calls} · {CommandCall.FormatElapsed(RunElapsed)}"
+            + (SlowerRun is { } slower ? $" (slowest run {CommandCall.FormatElapsed(slower.Elapsed)})" : "")
+            + (Background ? " · background" : "");
     }
 
     /// <summary>The row as text; with <paramref name="anonymizer"/>, every private part goes through it (problem reports).</summary>
@@ -168,8 +168,8 @@ public sealed partial class OperationEntry(long id, string label, string reposit
     {
         string Scrub(string text) => anonymizer?.Scrub(text) ?? text;
         var sb = new StringBuilder();
-        sb.Append($"[{this.Started.ToLocalTime():yyyy-MM-dd HH:mm:ss}] {Scrub(this.Title)} ({Scrub(this.Repository)}){(this.Failed ? " FAILED" : "")}\n");
-        if (this.Error is { } error) sb.Append("  ").Append(Scrub(error)).Append('\n');
+        sb.Append($"[{Started.ToLocalTime():yyyy-MM-dd HH:mm:ss}] {Scrub(Title)} ({Scrub(Repository)}){(Failed ? " FAILED" : "")}\n");
+        if (Error is { } error) sb.Append("  ").Append(Scrub(error)).Append('\n');
         void AppendCalls(IEnumerable<CommandCall> calls)
         {
             foreach (var call in calls)
@@ -178,8 +178,8 @@ public sealed partial class OperationEntry(long id, string label, string reposit
                 if (call.HasStderr) sb.Append("    ").Append(call.StderrFor(anonymizer).Replace("\n", "\n    ")).Append('\n');
             }
         }
-        AppendCalls(this.Calls);
-        if (this.SlowerRun is { } slower)
+        AppendCalls(Calls);
+        if (SlowerRun is { } slower)
         {
             sb.Append($"  slowest earlier run, at {slower.Started.ToLocalTime():HH:mm:ss} ({CommandCall.FormatElapsed(slower.Elapsed)}):\n");
             AppendCalls(slower.Calls);
@@ -196,20 +196,20 @@ public sealed partial class CommandLogViewModel : ObservableObject, IDisposable
 {
     private const int MaxEntries = 1000;
 
-    private readonly List<OperationEntry> all = [];
-    private readonly Dictionary<long, OperationEntry> byId = [];
-    private readonly IAppShell shell;
+    private readonly List<OperationEntry> _all = [];
+    private readonly Dictionary<long, OperationEntry> _byId = [];
+    private readonly IAppShell _shell;
 
     public CommandLogViewModel(GitRunner git, IAppShell shell)
     {
-        this.shell = shell;
-        git.Invoked += invocation => Dispatcher.UIThread.Post(() => this.Add(invocation));
-        GitRunner.OperationFailed += this.OnOperationFailed;
+        _shell = shell;
+        git.Invoked += invocation => Dispatcher.UIThread.Post(() => Add(invocation));
+        GitRunner.OperationFailed += OnOperationFailed;
     }
 
-    public void Dispose() => GitRunner.OperationFailed -= this.OnOperationFailed;
+    public void Dispose() => GitRunner.OperationFailed -= OnOperationFailed;
 
-    private void OnOperationFailed(GitOperation operation, string message) => Dispatcher.UIThread.Post(() => this.MarkFailed(operation, message));
+    private void OnOperationFailed(GitOperation operation, string message) => Dispatcher.UIThread.Post(() => MarkFailed(operation, message));
 
     /// <summary>Rows that pass the filter, newest first.</summary>
     public ObservableCollection<OperationEntry> Entries { get; } = [];
@@ -231,39 +231,39 @@ public sealed partial class CommandLogViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(StatusText))]
     public partial int OperationCount { get; private set; }
 
-    public bool HasErrors => this.ErrorCount > 0;
+    public bool HasErrors => ErrorCount > 0;
 
     // Counts what the user did; background refreshes are listed but not counted, so "0 operations"
     // beside a log full of refreshes read as a contradiction. Nothing is said until there is something.
     public string StatusText => string.Join(" · ", new[]
     {
-        this.OperationCount == 0 ? null : $"{this.OperationCount} {(this.OperationCount == 1 ? "operation" : "operations")}",
-        this.ErrorCount == 0 ? null : $"{this.ErrorCount} {(this.ErrorCount == 1 ? "error" : "errors")}",
+        OperationCount == 0 ? null : $"{OperationCount} {(OperationCount == 1 ? "operation" : "operations")}",
+        ErrorCount == 0 ? null : $"{ErrorCount} {(ErrorCount == 1 ? "error" : "errors")}",
     }.OfType<string>());
 
-    public bool IsEmpty => this.Entries.Count == 0;
+    public bool IsEmpty => Entries.Count == 0;
 
     partial void OnFilterChanged(string value) => this.Rebuild();
 
     partial void OnErrorsOnlyChanged(bool value) => this.Rebuild();
 
     [RelayCommand]
-    private void Toggle() => this.IsOpen = !this.IsOpen;
+    private void Toggle() => IsOpen = !IsOpen;
 
     [RelayCommand]
     private void ToggleEntry(OperationEntry entry) => entry.IsExpanded = !entry.IsExpanded;
 
     [RelayCommand]
-    private Task CopyCall(CommandCall call) => this.shell.SetClipboardTextAsync(call.ToClipboardText());
+    private Task CopyCall(CommandCall call) => _shell.SetClipboardTextAsync(call.ToClipboardText());
 
     [RelayCommand]
-    private Task CopyEntry(OperationEntry entry) => this.shell.SetClipboardTextAsync(entry.ToExportText());
+    private Task CopyEntry(OperationEntry entry) => _shell.SetClipboardTextAsync(entry.ToExportText());
 
     [RelayCommand]
     private async Task Export()
     {
-        var text = this.ExportText(anonymizer: null);
-        await this.shell.SaveTextFileAsync("Export command log", $"cheesegit-log-{DateTime.Now:yyyyMMdd-HHmmss}.txt", text);
+        var text = ExportText(anonymizer: null);
+        await _shell.SaveTextFileAsync("Export command log", $"cheesegit-log-{DateTime.Now:yyyyMMdd-HHmmss}.txt", text);
     }
 
     /// <summary>
@@ -274,7 +274,7 @@ public sealed partial class CommandLogViewModel : ObservableObject, IDisposable
     /// </summary>
     internal void AddPrivateNames(Anonymizer anonymizer)
     {
-        foreach (var entry in this.all)
+        foreach (var entry in _all)
         {
             if (entry.WorkingDirectory.Length > 0) anonymizer.AddPath(entry.WorkingDirectory);
             foreach (var subject in entry.Subjects) anonymizer.AddPath(subject);
@@ -294,17 +294,17 @@ public sealed partial class CommandLogViewModel : ObservableObject, IDisposable
 
     /// <summary>The whole log, oldest first.</summary>
     internal string ExportText(Anonymizer? anonymizer) =>
-        string.Concat(this.all.AsEnumerable().Reverse().Select(e => e.ToExportText(anonymizer) + "\n"));
+        string.Concat(_all.AsEnumerable().Reverse().Select(e => e.ToExportText(anonymizer) + "\n"));
 
     [RelayCommand]
     private void Clear()
     {
-        this.all.Clear();
-        this.byId.Clear();
-        this.Entries.Clear();
-        this.ErrorCount = 0;
-        this.OperationCount = 0;
-        this.OnPropertyChanged(nameof(this.IsEmpty));
+        _all.Clear();
+        _byId.Clear();
+        Entries.Clear();
+        ErrorCount = 0;
+        OperationCount = 0;
+        OnPropertyChanged(nameof(IsEmpty));
     }
 
     internal void Add(GitInvocation invocation)
@@ -319,30 +319,30 @@ public sealed partial class CommandLogViewModel : ObservableObject, IDisposable
             invocation.Elapsed,
             Encoding.UTF8.GetString(invocation.Stderr).TrimEnd());
 
-        if (!this.byId.TryGetValue(id, out var entry))
+        if (!_byId.TryGetValue(id, out var entry))
         {
             var label = op?.Label ?? "git";
             var background = op?.Background ?? true;
             var repository = Path.GetFileName(invocation.WorkingDirectory.TrimEnd('/', '\\'));
-            if (background && this.FoldTarget(label, repository) is { } folded)
+            if (background && FoldTarget(label, repository) is { } folded)
             {
                 // Move the folded row to the top: it is the newest activity now.
-                this.byId.Remove(folded.Id);
-                this.all.Remove(folded);
-                this.all.Add(folded);
-                if (this.Entries.Remove(folded)) this.Entries.Insert(0, folded);
+                _byId.Remove(folded.Id);
+                _all.Remove(folded);
+                _all.Add(folded);
+                if (Entries.Remove(folded)) Entries.Insert(0, folded);
                 folded.Repeat(id, op?.Started ?? invocation.Started);
                 entry = folded;
             }
             else
             {
-                entry = this.NewEntry(id, label, repository, background, op?.Started ?? invocation.Started, op?.Subjects, invocation.WorkingDirectory);
+                entry = NewEntry(id, label, repository, background, op?.Started ?? invocation.Started, op?.Subjects, invocation.WorkingDirectory);
             }
-            this.byId[id] = entry;
+            _byId[id] = entry;
         }
 
         entry.Add(call);
-        this.OnPropertyChanged(nameof(this.IsEmpty));
+        OnPropertyChanged(nameof(IsEmpty));
     }
 
     /// <summary>
@@ -353,9 +353,9 @@ public sealed partial class CommandLogViewModel : ObservableObject, IDisposable
     /// </summary>
     private OperationEntry? FoldTarget(string label, string repository)
     {
-        for (var i = this.all.Count - 1; i >= 0; i--)
+        for (var i = _all.Count - 1; i >= 0; i--)
         {
-            var entry = this.all[i];
+            var entry = _all[i];
             if (!entry.Background) return null;
             if (entry.Label == label && entry.Repository == repository) return entry.Failed ? null : entry;
         }
@@ -365,49 +365,49 @@ public sealed partial class CommandLogViewModel : ObservableObject, IDisposable
     internal void MarkFailed(GitOperation operation, string message)
     {
         // An operation can fail before its first git call (e.g. a folder that is not a repository).
-        if (!this.byId.TryGetValue(operation.Id, out var entry))
+        if (!_byId.TryGetValue(operation.Id, out var entry))
         {
-            entry = this.NewEntry(operation.Id, operation.Label, "", operation.Background, operation.Started, operation.Subjects);
-            this.byId[operation.Id] = entry;
+            entry = NewEntry(operation.Id, operation.Label, "", operation.Background, operation.Started, operation.Subjects);
+            _byId[operation.Id] = entry;
         }
         if (entry.Failed) return;
         entry.MarkFailed(message);
-        this.ErrorCount++;
-        if (this.ErrorsOnly && !this.Entries.Contains(entry) && this.Matches(entry)) this.Entries.Insert(0, entry);
-        this.OnPropertyChanged(nameof(this.IsEmpty));
+        ErrorCount++;
+        if (ErrorsOnly && !Entries.Contains(entry) && Matches(entry)) Entries.Insert(0, entry);
+        OnPropertyChanged(nameof(IsEmpty));
     }
 
     private OperationEntry NewEntry(long id, string label, string repository, bool background, DateTimeOffset started, IReadOnlyList<string>? subjects = null, string workingDirectory = "")
     {
         var entry = new OperationEntry(id, label, repository, background, started) { Subjects = subjects ?? [], WorkingDirectory = workingDirectory };
-        this.all.Add(entry);
-        if (!background) this.OperationCount++;
-        if (this.all.Count > MaxEntries)
+        _all.Add(entry);
+        if (!background) OperationCount++;
+        if (_all.Count > MaxEntries)
         {
-            var dropped = this.all[0];
-            this.all.RemoveAt(0);
-            this.byId.Remove(dropped.Id);
-            this.Entries.Remove(dropped);
-            if (dropped.Failed) this.ErrorCount--;
+            var dropped = _all[0];
+            _all.RemoveAt(0);
+            _byId.Remove(dropped.Id);
+            Entries.Remove(dropped);
+            if (dropped.Failed) ErrorCount--;
         }
-        if (this.Matches(entry)) this.Entries.Insert(0, entry);
+        if (Matches(entry)) Entries.Insert(0, entry);
         return entry;
     }
 
     private void Rebuild()
     {
-        this.Entries.Clear();
-        for (var i = this.all.Count - 1; i >= 0; i--)
+        Entries.Clear();
+        for (var i = _all.Count - 1; i >= 0; i--)
         {
-            if (this.Matches(this.all[i])) this.Entries.Add(this.all[i]);
+            if (Matches(_all[i])) Entries.Add(_all[i]);
         }
-        this.OnPropertyChanged(nameof(this.IsEmpty));
+        OnPropertyChanged(nameof(IsEmpty));
     }
 
     private bool Matches(OperationEntry entry)
     {
-        if (this.ErrorsOnly && !entry.Failed) return false;
-        var term = this.Filter.Trim();
+        if (ErrorsOnly && !entry.Failed) return false;
+        var term = Filter.Trim();
         if (term.Length == 0) return true;
         return entry.Label.Contains(term, StringComparison.OrdinalIgnoreCase)
             || (entry.Error?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false)

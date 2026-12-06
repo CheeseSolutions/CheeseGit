@@ -121,33 +121,33 @@ public static class Askpass
 /// </summary>
 public sealed class AskpassServer : IDisposable
 {
-    private readonly Func<AskpassRequest, CancellationToken, Task<string?>> handler;
-    private readonly Socket listener;
-    private readonly CancellationTokenSource stop = new();
-    private readonly string directory;
-    private readonly byte[] token = RandomNumberGenerator.GetBytes(32);
+    private readonly Func<AskpassRequest, CancellationToken, Task<string?>> _handler;
+    private readonly Socket _listener;
+    private readonly CancellationTokenSource _stop = new();
+    private readonly string _directory;
+    private readonly byte[] _token = RandomNumberGenerator.GetBytes(32);
 
     /// <param name="helperPath">The executable git and ssh run; it must call <see cref="Askpass.TryRunHelper"/> first thing.</param>
     public AskpassServer(string helperPath, Func<AskpassRequest, CancellationToken, Task<string?>> handler)
     {
-        this.handler = handler;
-        this.directory = CreatePrivateDirectory();
-        this.SocketPath = Path.Combine(this.directory, "askpass.sock");
-        this.listener = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
-        this.listener.Bind(new UnixDomainSocketEndPoint(this.SocketPath));
-        this.listener.Listen(16);
-        var tokenText = Convert.ToHexString(this.token);
-        this.Environment = new Dictionary<string, string>
+        _handler = handler;
+        _directory = CreatePrivateDirectory();
+        SocketPath = Path.Combine(_directory, "askpass.sock");
+        _listener = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+        _listener.Bind(new UnixDomainSocketEndPoint(SocketPath));
+        _listener.Listen(16);
+        var tokenText = Convert.ToHexString(_token);
+        Environment = new Dictionary<string, string>
         {
             ["GIT_ASKPASS"] = helperPath,
             ["SSH_ASKPASS"] = helperPath,
             // OpenSSH 8.4+: use the helper even with a terminal (started from a shell, ssh would
             // otherwise ask on it and hang where nobody looks).
             ["SSH_ASKPASS_REQUIRE"] = "force",
-            [Askpass.SocketVariable] = this.SocketPath,
+            [Askpass.SocketVariable] = SocketPath,
             [Askpass.TokenVariable] = tokenText,
         };
-        _ = Task.Run(this.AcceptLoopAsync);
+        _ = Task.Run(AcceptLoopAsync);
     }
 
     public string SocketPath { get; }
@@ -157,7 +157,7 @@ public sealed class AskpassServer : IDisposable
 
     public void Configure(GitRunner git)
     {
-        foreach (var (key, value) in this.Environment) git.Environment[key] = value;
+        foreach (var (key, value) in Environment) git.Environment[key] = value;
     }
 
     /// <summary>
@@ -183,18 +183,18 @@ public sealed class AskpassServer : IDisposable
 
     private async Task AcceptLoopAsync()
     {
-        while (!this.stop.IsCancellationRequested)
+        while (!_stop.IsCancellationRequested)
         {
             Socket client;
             try
             {
-                client = await this.listener.AcceptAsync(this.stop.Token);
+                client = await _listener.AcceptAsync(_stop.Token);
             }
             catch (Exception e) when (e is OperationCanceledException or ObjectDisposedException or SocketException)
             {
                 return;
             }
-            _ = Task.Run(() => this.ServeAsync(client));
+            _ = Task.Run(() => ServeAsync(client));
         }
     }
 
@@ -204,19 +204,19 @@ public sealed class AskpassServer : IDisposable
         await using var stream = new NetworkStream(client, ownsSocket: false);
         try
         {
-            using var readTimeout = CancellationTokenSource.CreateLinkedTokenSource(this.stop.Token);
+            using var readTimeout = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
             readTimeout.CancelAfter(TimeSpan.FromSeconds(10));
             var token = await Askpass.ReadStringAsync(stream, readTimeout.Token);
-            if (!CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(token), Encoding.UTF8.GetBytes(Convert.ToHexString(this.token)))) return;
+            if (!CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(token), Encoding.UTF8.GetBytes(Convert.ToHexString(_token)))) return;
             var kindByte = new byte[1];
             await stream.ReadExactlyAsync(kindByte, readTimeout.Token);
             var prompt = await Askpass.ReadStringAsync(stream, readTimeout.Token);
             var kind = Enum.IsDefined((AskpassKind)kindByte[0]) ? (AskpassKind)kindByte[0] : AskpassKind.Secret;
 
             // The helper sends nothing more: a read that ends means it was killed (git cancelled).
-            using var gone = CancellationTokenSource.CreateLinkedTokenSource(this.stop.Token);
+            using var gone = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
             var watch = WatchAsync(stream, gone);
-            var answer = await this.handler(new AskpassRequest(prompt, kind), gone.Token);
+            var answer = await _handler(new AskpassRequest(prompt, kind), gone.Token);
             gone.Cancel();
             await watch;
             if (answer is null)
@@ -253,11 +253,11 @@ public sealed class AskpassServer : IDisposable
 
     public void Dispose()
     {
-        this.stop.Cancel();
-        this.listener.Dispose();
+        _stop.Cancel();
+        _listener.Dispose();
         try
         {
-            Directory.Delete(this.directory, recursive: true);
+            Directory.Delete(_directory, recursive: true);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

@@ -11,7 +11,7 @@ internal sealed class FakePlatform : IPlatformServices
 
     public Task SetClipboardTextAsync(string text)
     {
-        this.Clipboard = text;
+        Clipboard = text;
         return Task.CompletedTask;
     }
 
@@ -22,7 +22,7 @@ internal sealed class FakePlatform : IPlatformServices
 
     public Task<bool> SaveFileAsync(string title, string suggestedName, byte[] content)
     {
-        this.Saved = (suggestedName, content);
+        Saved = (suggestedName, content);
         return Task.FromResult(true);
     }
 

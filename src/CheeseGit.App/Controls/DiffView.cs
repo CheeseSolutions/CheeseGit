@@ -68,28 +68,28 @@ public sealed class DiffView : Control, ILogicalScrollable
     private static readonly Typeface Mono = new(Fonts.Mono);
     private static readonly Typeface UiFont = new("Inter");
 
-    private readonly Dictionary<(int Row, int Side), FormattedText> textCache = [];
-    private List<DiffRow> rows = [];
-    private List<(int Row, int Side, int Start, int Length)> matches = [];
-    private double charWidth = 7.5;
-    private int maxChars;
-    private int maxLineNumber;
-    private Size extent;
-    private Size viewport;
-    private Vector offset;
-    private Hover hover;
-    private int matchCount;
-    private (int Side, TextSpot Anchor, TextSpot End)? selection;
-    private bool selecting;
-    private Point dragPoint;
-    private DispatcherTimer? dragScroll;
-    private ThemeManager? themes;
-    private SyntaxSpan[][][]? syntax;
-    private CancellationTokenSource? syntaxCancel;
-    private readonly LineRanges revealed = new();
-    private DiffExpansion? expansion;
-    private (ContextSource Source, SyntaxSpan[]?[] Tokens)? contextSyntax;
-    private CancellationTokenSource? contextSyntaxCancel;
+    private readonly Dictionary<(int Row, int Side), FormattedText> _textCache = [];
+    private List<DiffRow> _rows = [];
+    private List<(int Row, int Side, int Start, int Length)> _matches = [];
+    private double _charWidth = 7.5;
+    private int _maxChars;
+    private int _maxLineNumber;
+    private Size _extent;
+    private Size _viewport;
+    private Vector _offset;
+    private Hover _hover;
+    private int _matchCount;
+    private (int Side, TextSpot Anchor, TextSpot End)? _selection;
+    private bool _selecting;
+    private Point _dragPoint;
+    private DispatcherTimer? _dragScroll;
+    private ThemeManager? _themes;
+    private SyntaxSpan[][][]? _syntax;
+    private CancellationTokenSource? _syntaxCancel;
+    private readonly LineRanges _revealed = new();
+    private DiffExpansion? _expansion;
+    private (ContextSource Source, SyntaxSpan[]?[] Tokens)? _contextSyntax;
+    private CancellationTokenSource? _contextSyntaxCancel;
 
     static DiffView()
     {
@@ -104,76 +104,76 @@ public sealed class DiffView : Control, ILogicalScrollable
 
     public FileDiff? Diff
     {
-        get => this.GetValue(DiffProperty);
-        set => this.SetValue(DiffProperty, value);
+        get => GetValue(DiffProperty);
+        set => SetValue(DiffProperty, value);
     }
 
     public bool Split
     {
-        get => this.GetValue(SplitProperty);
-        set => this.SetValue(SplitProperty, value);
+        get => GetValue(SplitProperty);
+        set => SetValue(SplitProperty, value);
     }
 
     public ContextSource? Context
     {
-        get => this.GetValue(ContextProperty);
-        set => this.SetValue(ContextProperty, value);
+        get => GetValue(ContextProperty);
+        set => SetValue(ContextProperty, value);
     }
 
     public bool Interactive
     {
-        get => this.GetValue(InteractiveProperty);
-        set => this.SetValue(InteractiveProperty, value);
+        get => GetValue(InteractiveProperty);
+        set => SetValue(InteractiveProperty, value);
     }
 
     public bool Staged
     {
-        get => this.GetValue(StagedProperty);
-        set => this.SetValue(StagedProperty, value);
+        get => GetValue(StagedProperty);
+        set => SetValue(StagedProperty, value);
     }
 
     public bool DiscardMode
     {
-        get => this.GetValue(DiscardModeProperty);
-        set => this.SetValue(DiscardModeProperty, value);
+        get => GetValue(DiscardModeProperty);
+        set => SetValue(DiscardModeProperty, value);
     }
 
     public string? SearchQuery
     {
-        get => this.GetValue(SearchQueryProperty);
-        set => this.SetValue(SearchQueryProperty, value);
+        get => GetValue(SearchQueryProperty);
+        set => SetValue(SearchQueryProperty, value);
     }
 
     public int CurrentMatch
     {
-        get => this.GetValue(CurrentMatchProperty);
-        set => this.SetValue(CurrentMatchProperty, value);
+        get => GetValue(CurrentMatchProperty);
+        set => SetValue(CurrentMatchProperty, value);
     }
 
     public int MatchCount
     {
-        get => this.matchCount;
-        private set => this.SetAndRaise(MatchCountProperty, ref this.matchCount, value);
+        get => _matchCount;
+        private set => SetAndRaise(MatchCountProperty, ref _matchCount, value);
     }
 
     /// <summary>Rows as laid out now (for tests).</summary>
-    public IReadOnlyList<DiffRow> Rows => this.rows;
+    public IReadOnlyList<DiffRow> Rows => _rows;
 
     // ── ILogicalScrollable ────────────────────────────────────────────
 
-    public Size Extent => this.extent;
+    public Size Extent => _extent;
 
-    public Size Viewport => this.viewport;
+    public Size Viewport => _viewport;
 
     public Vector Offset
     {
-        get => this.offset;
+        get => _offset;
         set
         {
-            var clamped = this.Clamp(value);
-            if (clamped == this.offset) return;
-            this.offset = clamped;
-            this.InvalidateVisual();
+            var clamped = Clamp(value);
+            if (clamped == _offset) return;
+            _offset = clamped;
+            InvalidateVisual();
         }
     }
 
@@ -183,42 +183,42 @@ public sealed class DiffView : Control, ILogicalScrollable
 
     public bool IsLogicalScrollEnabled => true;
 
-    public Size ScrollSize => new(this.charWidth * 4, RowHeight);
+    public Size ScrollSize => new(_charWidth * 4, RowHeight);
 
-    public Size PageScrollSize => new(this.viewport.Width, Math.Max(RowHeight, this.viewport.Height - RowHeight));
+    public Size PageScrollSize => new(_viewport.Width, Math.Max(RowHeight, _viewport.Height - RowHeight));
 
     public bool BringIntoView(Control target, Rect targetRect) => false;
 
     public Control? GetControlInDirection(NavigationDirection direction, Control? from) => null;
 
-    public void RaiseScrollInvalidated(EventArgs e) => this.ScrollInvalidated?.Invoke(this, e);
+    public void RaiseScrollInvalidated(EventArgs e) => ScrollInvalidated?.Invoke(this, e);
 
     private Vector Clamp(Vector v) => new(
-        Math.Clamp(v.X, 0, Math.Max(0, this.extent.Width - this.viewport.Width)),
-        Math.Clamp(v.Y, 0, Math.Max(0, this.extent.Height - this.viewport.Height)));
+        Math.Clamp(v.X, 0, Math.Max(0, _extent.Width - _viewport.Width)),
+        Math.Clamp(v.Y, 0, Math.Max(0, _extent.Height - _viewport.Height)));
 
     // ── Layout ────────────────────────────────────────────────────────
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        this.themes = (Application.Current as App)?.Themes;
-        if (this.themes is not null) this.themes.Tick += this.OnThemeTick;
-        var probe = this.Format(new string('M', 20), Brushes.Black, Mono, FontSize);
-        this.charWidth = probe.WidthIncludingTrailingWhitespace / 20;
+        _themes = (Application.Current as App)?.Themes;
+        if (_themes is not null) _themes.Tick += OnThemeTick;
+        var probe = Format(new string('M', 20), Brushes.Black, Mono, FontSize);
+        _charWidth = probe.WidthIncludingTrailingWhitespace / 20;
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
-        if (this.themes is not null) this.themes.Tick -= this.OnThemeTick;
-        this.EndSelecting();
+        if (_themes is not null) _themes.Tick -= OnThemeTick;
+        EndSelecting();
     }
 
     private void OnThemeTick()
     {
-        this.textCache.Clear();
-        this.InvalidateVisual();
+        _textCache.Clear();
+        InvalidateVisual();
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -226,40 +226,40 @@ public sealed class DiffView : Control, ILogicalScrollable
         base.OnPropertyChanged(change);
         if (change.Property == DiffProperty || change.Property == SplitProperty)
         {
-            var oldDiff = change.Property == DiffProperty ? change.OldValue as FileDiff : this.Diff;
+            var oldDiff = change.Property == DiffProperty ? change.OldValue as FileDiff : Diff;
             if (change.Property == DiffProperty)
             {
                 // What was expanded stays while the old side is the same file: saving it moves the hunks, not the lines.
-                if (oldDiff?.Path != this.Diff?.Path || oldDiff?.OldBlob != this.Diff?.OldBlob) this.revealed.Clear();
-                this.Highlight();
+                if (oldDiff?.Path != Diff?.Path || oldDiff?.OldBlob != Diff?.OldBlob) _revealed.Clear();
+                Highlight();
             }
-            this.Rebuild(keepScroll: change.Property == DiffProperty && oldDiff?.Path is { } p && this.Diff is { } d && p == d.Path);
+            Rebuild(keepScroll: change.Property == DiffProperty && oldDiff?.Path is { } p && Diff is { } d && p == d.Path);
         }
         else if (change.Property == ContextProperty)
         {
-            this.Rebuild(keepScroll: true);
-            if (Program.SnapshotPath is not null && Program.SnapshotExpand) this.ExpandAll();
+            Rebuild(keepScroll: true);
+            if (Program.SnapshotPath is not null && Program.SnapshotExpand) ExpandAll();
         }
         else if (change.Property == SearchQueryProperty)
         {
-            this.FindMatches();
-            this.ScrollToMatch();
+            FindMatches();
+            ScrollToMatch();
         }
         else if (change.Property == CurrentMatchProperty)
         {
-            this.ScrollToMatch();
+            ScrollToMatch();
         }
         else if (change.Property == AnonymizerProperty)
         {
-            this.textCache.Clear();
-            this.InvalidateVisual();
+            _textCache.Clear();
+            InvalidateVisual();
         }
     }
 
     public Anonymizer? Anonymizer
     {
-        get => this.GetValue(AnonymizerProperty);
-        set => this.SetValue(AnonymizerProperty, value);
+        get => GetValue(AnonymizerProperty);
+        set => SetValue(AnonymizerProperty, value);
     }
 
     /// <summary>
@@ -268,7 +268,7 @@ public sealed class DiffView : Control, ILogicalScrollable
     /// </summary>
     internal string Shown(DiffCell cell)
     {
-        if (this.Anonymizer is not { } anonymizer || cell.Kind == CellKind.Expander) return cell.Text;
+        if (Anonymizer is not { } anonymizer || cell.Kind == CellKind.Expander) return cell.Text;
         if (cell.Kind == CellKind.Hunk && cell.Text.StartsWith("@@", StringComparison.Ordinal))
         {
             var end = cell.Text.IndexOf("@@", 2, StringComparison.Ordinal);
@@ -279,31 +279,31 @@ public sealed class DiffView : Control, ILogicalScrollable
 
     private void Rebuild(bool keepScroll)
     {
-        this.textCache.Clear();
-        this.hover = default;
-        var diff = this.Diff;
-        var oldRows = this.rows;
-        this.expansion = diff is { IsBinary: false } && this.Context is { } context && context.Blob == diff.OldBlob ? new DiffExpansion(diff, context, this.revealed) : null;
-        this.rows = diff is null ? [] : this.Split ? DiffRows.Split(diff, this.expansion) : DiffRows.Unified(diff, this.expansion);
-        if (this.expansion is { } shown && !this.revealed.IsEmpty) this.HighlightContext(shown.Source);
+        _textCache.Clear();
+        _hover = default;
+        var diff = Diff;
+        var oldRows = _rows;
+        _expansion = diff is { IsBinary: false } && Context is { } context && context.Blob == diff.OldBlob ? new DiffExpansion(diff, context, _revealed) : null;
+        _rows = diff is null ? [] : Split ? DiffRows.Split(diff, _expansion) : DiffRows.Unified(diff, _expansion);
+        if (_expansion is { } shown && !_revealed.IsEmpty) HighlightContext(shown.Source);
         // Every repository refresh re-reads the diff, so any file saved in the repository would drop the selection, even mid-drag.
-        if (!keepScroll || !this.SelectionUnchanged(oldRows)) this.selection = null;
-        this.maxChars = 0;
-        this.maxLineNumber = 0;
-        foreach (var row in this.rows)
+        if (!keepScroll || !SelectionUnchanged(oldRows)) _selection = null;
+        _maxChars = 0;
+        _maxLineNumber = 0;
+        foreach (var row in _rows)
         {
             Measure(row.Left);
             if (row.Right is { } right) Measure(right);
         }
-        if (!keepScroll) this.offset = default;
-        this.UpdateExtent();
-        this.FindMatches();
-        this.InvalidateVisual();
+        if (!keepScroll) _offset = default;
+        UpdateExtent();
+        FindMatches();
+        InvalidateVisual();
 
         void Measure(DiffCell cell)
         {
-            if (!cell.IsLabel) this.maxChars = Math.Max(this.maxChars, cell.Text.Length + (cell.NoNewlineAtEnd ? 2 : 0) + (cell.LineEnding is { } eol ? eol.Length + 1 : 0));
-            this.maxLineNumber = Math.Max(this.maxLineNumber, Math.Max(cell.OldNumber, cell.NewNumber));
+            if (!cell.IsLabel) _maxChars = Math.Max(_maxChars, cell.Text.Length + (cell.NoNewlineAtEnd ? 2 : 0) + (cell.LineEnding is { } eol ? eol.Length + 1 : 0));
+            _maxLineNumber = Math.Max(_maxLineNumber, Math.Max(cell.OldNumber, cell.NewNumber));
         }
     }
 
@@ -314,12 +314,12 @@ public sealed class DiffView : Control, ILogicalScrollable
     // unified and split keeps them.
     private async void Highlight()
     {
-        this.syntaxCancel?.Cancel();
-        this.syntax = null;
-        if (this.Diff is not { Hunks.Count: > 0 } diff) return;
-        var cancel = this.syntaxCancel = new CancellationTokenSource();
-        var tokens = this.syntax = SyntaxHighlighter.AllocateDiff(diff);
-        var timer = new DispatcherTimer(TimeSpan.FromMilliseconds(50), DispatcherPriority.Background, (_, _) => this.SyntaxProgress(tokens));
+        _syntaxCancel?.Cancel();
+        _syntax = null;
+        if (Diff is not { Hunks.Count: > 0 } diff) return;
+        var cancel = _syntaxCancel = new CancellationTokenSource();
+        var tokens = _syntax = SyntaxHighlighter.AllocateDiff(diff);
+        var timer = new DispatcherTimer(TimeSpan.FromMilliseconds(50), DispatcherPriority.Background, (_, _) => SyntaxProgress(tokens));
         timer.Start();
         try
         {
@@ -332,14 +332,14 @@ public sealed class DiffView : Control, ILogicalScrollable
         {
             timer.Stop();
         }
-        this.SyntaxProgress(tokens);
+        SyntaxProgress(tokens);
     }
 
     private void SyntaxProgress(object tokens)
     {
-        if (!ReferenceEquals(tokens, this.syntax) && !(this.contextSyntax is var (_, context) && ReferenceEquals(tokens, context))) return;
-        this.textCache.Clear();
-        this.InvalidateVisual();
+        if (!ReferenceEquals(tokens, _syntax) && !(_contextSyntax is var (_, context) && ReferenceEquals(tokens, context))) return;
+        _textCache.Clear();
+        InvalidateVisual();
     }
 
     protected override Size MeasureOverride(Size availableSize) =>
@@ -347,8 +347,8 @@ public sealed class DiffView : Control, ILogicalScrollable
 
     protected override Size ArrangeOverride(Size finalSize)
     {
-        this.viewport = finalSize;
-        this.UpdateExtent();
+        _viewport = finalSize;
+        UpdateExtent();
         return finalSize;
     }
 
@@ -356,42 +356,42 @@ public sealed class DiffView : Control, ILogicalScrollable
     {
         // A row of space after the last one: the horizontal scrollbar overlays the bottom edge and grows as the
         // pointer nears it, which made the "N more lines" row there hard to click.
-        var height = this.rows.Count == 0 ? 0 : (this.rows.Count + 1) * RowHeight;
-        var contentWidth = this.maxChars * this.charWidth + 24;
-        var available = this.Split ? this.viewport.Width / 2 - this.GutterWidth : this.viewport.Width - this.GutterWidth;
-        var width = this.viewport.Width + Math.Max(0, contentWidth - available);
+        var height = _rows.Count == 0 ? 0 : (_rows.Count + 1) * RowHeight;
+        var contentWidth = _maxChars * _charWidth + 24;
+        var available = Split ? _viewport.Width / 2 - GutterWidth : _viewport.Width - GutterWidth;
+        var width = _viewport.Width + Math.Max(0, contentWidth - available);
         var newExtent = new Size(width, height);
-        var newOffset = this.Clamp(this.offset);
-        if (newExtent == this.extent && newOffset == this.offset) return;
-        this.extent = newExtent;
-        this.offset = this.Clamp(this.offset);
-        this.RaiseScrollInvalidated(EventArgs.Empty);
+        var newOffset = Clamp(_offset);
+        if (newExtent == _extent && newOffset == _offset) return;
+        _extent = newExtent;
+        _offset = Clamp(_offset);
+        RaiseScrollInvalidated(EventArgs.Empty);
     }
 
-    private double ActionsWidth => this.Interactive ? ActionCellWidth * 2 : 0;
+    private double ActionsWidth => Interactive ? ActionCellWidth * 2 : 0;
 
-    private double NumberWidth => Math.Max(3, this.maxLineNumber.ToString(CultureInfo.InvariantCulture).Length) * this.charWidth + 12;
+    private double NumberWidth => Math.Max(3, _maxLineNumber.ToString(CultureInfo.InvariantCulture).Length) * _charWidth + 12;
 
     /// <summary>Width before the text on one side: actions, then one (split) or two (unified) line number columns.</summary>
-    private double GutterWidth => this.ActionsWidth + this.NumberWidth * (this.Split ? 1 : 2);
+    private double GutterWidth => ActionsWidth + NumberWidth * (Split ? 1 : 2);
 
     // ── Search ────────────────────────────────────────────────────────
 
     private void FindMatches()
     {
-        this.matches = [];
-        var query = this.SearchQuery;
+        _matches = [];
+        var query = SearchQuery;
         if (!string.IsNullOrEmpty(query))
         {
-            for (var r = 0; r < this.rows.Count; r++)
+            for (var r = 0; r < _rows.Count; r++)
             {
-                var row = this.rows[r];
+                var row = _rows[r];
                 Find(r, 0, row.Left);
                 if (row.Right is { } right && !ReferenceEquals(right, row.Left)) Find(r, 1, right);
             }
         }
-        this.MatchCount = this.matches.Count;
-        this.InvalidateVisual();
+        MatchCount = _matches.Count;
+        InvalidateVisual();
 
         void Find(int row, int side, DiffCell cell)
         {
@@ -399,7 +399,7 @@ public sealed class DiffView : Control, ILogicalScrollable
             var at = 0;
             while ((at = cell.Text.IndexOf(query, at, StringComparison.OrdinalIgnoreCase)) >= 0)
             {
-                this.matches.Add((row, side, at, query.Length));
+                _matches.Add((row, side, at, query.Length));
                 at += Math.Max(1, query.Length);
             }
         }
@@ -407,42 +407,42 @@ public sealed class DiffView : Control, ILogicalScrollable
 
     private void ScrollToMatch()
     {
-        if (this.matches.Count == 0) return;
-        var m = this.matches[Math.Clamp(this.CurrentMatch, 0, this.matches.Count - 1)];
+        if (_matches.Count == 0) return;
+        var m = _matches[Math.Clamp(CurrentMatch, 0, _matches.Count - 1)];
         var y = m.Row * RowHeight;
-        var x = this.offset.X;
-        var textX = m.Start * this.charWidth;
-        var visibleText = (this.Split ? this.viewport.Width / 2 : this.viewport.Width) - this.GutterWidth - 16;
+        var x = _offset.X;
+        var textX = m.Start * _charWidth;
+        var visibleText = (Split ? _viewport.Width / 2 : _viewport.Width) - GutterWidth - 16;
         if (textX < x || textX > x + visibleText) x = Math.Max(0, textX - visibleText / 3);
-        if (y < this.offset.Y || y + RowHeight > this.offset.Y + this.viewport.Height) this.Offset = new Vector(x, y - this.viewport.Height / 2);
-        else this.Offset = new Vector(x, this.offset.Y);
-        this.RaiseScrollInvalidated(EventArgs.Empty);
-        this.InvalidateVisual();
+        if (y < _offset.Y || y + RowHeight > _offset.Y + _viewport.Height) Offset = new Vector(x, y - _viewport.Height / 2);
+        else Offset = new Vector(x, _offset.Y);
+        RaiseScrollInvalidated(EventArgs.Empty);
+        InvalidateVisual();
     }
 
     // ── Rendering ─────────────────────────────────────────────────────
 
     private IBrush Res(string key) =>
-        this.themes is not null ? this.themes.Brush(key) : this.TryFindResource(key, out var value) && value is IBrush b ? b : Brushes.Gray;
+        _themes is not null ? _themes.Brush(key) : this.TryFindResource(key, out var value) && value is IBrush b ? b : Brushes.Gray;
 
     public override void Render(DrawingContext context)
     {
-        var bounds = new Rect(this.Bounds.Size);
-        context.FillRectangle(this.Res("Bg"), bounds);
-        if (this.rows.Count == 0) return;
+        var bounds = new Rect(Bounds.Size);
+        context.FillRectangle(Res("Bg"), bounds);
+        if (_rows.Count == 0) return;
 
-        var first = Math.Max(0, (int)(this.offset.Y / RowHeight));
-        var last = Math.Min(this.rows.Count - 1, (int)((this.offset.Y + bounds.Height) / RowHeight));
-        if (this.Split)
+        var first = Math.Max(0, (int)(_offset.Y / RowHeight));
+        var last = Math.Min(_rows.Count - 1, (int)((_offset.Y + bounds.Height) / RowHeight));
+        if (Split)
         {
             var half = Math.Floor(bounds.Width / 2);
-            this.RenderSide(context, first, last, 0, 0, half);
-            this.RenderSide(context, first, last, 1, half + 1, bounds.Width - half - 1);
-            context.FillRectangle(this.Res("Border"), new Rect(half, 0, 1, bounds.Height));
+            RenderSide(context, first, last, 0, 0, half);
+            RenderSide(context, first, last, 1, half + 1, bounds.Width - half - 1);
+            context.FillRectangle(Res("Border"), new Rect(half, 0, 1, bounds.Height));
         }
         else
         {
-            this.RenderSide(context, first, last, 0, 0, bounds.Width);
+            RenderSide(context, first, last, 0, 0, bounds.Width);
         }
     }
 
@@ -451,38 +451,38 @@ public sealed class DiffView : Control, ILogicalScrollable
     // text in Avalonia 12.1.4, and it was also more work per frame.
     private void RenderSide(DrawingContext context, int first, int last, int side, double x0, double width)
     {
-        for (var r = first; r <= last; r++) this.RenderRow(context, r, side, x0, width);
-        var contentX = x0 + this.GutterWidth;
-        using (context.PushClip(new Rect(contentX, 0, Math.Max(0, x0 + width - contentX), this.Bounds.Height)))
+        for (var r = first; r <= last; r++) RenderRow(context, r, side, x0, width);
+        var contentX = x0 + GutterWidth;
+        using (context.PushClip(new Rect(contentX, 0, Math.Max(0, x0 + width - contentX), Bounds.Height)))
         {
-            for (var r = first; r <= last; r++) this.RenderText(context, r, side, contentX);
+            for (var r = first; r <= last; r++) RenderText(context, r, side, contentX);
         }
     }
 
     private void RenderRow(DrawingContext context, int r, int side, double x0, double width)
     {
-        var row = this.rows[r];
+        var row = _rows[r];
         var cell = side == 0 ? row.Left : row.Right!;
-        var y = r * RowHeight - this.offset.Y;
+        var y = r * RowHeight - _offset.Y;
         var rowRect = new Rect(x0, y, width, RowHeight);
-        var discard = this.DiscardMode;
+        var discard = DiscardMode;
 
         // Background: hunk header, addition, deletion, or the hovered action target.
-        IBrush? background = cell.Kind switch
+        var background = cell.Kind switch
         {
-            CellKind.Hunk or CellKind.Expander => this.Res("AccentSoft"),
-            CellKind.Addition => this.Res("SuccessSoft"),
-            CellKind.Deletion => this.Res("DangerSoft"),
-            CellKind.Empty => this.Res("BgSurface"),
+            CellKind.Hunk or CellKind.Expander => Res("AccentSoft"),
+            CellKind.Addition => Res("SuccessSoft"),
+            CellKind.Deletion => Res("DangerSoft"),
+            CellKind.Empty => Res("BgSurface"),
             _ => null,
         };
-        if (cell.Kind == CellKind.Hunk && this.hover.Target == HoverTarget.Hunk && this.hover.Row >= 0 && this.rows[this.hover.Row].Left.Hunk == cell.Hunk)
+        if (cell.Kind == CellKind.Hunk && _hover.Target == HoverTarget.Hunk && _hover.Row >= 0 && _rows[_hover.Row].Left.Hunk == cell.Hunk)
         {
-            background = this.Res("AccentMedium");
+            background = Res("AccentMedium");
         }
-        else if (this.IsHighlighted(r, side, cell))
+        else if (IsHighlighted(r, side, cell))
         {
-            background = discard ? this.Res("DangerStrong") : this.Res("AccentMedium");
+            background = discard ? Res("DangerStrong") : Res("AccentMedium");
         }
         if (background is not null) context.FillRectangle(background, rowRect);
 
@@ -491,83 +491,83 @@ public sealed class DiffView : Control, ILogicalScrollable
         if (cell.IsLabel)
         {
             if (side == 1) return; // The header spans both sides; drawn once.
-            if (this.Interactive && cell.Kind == CellKind.Hunk)
+            if (Interactive && cell.Kind == CellKind.Hunk)
             {
-                this.DrawGlyph(context, discard ? "✕" : this.Staged ? "↑" : "↓", x0, y, ActionCellWidth * 2, this.hover.Target == HoverTarget.Hunk && this.hover.Row == r, discard);
+                DrawGlyph(context, discard ? "✕" : Staged ? "↑" : "↓", x0, y, ActionCellWidth * 2, _hover.Target == HoverTarget.Hunk && _hover.Row == r, discard);
             }
-            foreach (var (direction, button) in this.ExpandButtons(cell))
+            foreach (var (direction, button) in ExpandButtons(cell))
             {
-                var hovered = this.hover.Row == r && this.hover.Target == HoverTarget.Expand && this.hover.Side == (int)direction;
-                this.DrawExpand(context, direction, button.Translate(new Vector(x0, y)), hovered);
+                var hovered = _hover.Row == r && _hover.Target == HoverTarget.Expand && _hover.Side == (int)direction;
+                DrawExpand(context, direction, button.Translate(new Vector(x0, y)), hovered);
             }
-            var headerX = x0 + (this.expansion is null ? this.ActionsWidth : this.ExpandRight) + 8;
-            context.DrawText(this.Format(this.Shown(cell), this.Res("FgMuted"), UiFont, 11.5), new Point(headerX, y + (RowHeight - 11.5 * 1.3) / 2));
+            var headerX = x0 + (_expansion is null ? ActionsWidth : ExpandRight) + 8;
+            context.DrawText(Format(Shown(cell), Res("FgMuted"), UiFont, 11.5), new Point(headerX, y + (RowHeight - 11.5 * 1.3) / 2));
             return;
         }
 
         // Gutter actions (only on the side where the change lives).
-        if (this.Interactive && cell.IsChange)
+        if (Interactive && cell.IsChange)
         {
             var groupSize = cell.GroupEnd - cell.GroupStart + 1;
-            var groupHovered = this.hover.Target == HoverTarget.Group && this.hover.Side == side && this.hover.Row >= cell.GroupStart && this.hover.Row <= cell.GroupEnd;
+            var groupHovered = _hover.Target == HoverTarget.Group && _hover.Side == side && _hover.Row >= cell.GroupStart && _hover.Row <= cell.GroupEnd;
             if (groupSize > 1 && groupHovered && r == (cell.GroupStart + cell.GroupEnd) / 2)
             {
-                this.DrawGlyph(context, discard ? "✕" : this.Staged ? "‹" : "›", x0, y, ActionCellWidth, true, discard);
+                DrawGlyph(context, discard ? "✕" : Staged ? "‹" : "›", x0, y, ActionCellWidth, true, discard);
             }
-            if (this.hover.Target == HoverTarget.Line && this.hover.Row == r && this.hover.Side == side)
+            if (_hover.Target == HoverTarget.Line && _hover.Row == r && _hover.Side == side)
             {
-                this.DrawGlyph(context, discard ? "✕" : this.Staged ? "−" : "+", x0 + ActionCellWidth, y, ActionCellWidth, true, discard);
+                DrawGlyph(context, discard ? "✕" : Staged ? "−" : "+", x0 + ActionCellWidth, y, ActionCellWidth, true, discard);
             }
         }
 
         // Line numbers.
-        var numberBrush = this.Res("FgFaint");
-        var nx = x0 + this.ActionsWidth;
-        if (this.Split)
+        var numberBrush = Res("FgFaint");
+        var nx = x0 + ActionsWidth;
+        if (Split)
         {
             var n = side == 0 ? cell.OldNumber : cell.NewNumber;
-            if (cell.Kind != CellKind.Empty) this.DrawNumber(context, n, nx, textY, numberBrush);
+            if (cell.Kind != CellKind.Empty) DrawNumber(context, n, nx, textY, numberBrush);
         }
         else
         {
-            if (cell.Kind != CellKind.Addition) this.DrawNumber(context, cell.OldNumber, nx, textY, numberBrush);
-            if (cell.Kind != CellKind.Deletion) this.DrawNumber(context, cell.NewNumber, nx + this.NumberWidth, textY, numberBrush);
+            if (cell.Kind != CellKind.Addition) DrawNumber(context, cell.OldNumber, nx, textY, numberBrush);
+            if (cell.Kind != CellKind.Deletion) DrawNumber(context, cell.NewNumber, nx + NumberWidth, textY, numberBrush);
         }
     }
 
     private void RenderText(DrawingContext context, int r, int side, double contentX)
     {
-        var row = this.rows[r];
+        var row = _rows[r];
         var cell = side == 0 ? row.Left : row.Right!;
         if (cell.IsLabel || cell.Kind == CellKind.Empty) return;
-        var textY = r * RowHeight - this.offset.Y + (RowHeight - FontSize * 1.3) / 2;
-        var origin = new Point(contentX + 8 - this.offset.X, textY);
-        var text = this.CachedText(r, side, cell);
+        var textY = r * RowHeight - _offset.Y + (RowHeight - FontSize * 1.3) / 2;
+        var origin = new Point(contentX + 8 - _offset.X, textY);
+        var text = CachedText(r, side, cell);
         if (cell.Highlights.Length > 0)
         {
-            var hlBrush = cell.Kind == CellKind.Addition ? this.Res("SuccessStrong") : this.Res("DangerStrong");
+            var hlBrush = cell.Kind == CellKind.Addition ? Res("SuccessStrong") : Res("DangerStrong");
             foreach (var (start, length) in cell.Highlights)
             {
                 if (length <= 0) continue;
                 context.DrawGeometry(hlBrush, null, text.BuildHighlightGeometry(origin, start, length)!);
             }
         }
-        for (var i = 0; i < this.matches.Count; i++)
+        for (var i = 0; i < _matches.Count; i++)
         {
-            var m = this.matches[i];
+            var m = _matches[i];
             if (m.Row != r || m.Side != side) continue;
-            var current = i == Math.Clamp(this.CurrentMatch, 0, this.matches.Count - 1);
-            context.DrawGeometry(current ? this.Res("Warning") : this.Res("AccentStrong"), null, text.BuildHighlightGeometry(origin, m.Start, m.Length)!);
+            var current = i == Math.Clamp(CurrentMatch, 0, _matches.Count - 1);
+            context.DrawGeometry(current ? Res("Warning") : Res("AccentStrong"), null, text.BuildHighlightGeometry(origin, m.Start, m.Length)!);
         }
-        this.DrawSelection(context, text, r, side, cell, origin);
+        DrawSelection(context, text, r, side, cell, origin);
         context.DrawText(text, origin);
         if (cell.NoNewlineAtEnd)
         {
-            context.DrawText(this.Format("⊘", this.Res("Danger"), Mono, FontSize - 1), new Point(origin.X + text.WidthIncludingTrailingWhitespace + this.charWidth, origin.Y));
+            context.DrawText(Format("⊘", Res("Danger"), Mono, FontSize - 1), new Point(origin.X + text.WidthIncludingTrailingWhitespace + _charWidth, origin.Y));
         }
         else if (cell.LineEnding is { } eol)
         {
-            context.DrawText(this.Format(eol, this.Res("FgMuted"), Mono, FontSize - 2), new Point(origin.X + text.WidthIncludingTrailingWhitespace + this.charWidth, origin.Y + 1));
+            context.DrawText(Format(eol, Res("FgMuted"), Mono, FontSize - 2), new Point(origin.X + text.WidthIncludingTrailingWhitespace + _charWidth, origin.Y + 1));
         }
     }
 
@@ -575,7 +575,7 @@ public sealed class DiffView : Control, ILogicalScrollable
     // the end of a line whose line break is selected, as in an editor (empty lines stay visible too).
     private void DrawSelection(DrawingContext context, FormattedText text, int r, int side, DiffCell cell, Point origin)
     {
-        if (this.SelectedColumns(r, side, cell) is not { } range) return;
+        if (SelectedColumns(r, side, cell) is not { } range) return;
         var left = origin.X + text.WidthIncludingTrailingWhitespace;
         var right = left;
         if (range.To > range.From && text.BuildHighlightGeometry(origin, range.From, range.To - range.From) is { } geometry)
@@ -583,31 +583,31 @@ public sealed class DiffView : Control, ILogicalScrollable
             left = geometry.Bounds.Left;
             right = geometry.Bounds.Right;
         }
-        if (range.Continues) right += this.charWidth / 2;
-        if (right > left) context.FillRectangle(this.Res("AccentStrong"), new Rect(left, r * RowHeight - this.offset.Y, right - left, RowHeight));
+        if (range.Continues) right += _charWidth / 2;
+        if (right > left) context.FillRectangle(Res("AccentStrong"), new Rect(left, r * RowHeight - _offset.Y, right - left, RowHeight));
     }
 
     private bool IsHighlighted(int r, int side, DiffCell cell)
     {
-        if (!this.Interactive || !cell.IsChange || this.hover.Row < 0) return false;
-        return this.hover.Target switch
+        if (!Interactive || !cell.IsChange || _hover.Row < 0) return false;
+        return _hover.Target switch
         {
-            HoverTarget.Hunk => this.rows[this.hover.Row].Left.Hunk == cell.Hunk,
-            HoverTarget.Group => this.hover.Side == side && this.hover.Row >= cell.GroupStart && this.hover.Row <= cell.GroupEnd,
-            HoverTarget.Line => this.hover.Side == side && this.hover.Row == r,
+            HoverTarget.Hunk => _rows[_hover.Row].Left.Hunk == cell.Hunk,
+            HoverTarget.Group => _hover.Side == side && _hover.Row >= cell.GroupStart && _hover.Row <= cell.GroupEnd,
+            HoverTarget.Line => _hover.Side == side && _hover.Row == r,
             _ => false,
         };
     }
 
     private void DrawGlyph(DrawingContext context, string glyph, double x, double y, double width, bool hovered, bool discard)
     {
-        var brush = discard ? this.Res("Danger") : hovered ? this.Res("Fg") : this.Res("FgMuted");
-        var text = this.Format(glyph, brush, UiFont, 12);
+        var brush = discard ? Res("Danger") : hovered ? Res("Fg") : Res("FgMuted");
+        var text = Format(glyph, brush, UiFont, 12);
         context.DrawText(text, new Point(x + (width - text.WidthIncludingTrailingWhitespace) / 2, y + (RowHeight - text.Height) / 2));
     }
 
     /// <summary>Where the expand buttons end: past the line number gutter, so the label after them lines up with the text.</summary>
-    private double ExpandRight => this.GutterWidth;
+    private double ExpandRight => GutterWidth;
 
     /// <summary>
     /// The expand buttons of a hunk header or the expander row, relative to the row, in the line number
@@ -617,8 +617,8 @@ public sealed class DiffView : Control, ILogicalScrollable
     private IEnumerable<(ExpandDirection Direction, Rect Bounds)> ExpandButtons(DiffCell cell)
     {
         if (cell.Gap is not { } gap) yield break;
-        var left = this.ActionsWidth;
-        var width = this.ExpandRight - left;
+        var left = ActionsWidth;
+        var width = ExpandRight - left;
         var half = width / 2;
         var first = gap.Before == 0;
         var last = cell.Kind == CellKind.Expander;
@@ -633,8 +633,8 @@ public sealed class DiffView : Control, ILogicalScrollable
 
     private void DrawExpand(DrawingContext context, ExpandDirection direction, Rect bounds, bool hovered)
     {
-        if (hovered) context.FillRectangle(this.Res("AccentMedium"), bounds);
-        var pen = new Pen(hovered ? this.Res("Fg") : this.Res("FgMuted"), 1.5, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
+        if (hovered) context.FillRectangle(Res("AccentMedium"), bounds);
+        var pen = new Pen(hovered ? Res("Fg") : Res("FgMuted"), 1.5, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
         var c = bounds.Center;
         // Drawn rather than typed: the UI font has no chevrons, and ↑/↓ already mean unstage/stage on this row.
         if (direction != ExpandDirection.Up) Chevron(c.Y + (direction == ExpandDirection.All ? 4.5 : 0), down: true);
@@ -658,25 +658,25 @@ public sealed class DiffView : Control, ILogicalScrollable
     private void DrawNumber(DrawingContext context, int n, double x, double y, IBrush brush)
     {
         if (n <= 0) return;
-        var text = this.Format(n.ToString(CultureInfo.InvariantCulture), brush, Mono, FontSize);
-        context.DrawText(text, new Point(x + this.NumberWidth - 6 - text.WidthIncludingTrailingWhitespace, y));
+        var text = Format(n.ToString(CultureInfo.InvariantCulture), brush, Mono, FontSize);
+        context.DrawText(text, new Point(x + NumberWidth - 6 - text.WidthIncludingTrailingWhitespace, y));
     }
 
     private FormattedText CachedText(int row, int side, DiffCell cell)
     {
-        if (this.textCache.TryGetValue((row, side), out var text)) return text;
+        if (_textCache.TryGetValue((row, side), out var text)) return text;
         // Bounded: the visible rows of a few screens.
-        if (this.textCache.Count > 4000) this.textCache.Clear();
-        text = this.Format(this.Shown(cell), this.Res("Fg"), Mono, FontSize);
+        if (_textCache.Count > 4000) _textCache.Clear();
+        text = Format(Shown(cell), Res("Fg"), Mono, FontSize);
         var spans = cell.Revealed
-            ? this.contextSyntax is var (source, tokens) && ReferenceEquals(source, this.expansion?.Source) && cell.OldNumber <= tokens.Length ? tokens[cell.OldNumber - 1] : null
-            : this.syntax is { } syntax && cell.Hunk >= 0 && cell.Hunk < syntax.Length && cell.Line >= 0 && cell.Line < syntax[cell.Hunk].Length ? syntax[cell.Hunk][cell.Line] : null;
+            ? _contextSyntax is var (source, tokens) && ReferenceEquals(source, _expansion?.Source) && cell.OldNumber <= tokens.Length ? tokens[cell.OldNumber - 1] : null
+            : _syntax is { } syntax && cell.Hunk >= 0 && cell.Hunk < syntax.Length && cell.Line >= 0 && cell.Line < syntax[cell.Hunk].Length ? syntax[cell.Hunk][cell.Line] : null;
         foreach (var span in spans ?? [])
         {
             if (span.Category == SyntaxCategory.Plain || span.Start + span.Length > cell.Text.Length) continue;
-            text.SetForegroundBrush(this.Res(ThemeManager.SyntaxKeys[(int)span.Category - 1]), span.Start, span.Length);
+            text.SetForegroundBrush(Res(ThemeManager.SyntaxKeys[(int)span.Category - 1]), span.Start, span.Length);
         }
-        this.textCache[(row, side)] = text;
+        _textCache[(row, side)] = text;
         return text;
     }
 
@@ -711,21 +711,21 @@ public sealed class DiffView : Control, ILogicalScrollable
     /// <summary>Hunk headers and the blank cells of split rows are not text: a selection passes over them.</summary>
     private static string SelectableText(DiffCell cell) => cell.IsLabel || cell.Kind == CellKind.Empty ? "" : cell.Text;
 
-    private DiffCell CellAt(int row, int side) => side == 0 ? this.rows[row].Left : this.rows[row].Right!;
+    private DiffCell CellAt(int row, int side) => side == 0 ? _rows[row].Left : _rows[row].Right!;
 
     /// <summary>Every cell's text as it would be drawn (for tests).</summary>
     internal IEnumerable<string> ShownTexts()
     {
-        for (var r = 0; r < this.rows.Count; r++)
+        for (var r = 0; r < _rows.Count; r++)
         {
-            yield return this.Shown(this.rows[r].Left);
-            if (this.rows[r].Right is { } right) yield return this.Shown(right);
+            yield return Shown(_rows[r].Left);
+            if (_rows[r].Right is { } right) yield return Shown(right);
         }
     }
 
     private (int From, int To, bool Continues)? SelectedColumns(int r, int side, DiffCell cell)
     {
-        if (this.selection is not { } sel || sel.Side != side || sel.Anchor == sel.End) return null;
+        if (_selection is not { } sel || sel.Side != side || sel.Anchor == sel.End) return null;
         var (start, end) = Ordered(sel.Anchor, sel.End);
         if (r < start.Row || r > end.Row) return null;
         var length = SelectableText(cell).Length;
@@ -734,43 +734,43 @@ public sealed class DiffView : Control, ILogicalScrollable
 
     private bool SelectionUnchanged(List<DiffRow> oldRows)
     {
-        if (this.selection is not { } sel) return true;
+        if (_selection is not { } sel) return true;
         var (start, end) = Ordered(sel.Anchor, sel.End);
-        if (end.Row >= oldRows.Count || end.Row >= this.rows.Count) return false;
+        if (end.Row >= oldRows.Count || end.Row >= _rows.Count) return false;
         for (var r = start.Row; r <= end.Row; r++)
         {
             var before = sel.Side == 0 ? oldRows[r].Left : oldRows[r].Right!;
-            var after = this.CellAt(r, sel.Side);
+            var after = CellAt(r, sel.Side);
             if (before.Kind != after.Kind || before.Text != after.Text) return false;
         }
         return true;
     }
 
     /// <summary>Where a side's text starts on screen, scrolled.</summary>
-    private double TextLeft(int side) => this.SideLeft(side) + this.GutterWidth + 8 - this.offset.X;
+    private double TextLeft(int side) => SideLeft(side) + GutterWidth + 8 - _offset.X;
 
-    private double SideLeft(int side) => side == 1 ? Math.Floor(this.Bounds.Width / 2) + 1 : 0;
+    private double SideLeft(int side) => side == 1 ? Math.Floor(Bounds.Width / 2) + 1 : 0;
 
     /// <summary>The on-screen point of a column in a row (for tests).</summary>
     public Point PointAt(int row, int column, int side = 0)
     {
-        using var layout = new TextLayout(this.CellAt(row, side).Text, Mono, FontSize, Brushes.Black);
-        return new Point(this.TextLeft(side) + layout.HitTestTextPosition(column).X, row * RowHeight - this.offset.Y + RowHeight / 2);
+        using var layout = new TextLayout(CellAt(row, side).Text, Mono, FontSize, Brushes.Black);
+        return new Point(TextLeft(side) + layout.HitTestTextPosition(column).X, row * RowHeight - _offset.Y + RowHeight / 2);
     }
 
     // Past either end of the rows the selection reaches the end of the text, like any editor.
     private TextSpot SpotAt(Point p, int side)
     {
-        if (this.rows.Count == 0) return default;
-        var row = (int)Math.Floor((p.Y + this.offset.Y) / RowHeight);
+        if (_rows.Count == 0) return default;
+        var row = (int)Math.Floor((p.Y + _offset.Y) / RowHeight);
         if (row < 0) return new TextSpot(0, 0);
-        if (row >= this.rows.Count)
+        if (row >= _rows.Count)
         {
-            var last = this.rows.Count - 1;
-            return new TextSpot(last, SelectableText(this.CellAt(last, side)).Length);
+            var last = _rows.Count - 1;
+            return new TextSpot(last, SelectableText(CellAt(last, side)).Length);
         }
-        var text = SelectableText(this.CellAt(row, side));
-        var x = p.X - this.TextLeft(side);
+        var text = SelectableText(CellAt(row, side));
+        var x = p.X - TextLeft(side);
         if (text.Length == 0 || x <= 0) return new TextSpot(row, 0);
         // Laid out rather than divided by charWidth: wide characters and emoji are not one cell of a mono font.
         using var layout = new TextLayout(text, Mono, FontSize, Brushes.Black);
@@ -795,26 +795,26 @@ public sealed class DiffView : Control, ILogicalScrollable
 
     private Hover HitTest(Point p)
     {
-        var r = (int)((p.Y + this.offset.Y) / RowHeight);
-        if (r < 0 || r >= this.rows.Count) return Hover.Nothing;
-        var half = Math.Floor(this.Bounds.Width / 2);
-        var side = this.Split && p.X > half ? 1 : 0;
+        var r = (int)((p.Y + _offset.Y) / RowHeight);
+        if (r < 0 || r >= _rows.Count) return Hover.Nothing;
+        var half = Math.Floor(Bounds.Width / 2);
+        var side = Split && p.X > half ? 1 : 0;
         var x = side == 1 ? p.X - half - 1 : p.X;
-        var row = this.rows[r];
+        var row = _rows[r];
         var cell = side == 0 ? row.Left : row.Right!;
-        if (cell.IsLabel && cell.Gap is not null && p.X >= this.ActionsWidth)
+        if (cell.IsLabel && cell.Gap is not null && p.X >= ActionsWidth)
         {
             // Spanning both sides, so the buttons are on the left whichever half the pointer is in.
-            foreach (var (direction, bounds) in this.ExpandButtons(cell))
+            foreach (var (direction, bounds) in ExpandButtons(cell))
             {
                 if (p.X >= bounds.Left && p.X < bounds.Right) return new Hover(HoverTarget.Expand, r, (int)direction);
             }
             // The label itself shows the whole gap.
-            if (p.X >= this.ExpandRight) return new Hover(HoverTarget.Expand, r, (int)ExpandDirection.All);
+            if (p.X >= ExpandRight) return new Hover(HoverTarget.Expand, r, (int)ExpandDirection.All);
             return new Hover(HoverTarget.None, r, 0);
         }
         if (cell.Kind == CellKind.Expander) return new Hover(HoverTarget.None, r, 0);
-        if (this.Interactive && x < this.ActionsWidth)
+        if (Interactive && x < ActionsWidth)
         {
             if (cell.Kind == CellKind.Hunk) return new Hover(HoverTarget.Hunk, r, 0);
             if (!cell.IsChange) return new Hover(HoverTarget.None, r, side);
@@ -829,39 +829,39 @@ public sealed class DiffView : Control, ILogicalScrollable
     {
         base.OnPointerMoved(e);
         var p = e.GetPosition(this);
-        if (this.selecting && this.selection is { } sel)
+        if (_selecting && _selection is { } sel)
         {
-            this.dragPoint = p;
-            this.selection = sel with { End = this.SpotAt(p, sel.Side) };
-            this.InvalidateVisual();
-            if (this.DragOvershoot(sel.Side) != default) this.StartDragScroll();
+            _dragPoint = p;
+            _selection = sel with { End = SpotAt(p, sel.Side) };
+            InvalidateVisual();
+            if (DragOvershoot(sel.Side) != default) StartDragScroll();
             return;
         }
-        this.SetHover(this.HitTest(p));
-        this.DiscardModeFromModifiers(e.KeyModifiers);
+        SetHover(HitTest(p));
+        DiscardModeFromModifiers(e.KeyModifiers);
     }
 
     protected override void OnPointerExited(PointerEventArgs e)
     {
         base.OnPointerExited(e);
-        this.SetHover(Hover.Nothing);
+        SetHover(Hover.Nothing);
     }
 
     private void SetHover(Hover value)
     {
-        if (value == this.hover) return;
-        this.hover = value;
-        this.Cursor = value.Target is HoverTarget.Hunk or HoverTarget.Group or HoverTarget.Line or HoverTarget.Expand ? new Cursor(StandardCursorType.Hand)
+        if (value == _hover) return;
+        _hover = value;
+        Cursor = value.Target is HoverTarget.Hunk or HoverTarget.Group or HoverTarget.Line or HoverTarget.Expand ? new Cursor(StandardCursorType.Hand)
             : value.Target == HoverTarget.Text ? new Cursor(StandardCursorType.Ibeam) : Cursor.Default;
-        ToolTip.SetTip(this, value.Target == HoverTarget.Expand ? ExpandTip(this.rows[value.Row].Left, (ExpandDirection)value.Side) : null);
-        this.InvalidateVisual();
+        ToolTip.SetTip(this, value.Target == HoverTarget.Expand ? ExpandTip(_rows[value.Row].Left, (ExpandDirection)value.Side) : null);
+        InvalidateVisual();
     }
 
     private void DiscardModeFromModifiers(KeyModifiers modifiers)
     {
         // The window keeps DiscardMode in sync with Shift; pointer events also carry it, which covers a missed key event.
         var shift = (modifiers & KeyModifiers.Shift) != 0;
-        if (shift != this.DiscardMode) this.SetCurrentValue(DiscardModeProperty, shift);
+        if (shift != DiscardMode) SetCurrentValue(DiscardModeProperty, shift);
     }
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
@@ -869,48 +869,48 @@ public sealed class DiffView : Control, ILogicalScrollable
         base.OnPointerPressed(e);
         var point = e.GetCurrentPoint(this);
         if (!point.Properties.IsLeftButtonPressed) return;
-        this.Focus();
-        var hit = this.HitTest(point.Position);
+        Focus();
+        var hit = HitTest(point.Position);
         var discard = (e.KeyModifiers & KeyModifiers.Shift) != 0;
         if (hit.Target == HoverTarget.Expand)
         {
-            this.Expand(hit.Row, (ExpandDirection)hit.Side);
+            Expand(hit.Row, (ExpandDirection)hit.Side);
             e.Handled = true;
             return;
         }
-        if (hit.Target is HoverTarget.Hunk or HoverTarget.Group or HoverTarget.Line && this.Diff is { } diff)
+        if (hit.Target is HoverTarget.Hunk or HoverTarget.Group or HoverTarget.Line && Diff is { } diff)
         {
-            var selections = this.SelectionsFor(hit, diff);
-            if (selections.Count > 0) this.LinesActivated?.Invoke(this, new LinesActivatedEventArgs(selections, discard));
+            var selections = SelectionsFor(hit, diff);
+            if (selections.Count > 0) LinesActivated?.Invoke(this, new LinesActivatedEventArgs(selections, discard));
             e.Handled = true;
             return;
         }
         if (hit.Target == HoverTarget.Text)
         {
             // Text selection for copying; one side at a time in split view.
-            var at = this.SpotAt(point.Position, hit.Side);
-            var text = SelectableText(this.CellAt(at.Row, hit.Side));
-            if (e.KeyModifiers.HasFlag(KeyModifiers.Shift) && this.selection is { } s && s.Side == hit.Side)
+            var at = SpotAt(point.Position, hit.Side);
+            var text = SelectableText(CellAt(at.Row, hit.Side));
+            if (e.KeyModifiers.HasFlag(KeyModifiers.Shift) && _selection is { } s && s.Side == hit.Side)
             {
-                this.selection = s with { End = at };
+                _selection = s with { End = at };
             }
             else if (e.ClickCount >= 2)
             {
                 // No drag from here: a pixel of hand movement on release would collapse the word or line.
                 var (start, end) = e.ClickCount == 2 ? WordAround(text, at.Column) : (0, text.Length);
-                this.selection = (hit.Side, new TextSpot(at.Row, start), new TextSpot(at.Row, end));
-                this.InvalidateVisual();
+                _selection = (hit.Side, new TextSpot(at.Row, start), new TextSpot(at.Row, end));
+                InvalidateVisual();
                 e.Handled = true;
                 return;
             }
             else
             {
-                this.selection = (hit.Side, at, at);
+                _selection = (hit.Side, at, at);
             }
-            this.dragPoint = point.Position;
-            this.selecting = true;
+            _dragPoint = point.Position;
+            _selecting = true;
             e.Pointer.Capture(this);
-            this.InvalidateVisual();
+            InvalidateVisual();
             e.Handled = true;
         }
     }
@@ -918,72 +918,72 @@ public sealed class DiffView : Control, ILogicalScrollable
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         base.OnPointerReleased(e);
-        if (!this.selecting) return;
-        this.EndSelecting();
+        if (!_selecting) return;
+        EndSelecting();
         e.Pointer.Capture(null);
     }
 
     protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
     {
         base.OnPointerCaptureLost(e);
-        this.EndSelecting();
+        EndSelecting();
     }
 
     private void EndSelecting()
     {
-        this.selecting = false;
-        this.dragScroll?.Stop();
+        _selecting = false;
+        _dragScroll?.Stop();
     }
 
     // A timer, because the pointer sits still while the view scrolls under it.
     private void StartDragScroll()
     {
-        if (this.dragScroll is null)
+        if (_dragScroll is null)
         {
-            this.dragScroll = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(30) };
-            this.dragScroll.Tick += (_, _) => this.DragScrollTick();
+            _dragScroll = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(30) };
+            _dragScroll.Tick += (_, _) => DragScrollTick();
         }
-        this.dragScroll.Start();
+        _dragScroll.Start();
     }
 
     private void DragScrollTick()
     {
-        if (!this.selecting || this.selection is not { } sel || this.DragOvershoot(sel.Side) is var overshoot && overshoot == default)
+        if (!_selecting || _selection is not { } sel || DragOvershoot(sel.Side) is var overshoot && overshoot == default)
         {
-            this.dragScroll?.Stop();
+            _dragScroll?.Stop();
             return;
         }
-        this.Offset += overshoot;
-        this.selection = sel with { End = this.SpotAt(this.dragPoint, sel.Side) };
-        this.RaiseScrollInvalidated(EventArgs.Empty);
-        this.InvalidateVisual();
+        Offset += overshoot;
+        _selection = sel with { End = SpotAt(_dragPoint, sel.Side) };
+        RaiseScrollInvalidated(EventArgs.Empty);
+        InvalidateVisual();
     }
 
     /// <summary>How far the drag is past the selected side's text, capped: pixels to scroll per tick.</summary>
     private Vector DragOvershoot(int side)
     {
-        var p = this.dragPoint;
-        var left = this.SideLeft(side) + this.GutterWidth;
-        var right = this.Split && side == 0 ? Math.Floor(this.Bounds.Width / 2) : this.Bounds.Width;
+        var p = _dragPoint;
+        var left = SideLeft(side) + GutterWidth;
+        var right = Split && side == 0 ? Math.Floor(Bounds.Width / 2) : Bounds.Width;
         var x = p.X < left ? p.X - left : p.X > right ? p.X - right : 0;
-        var y = p.Y < 0 ? p.Y : p.Y > this.Bounds.Height ? p.Y - this.Bounds.Height : 0;
+        var y = p.Y < 0 ? p.Y : p.Y > Bounds.Height ? p.Y - Bounds.Height : 0;
         var scroll = new Vector(Math.Clamp(x, -60, 60), Math.Clamp(y, -60, 60));
-        return this.Clamp(this.offset + scroll) == this.offset ? default : scroll;
+        return Clamp(_offset + scroll) == _offset ? default : scroll;
     }
 
     protected override async void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
         var copy = e.Key == Key.C && (e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0;
-        if (copy && this.SelectedText() is { } text && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
+        if (copy && SelectedText() is { } text && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
         {
             e.Handled = true;
             await clipboard.SetTextAsync(text);
         }
-        else if (e.Key == Key.Escape && this.selection is { } sel && sel.Anchor != sel.End)
+        else if (e.Key == Key.Escape && _selection is { } sel && sel.Anchor != sel.End)
         {
-            this.selection = null;
-            this.InvalidateVisual();
+            _selection = null;
+            InvalidateVisual();
             e.Handled = true;
         }
     }
@@ -991,13 +991,13 @@ public sealed class DiffView : Control, ILogicalScrollable
     /// <summary>The selected text (without +/- markers), or null.</summary>
     public string? SelectedText()
     {
-        if (this.selection is not { } sel) return null;
+        if (_selection is not { } sel) return null;
         var (start, end) = Ordered(sel.Anchor, sel.End);
         var sb = new StringBuilder();
-        for (var r = start.Row; r <= end.Row && r < this.rows.Count; r++)
+        for (var r = start.Row; r <= end.Row && r < _rows.Count; r++)
         {
-            var cell = this.CellAt(r, sel.Side);
-            if (cell.IsLabel || cell.Kind == CellKind.Empty || this.SelectedColumns(r, sel.Side, cell) is not { } range) continue;
+            var cell = CellAt(r, sel.Side);
+            if (cell.IsLabel || cell.Kind == CellKind.Empty || SelectedColumns(r, sel.Side, cell) is not { } range) continue;
             sb.Append(cell.Text, range.From, range.To - range.From);
             if (range.Continues) sb.Append('\n');
         }
@@ -1019,44 +1019,44 @@ public sealed class DiffView : Control, ILogicalScrollable
     /// <summary>Shows hidden lines of the gap on row <paramref name="row"/>'s header or expander.</summary>
     public void Expand(int row, ExpandDirection direction)
     {
-        if (this.expansion is not { } expansion || this.rows[row].Left.Gap is not { } gap) return;
+        if (_expansion is not { } expansion || _rows[row].Left.Gap is not { } gap) return;
         var (top, bottom) = expansion.Shown(gap);
         var from = gap.OldStart + top;
         var to = gap.OldEnd - bottom;
         switch (direction)
         {
             case ExpandDirection.Down:
-                this.revealed.Add(from, Math.Min(to, from + DiffExpansion.Step - 1));
+                _revealed.Add(from, Math.Min(to, from + DiffExpansion.Step - 1));
                 break;
             case ExpandDirection.Up:
-                this.revealed.Add(Math.Max(from, to - DiffExpansion.Step + 1), to);
+                _revealed.Add(Math.Max(from, to - DiffExpansion.Step + 1), to);
                 break;
             default:
-                this.revealed.Add(from, to);
+                _revealed.Add(from, to);
                 break;
         }
-        this.Rebuild(keepScroll: true);
+        Rebuild(keepScroll: true);
     }
 
     /// <summary>Shows every hidden line (<c>CHEESEGIT_SNAPSHOT_EXPAND</c>, tests).</summary>
     public void ExpandAll()
     {
-        if (this.expansion is not { } expansion) return;
-        foreach (var gap in expansion.Gaps) this.revealed.Add(gap.OldStart, gap.OldEnd);
-        this.Rebuild(keepScroll: true);
+        if (_expansion is not { } expansion) return;
+        foreach (var gap in expansion.Gaps) _revealed.Add(gap.OldStart, gap.OldEnd);
+        Rebuild(keepScroll: true);
     }
 
     // Revealed lines are coloured from the whole old file, tokenized once on the first expansion: unlike a
     // hunk, a revealed block knows whether it starts inside a comment.
     private async void HighlightContext(ContextSource source)
     {
-        if (this.contextSyntax is var (current, _) && ReferenceEquals(current, source) || this.Diff is not { } diff) return;
-        this.contextSyntaxCancel?.Cancel();
-        var cancel = this.contextSyntaxCancel = new CancellationTokenSource();
+        if (_contextSyntax is var (current, _) && ReferenceEquals(current, source) || Diff is not { } diff) return;
+        _contextSyntaxCancel?.Cancel();
+        var cancel = _contextSyntaxCancel = new CancellationTokenSource();
         var tokens = new SyntaxSpan[]?[source.Lines.Count];
-        this.contextSyntax = (source, tokens);
+        _contextSyntax = (source, tokens);
         var name = DisplayText.Name(diff.Path);
-        var timer = new DispatcherTimer(TimeSpan.FromMilliseconds(50), DispatcherPriority.Background, (_, _) => this.SyntaxProgress(tokens));
+        var timer = new DispatcherTimer(TimeSpan.FromMilliseconds(50), DispatcherPriority.Background, (_, _) => SyntaxProgress(tokens));
         timer.Start();
         try
         {
@@ -1069,12 +1069,12 @@ public sealed class DiffView : Control, ILogicalScrollable
         {
             timer.Stop();
         }
-        this.SyntaxProgress(tokens);
+        SyntaxProgress(tokens);
     }
 
     private List<LineSelection> SelectionsFor(Hover hit, FileDiff diff)
     {
-        var row = this.rows[hit.Row];
+        var row = _rows[hit.Row];
         var cell = hit.Side == 0 ? row.Left : row.Right!;
         switch (hit.Target)
         {
@@ -1085,7 +1085,7 @@ public sealed class DiffView : Control, ILogicalScrollable
                 for (var r = cell.GroupStart; r <= cell.GroupEnd; r++)
                 {
                     // In unified rows the block holds both sides' changes; in split rows only this side's.
-                    var c = hit.Side == 0 ? this.rows[r].Left : this.rows[r].Right!;
+                    var c = hit.Side == 0 ? _rows[r].Left : _rows[r].Right!;
                     if (c.IsChange) result.Add(new LineSelection(c.Hunk, c.Line));
                 }
                 return result;

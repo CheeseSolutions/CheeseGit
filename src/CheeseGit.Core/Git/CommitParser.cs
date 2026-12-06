@@ -12,7 +12,7 @@ public sealed record CommitInfo(Oid Oid, IReadOnlyList<Oid> Parents, Signature A
     {
         get
         {
-            var text = this.Message.TrimStart('\n');
+            var text = Message.TrimStart('\n');
             var end = text.IndexOf("\n\n", StringComparison.Ordinal);
             return (end < 0 ? text : text[..end]).Trim().ReplaceLineEndings(" ");
         }
@@ -23,7 +23,7 @@ public sealed record CommitInfo(Oid Oid, IReadOnlyList<Oid> Parents, Signature A
     {
         get
         {
-            var text = this.Message.TrimStart('\n');
+            var text = Message.TrimStart('\n');
             var end = text.IndexOf("\n\n", StringComparison.Ordinal);
             return end < 0 ? "" : text[(end + 2)..].Trim('\n');
         }

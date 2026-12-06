@@ -17,23 +17,23 @@ public partial class StagingView : UserControl
 
     public StagingView()
     {
-        this.InitializeComponent();
-        this.Layout.RowDefinitions[UnstagedRow].MinHeight = MinListHeight;
-        this.Layout.RowDefinitions[StagedRow].MinHeight = MinListHeight;
-        this.CommitSplitter.DragCompleted += (_, _) =>
+        InitializeComponent();
+        Layout.RowDefinitions[UnstagedRow].MinHeight = MinListHeight;
+        Layout.RowDefinitions[StagedRow].MinHeight = MinListHeight;
+        CommitSplitter.DragCompleted += (_, _) =>
         {
-            if (this.Main is not { } main) return;
-            main.Settings.CommitFormHeight = this.Layout.RowDefinitions[CommitFormRow].ActualHeight;
+            if (Main is not { } main) return;
+            main.Settings.CommitFormHeight = Layout.RowDefinitions[CommitFormRow].ActualHeight;
             main.Store.Save();
         };
-        this.ListsSplitter.DragCompleted += (_, _) =>
+        ListsSplitter.DragCompleted += (_, _) =>
         {
-            if (this.Main is not { } main) return;
-            var unstaged = this.Layout.RowDefinitions[UnstagedRow].ActualHeight;
-            var staged = this.Layout.RowDefinitions[StagedRow].ActualHeight;
+            if (Main is not { } main) return;
+            var unstaged = Layout.RowDefinitions[UnstagedRow].ActualHeight;
+            var staged = Layout.RowDefinitions[StagedRow].ActualHeight;
             if (unstaged + staged <= 0) return;
             main.Settings.UnstagedListShare = unstaged / (unstaged + staged);
-            this.ApplyListShare(main.Settings.UnstagedListShare);
+            ApplyListShare(main.Settings.UnstagedListShare);
             main.Store.Save();
         };
     }
@@ -43,22 +43,22 @@ public partial class StagingView : UserControl
     protected override void OnAttachedToVisualTree(Avalonia.VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        if (this.Main is not { } main) return;
-        this.Layout.RowDefinitions[CommitFormRow].Height = new GridLength(Math.Clamp(main.Settings.CommitFormHeight, 140, 480));
-        this.ApplyListShare(main.Settings.UnstagedListShare);
+        if (Main is not { } main) return;
+        Layout.RowDefinitions[CommitFormRow].Height = new GridLength(Math.Clamp(main.Settings.CommitFormHeight, 140, 480));
+        ApplyListShare(main.Settings.UnstagedListShare);
     }
 
     // Star rows, not pixels: the lists keep their proportion when the window or the commit form is resized.
     private void ApplyListShare(double share)
     {
         share = double.IsFinite(share) ? Math.Clamp(share, MinListShare, 1 - MinListShare) : 0.5;
-        this.Layout.RowDefinitions[UnstagedRow].Height = new GridLength(share, GridUnitType.Star);
-        this.Layout.RowDefinitions[StagedRow].Height = new GridLength(1 - share, GridUnitType.Star);
+        Layout.RowDefinitions[UnstagedRow].Height = new GridLength(share, GridUnitType.Star);
+        Layout.RowDefinitions[StagedRow].Height = new GridLength(1 - share, GridUnitType.Star);
     }
 
     private void OnFilterKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Key != Key.Escape || this.DataContext is not StagingViewModel { Filter.Length: > 0 } vm) return;
+        if (e.Key != Key.Escape || DataContext is not StagingViewModel { Filter.Length: > 0 } vm) return;
         vm.Filter = "";
         e.Handled = true;
     }

@@ -12,9 +12,9 @@ public sealed class ContextSource
 {
     private ContextSource(Oid blob, List<byte[]> lines, bool lastLineHasNoNewline)
     {
-        this.Blob = blob;
-        this.Lines = lines;
-        this.LastLineHasNoNewline = lastLineHasNoNewline;
+        Blob = blob;
+        Lines = lines;
+        LastLineHasNoNewline = lastLineHasNoNewline;
     }
 
     public Oid Blob { get; }
@@ -50,10 +50,10 @@ public sealed class ContextSource
 /// </summary>
 public readonly record struct DiffGap(int Before, int OldStart, int OldEnd, int NewStart)
 {
-    public int Count => this.OldEnd - this.OldStart + 1;
+    public int Count => OldEnd - OldStart + 1;
 
     /// <summary>The new line number of old line <paramref name="oldLine"/> inside this gap.</summary>
-    public int NewLine(int oldLine) => this.NewStart + (oldLine - this.OldStart);
+    public int NewLine(int oldLine) => NewStart + (oldLine - OldStart);
 }
 
 public static class DiffGaps

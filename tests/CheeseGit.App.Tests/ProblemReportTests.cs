@@ -1,10 +1,10 @@
+using System.IO.Compression;
+using System.Text;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Controls.Presenters;
 using Avalonia.Headless.XUnit;
-using System.IO.Compression;
-using System.Text;
 using Avalonia.VisualTree;
 using CheeseGit.App.Controls;
 using CheeseGit.App.Services;

@@ -19,17 +19,17 @@ public enum GitAccess
 /// <summary>Result of a fully buffered git invocation.</summary>
 public sealed record GitResult(IReadOnlyList<string> Args, int ExitCode, byte[] Stdout, byte[] Stderr, TimeSpan Elapsed)
 {
-    public bool Success => this.ExitCode == 0;
+    public bool Success => ExitCode == 0;
 
     /// <summary>Stderr decoded for display. Never parse it: messages change between git versions and locales.</summary>
-    public string StderrText => Encoding.UTF8.GetString(this.Stderr).Trim();
+    public string StderrText => Encoding.UTF8.GetString(Stderr).Trim();
 
-    public string StdoutText => Encoding.UTF8.GetString(this.Stdout);
+    public string StdoutText => Encoding.UTF8.GetString(Stdout);
 
     /// <summary>Throws <see cref="GitCommandException"/> unless git exited with 0.</summary>
     public GitResult EnsureSuccess(string operation)
     {
-        if (!this.Success) throw new GitCommandException(operation, this);
+        if (!Success) throw new GitCommandException(operation, this);
         return this;
     }
 }
@@ -104,7 +104,7 @@ public sealed class GitRunner(string gitExecutable = "git")
     ];
 
     private static readonly AsyncLocal<GitOperation?> CurrentOperation = new();
-    private static long nextOperationId;
+    private static long _nextOperationId;
 
     public string GitExecutable { get; } = gitExecutable;
 
@@ -123,7 +123,7 @@ public sealed class GitRunner(string gitExecutable = "git")
     public static GitOperationScope BeginOperation(OperationLabel label, bool background = false)
     {
         var previous = CurrentOperation.Value;
-        var operation = new GitOperation(Interlocked.Increment(ref nextOperationId), label.Text, background, DateTimeOffset.Now) { Subjects = label.Subjects };
+        var operation = new GitOperation(Interlocked.Increment(ref _nextOperationId), label.Text, background, DateTimeOffset.Now) { Subjects = label.Subjects };
         CurrentOperation.Value = operation;
         return new GitOperationScope(operation, previous);
     }
@@ -147,7 +147,7 @@ public sealed class GitRunner(string gitExecutable = "git")
     /// </param>
     public ProcessStartInfo CreateStartInfo(string workingDirectory, IReadOnlyList<string> args, GitAccess access, bool literalPathspecs = true)
     {
-        var psi = new ProcessStartInfo(this.GitExecutable)
+        var psi = new ProcessStartInfo(GitExecutable)
         {
             WorkingDirectory = workingDirectory,
             RedirectStandardInput = true,
@@ -177,7 +177,7 @@ public sealed class GitRunner(string gitExecutable = "git")
         // ("pathspec magic not supported") and takes its paths literally anyway.
         if (literalPathspecs && (args.Count == 0 || args[0] != "check-ignore")) env["GIT_LITERAL_PATHSPECS"] = "1";
         if (access == GitAccess.Read) env["GIT_OPTIONAL_LOCKS"] = "0";
-        foreach (var (key, value) in this.Environment) env[key] = value;
+        foreach (var (key, value) in Environment) env[key] = value;
         return psi;
     }
 
@@ -193,7 +193,7 @@ public sealed class GitRunner(string gitExecutable = "git")
     {
         var started = DateTimeOffset.Now;
         var sw = Stopwatch.StartNew();
-        using var proc = this.Start(workingDirectory, args, access, literalPathspecs, wideProgress: stderrLine is not null);
+        using var proc = Start(workingDirectory, args, access, literalPathspecs, wideProgress: stderrLine is not null);
         using var reg = ct.Register(() => TryKill(proc));
 
         var stdoutTask = ReadAllAsync(proc.StandardOutput.BaseStream, ct);
@@ -207,7 +207,7 @@ public sealed class GitRunner(string gitExecutable = "git")
         ThrowIfKilled(proc, ct);
 
         var result = new GitResult(args, proc.ExitCode, stdout, stderr, sw.Elapsed);
-        this.Invoked?.Invoke(new GitInvocation(workingDirectory, args, access, result.ExitCode, started, sw.Elapsed, stderr, CurrentOperation.Value));
+        Invoked?.Invoke(new GitInvocation(workingDirectory, args, access, result.ExitCode, started, sw.Elapsed, stderr, CurrentOperation.Value));
         return result;
     }
 
@@ -222,7 +222,7 @@ public sealed class GitRunner(string gitExecutable = "git")
         bool literalPathspecs = true,
         Action<string>? stderrLine = null)
     {
-        var result = await this.RunAsync(workingDirectory, args, access, stdin, ct, literalPathspecs, stderrLine);
+        var result = await RunAsync(workingDirectory, args, access, stdin, ct, literalPathspecs, stderrLine);
         return result.EnsureSuccess(operation);
     }
 
@@ -244,7 +244,7 @@ public sealed class GitRunner(string gitExecutable = "git")
     {
         var started = DateTimeOffset.Now;
         var sw = Stopwatch.StartNew();
-        using var proc = this.Start(workingDirectory, args, access, literalPathspecs);
+        using var proc = Start(workingDirectory, args, access, literalPathspecs);
         using var reg = ct.Register(() => TryKill(proc));
 
         var stderrTask = ReadAllAsync(proc.StandardError.BaseStream, ct);
@@ -254,7 +254,7 @@ public sealed class GitRunner(string gitExecutable = "git")
         await proc.WaitForExitAsync(ct);
         ThrowIfKilled(proc, ct);
 
-        this.Invoked?.Invoke(new GitInvocation(workingDirectory, args, access, proc.ExitCode, started, sw.Elapsed, stderr, CurrentOperation.Value));
+        Invoked?.Invoke(new GitInvocation(workingDirectory, args, access, proc.ExitCode, started, sw.Elapsed, stderr, CurrentOperation.Value));
         return new GitResult(args, proc.ExitCode, [], stderr, sw.Elapsed);
     }
 
@@ -264,7 +264,7 @@ public sealed class GitRunner(string gitExecutable = "git")
     /// </param>
     private Process Start(string workingDirectory, IReadOnlyList<string> args, GitAccess access, bool literalPathspecs = true, bool wideProgress = false)
     {
-        var psi = this.CreateStartInfo(workingDirectory, args, access, literalPathspecs);
+        var psi = CreateStartInfo(workingDirectory, args, access, literalPathspecs);
         if (wideProgress) psi.Environment["COLUMNS"] = "1000";
         var proc = new Process { StartInfo = psi };
         try
@@ -274,7 +274,7 @@ public sealed class GitRunner(string gitExecutable = "git")
         catch (System.ComponentModel.Win32Exception e)
         {
             proc.Dispose();
-            throw new GitNotFoundException(this.GitExecutable, e);
+            throw new GitNotFoundException(GitExecutable, e);
         }
         return proc;
     }
@@ -414,13 +414,13 @@ public sealed class GitRunner(string gitExecutable = "git")
 /// <summary>The scope of one <see cref="GitOperation"/>; disposing restores the enclosing one.</summary>
 public sealed class GitOperationScope : IDisposable
 {
-    private readonly GitOperation? previous;
-    private int failed;
+    private readonly GitOperation? _previous;
+    private int _failed;
 
     internal GitOperationScope(GitOperation operation, GitOperation? previous)
     {
-        this.Operation = operation;
-        this.previous = previous;
+        Operation = operation;
+        _previous = previous;
     }
 
     public GitOperation Operation { get; }
@@ -428,11 +428,11 @@ public sealed class GitOperationScope : IDisposable
     /// <summary>Reports that the operation failed. Cancellation is not a failure; repeated calls report once.</summary>
     public void Fail(Exception error)
     {
-        if (error is OperationCanceledException || Interlocked.Exchange(ref this.failed, 1) != 0) return;
-        GitRunner.RaiseOperationFailed(this.Operation, error.Message);
+        if (error is OperationCanceledException || Interlocked.Exchange(ref _failed, 1) != 0) return;
+        GitRunner.RaiseOperationFailed(Operation, error.Message);
     }
 
-    public void Dispose() => GitRunner.RestoreOperation(this.previous);
+    public void Dispose() => GitRunner.RestoreOperation(_previous);
 }
 
 /// <summary>One user action or background task; every git call it makes carries it.</summary>

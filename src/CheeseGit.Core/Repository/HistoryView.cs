@@ -18,16 +18,16 @@ public sealed class HistoryView
     /// </summary>
     public const int MaxEdgeRows = 150;
 
-    private readonly int[] originalIndex;
+    private readonly int[] _originalIndex;
 
     private HistoryView(HistoryGraph graph, IReadOnlyList<string> visible, CommitDag dag, int[] originalIndex, GraphLayout layout, int mainTip)
     {
-        this.Graph = graph;
-        this.VisibleBranches = visible;
-        this.Dag = dag;
-        this.originalIndex = originalIndex;
-        this.Layout = layout;
-        this.MainTip = mainTip;
+        Graph = graph;
+        VisibleBranches = visible;
+        Dag = dag;
+        _originalIndex = originalIndex;
+        Layout = layout;
+        MainTip = mainTip;
     }
 
     public HistoryGraph Graph { get; }
@@ -43,12 +43,12 @@ public sealed class HistoryView
     /// <summary>The row whose first-parent chain sits in lane 0, or -1.</summary>
     public int MainTip { get; }
 
-    public int Count => this.Dag.Count;
+    public int Count => Dag.Count;
 
     /// <summary>The row's index in <see cref="HistoryGraph.Dag"/>.</summary>
-    public int OriginalIndex(int row) => this.originalIndex[row];
+    public int OriginalIndex(int row) => _originalIndex[row];
 
-    public bool IsLocalOnly(int row) => this.Graph.LocalOnly.Contains(this.Dag.OidAt(row));
+    public bool IsLocalOnly(int row) => Graph.LocalOnly.Contains(Dag.OidAt(row));
 
     /// <summary>
     /// The branches of the line a row is drawn on, for telling the user what they are pointing at: the
@@ -63,28 +63,28 @@ public sealed class HistoryView
         var names = new List<string>();
         for (var merged = false; ; merged = true)
         {
-            var color = this.Layout.NodeColor(row);
-            this.InsertBranchesAt(row, names);
+            var color = Layout.NodeColor(row);
+            InsertBranchesAt(row, names);
             for (var above = row - 1; above >= 0; above--)
             {
-                if (this.Layout.NodeColor(above) != color || !this.Dag.ParentsOf(above).Contains(row)) continue;
+                if (Layout.NodeColor(above) != color || !Dag.ParentsOf(above).Contains(row)) continue;
                 row = above;
-                this.InsertBranchesAt(row, names);
+                InsertBranchesAt(row, names);
             }
             if (names.Count > 0) return (names, merged);
 
             var mergedAt = -1;
             for (var above = row - 1; above >= 0 && mergedAt < 0; above--)
             {
-                if (this.Dag.ParentsOf(above) is { Length: > 1 } parents && parents[1..].Contains(row)) mergedAt = above;
+                if (Dag.ParentsOf(above) is { Length: > 1 } parents && parents[1..].Contains(row)) mergedAt = above;
             }
             if (mergedAt < 0) return ([], false);
             row = mergedAt;
         }
     }
 
-    private void InsertBranchesAt(int row, List<string> names) => names.InsertRange(0, this.Graph.RefsOf(this.Dag.OidAt(row))
-        .Where(r => this.Graph.Tips.ContainsKey(r.FullName) && !r.FullName.EndsWith("/HEAD", StringComparison.Ordinal))
+    private void InsertBranchesAt(int row, List<string> names) => names.InsertRange(0, Graph.RefsOf(Dag.OidAt(row))
+        .Where(r => Graph.Tips.ContainsKey(r.FullName) && !r.FullName.EndsWith("/HEAD", StringComparison.Ordinal))
         .OrderBy(r => r.Kind)
         .Select(r => r.ShortName));
 

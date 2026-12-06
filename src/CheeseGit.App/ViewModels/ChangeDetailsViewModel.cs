@@ -13,9 +13,9 @@ namespace CheeseGit.App.ViewModels;
 /// </summary>
 public sealed partial class ChangeDetailsViewModel(RepoTabViewModel tab, DiffViewModel diff, string noSubjectText) : ObservableObject
 {
-    private int version;
-    private Func<GitRepository, GitPath, Task<FileDiff>>? diffOf;
-    private object? subject;
+    private int _version;
+    private Func<GitRepository, GitPath, Task<FileDiff>>? _diffOf;
+    private object? _subject;
 
     public DiffViewModel Diff { get; } = diff;
 
@@ -26,7 +26,7 @@ public sealed partial class ChangeDetailsViewModel(RepoTabViewModel tab, DiffVie
     [NotifyPropertyChangedFor(nameof(ShowNoSubject))]
     public partial bool HasSubject { get; private set; }
 
-    public bool ShowNoSubject => !this.HasSubject;
+    public bool ShowNoSubject => !HasSubject;
 
     public BulkObservableCollection<FileRow> Files { get; } = [];
 
@@ -40,7 +40,7 @@ public sealed partial class ChangeDetailsViewModel(RepoTabViewModel tab, DiffVie
     [ObservableProperty]
     public partial double DeletionsWidth { get; private set; }
 
-    public bool ShowNoFiles => this.HasSubject && !this.FilesLoading && this.Files.Count == 0;
+    public bool ShowNoFiles => HasSubject && !FilesLoading && Files.Count == 0;
 
     /// <summary>
     /// Shows <paramref name="key"/>'s files (listed by <paramref name="read"/>); a selected file's
@@ -48,41 +48,41 @@ public sealed partial class ChangeDetailsViewModel(RepoTabViewModel tab, DiffVie
     /// </summary>
     public async void Load(object key, string label, Func<GitRepository, Task<CommitFileChanges>> read, Func<GitRepository, GitPath, Task<FileDiff>> diffOf)
     {
-        if (Equals(key, this.subject) && this.HasSubject) return;
-        var version = ++this.version;
-        this.subject = key;
-        this.diffOf = diffOf;
-        this.HasSubject = true;
-        this.FilesLoading = true;
-        this.Files.ReplaceAll([]);
-        this.Diff.Clear();
+        if (Equals(key, _subject) && HasSubject) return;
+        var version = ++_version;
+        _subject = key;
+        _diffOf = diffOf;
+        HasSubject = true;
+        FilesLoading = true;
+        Files.ReplaceAll([]);
+        Diff.Clear();
         var changes = await tab.ReadAsync(label, read);
-        if (version != this.version) return;
-        this.FilesLoading = false;
+        if (version != _version) return;
+        FilesLoading = false;
         if (changes is null)
         {
-            this.OnPropertyChanged(nameof(this.ShowNoFiles));
+            OnPropertyChanged(nameof(ShowNoFiles));
             return;
         }
 
         var stats = changes.Stats.GroupBy(s => s.Path).ToDictionary(g => g.Key, g => g.Last());
         var rows = changes.Files.Select(f => new FileRow(f, DiffArea.Staged) { Stats = f.IsLfs ? null : stats.GetValueOrDefault(f.Path) }).ToList();
-        this.AdditionsWidth = StatWidth(rows.Max(r => (int?)r.AdditionsText.Length) ?? 0);
-        this.DeletionsWidth = StatWidth(rows.Max(r => (int?)r.DeletionsText.Length) ?? 0);
-        this.Files.ReplaceAll(rows);
-        this.OnPropertyChanged(nameof(this.ShowNoFiles));
+        AdditionsWidth = StatWidth(rows.Max(r => (int?)r.AdditionsText.Length) ?? 0);
+        DeletionsWidth = StatWidth(rows.Max(r => (int?)r.DeletionsText.Length) ?? 0);
+        Files.ReplaceAll(rows);
+        OnPropertyChanged(nameof(ShowNoFiles));
     }
 
     public void Clear()
     {
-        this.version++;
-        this.subject = null;
-        this.diffOf = null;
-        this.HasSubject = false;
-        this.FilesLoading = false;
-        this.Files.ReplaceAll([]);
-        this.OnPropertyChanged(nameof(this.ShowNoFiles));
-        this.Diff.Clear();
+        _version++;
+        _subject = null;
+        _diffOf = null;
+        HasSubject = false;
+        FilesLoading = false;
+        Files.ReplaceAll([]);
+        OnPropertyChanged(nameof(ShowNoFiles));
+        Diff.Clear();
     }
 
     // Matches the staging lists' stat columns: about 7 px per character at 12 px.
@@ -96,18 +96,18 @@ public sealed partial class ChangeDetailsViewModel(RepoTabViewModel tab, DiffVie
 
     public void SelectFile(FileRow file)
     {
-        if (this.diffOf is not { } diffOf) return;
-        foreach (var f in this.Files) f.IsCurrent = f == file;
-        this.Diff.ShowLoaded(file.Path, file.DisplayPath, repo => diffOf(repo, file.Path));
+        if (_diffOf is not { } diffOf) return;
+        foreach (var f in Files) f.IsCurrent = f == file;
+        Diff.ShowLoaded(file.Path, file.DisplayPath, repo => diffOf(repo, file.Path));
     }
 
     /// <summary>Up/Down in the file list.</summary>
     public FileRow? MoveFile(int delta)
     {
-        if (this.Files.Count == 0) return null;
-        var current = this.Files.IndexOf(this.Files.FirstOrDefault(f => f.IsCurrent)!);
-        var file = this.Files[current < 0 ? 0 : Math.Clamp(current + delta, 0, this.Files.Count - 1)];
-        this.SelectFile(file);
+        if (Files.Count == 0) return null;
+        var current = Files.IndexOf(Files.FirstOrDefault(f => f.IsCurrent)!);
+        var file = Files[current < 0 ? 0 : Math.Clamp(current + delta, 0, Files.Count - 1)];
+        SelectFile(file);
         return file;
     }
 }

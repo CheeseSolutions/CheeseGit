@@ -134,8 +134,10 @@ mishandled clips in custom-drawn controls (diff text vanished or was drawn scale
 
 ## Code style
 
-C#, nullable enabled, file-scoped namespaces, `this.` qualification, records for data, spans and bytes on
-hot paths. Comments explain *why* (the measurement or failure behind a choice), not what.
+The CheeseSolutions conventions (CheeseHub `docs/standards/coding.md`); `.editorconfig` is managed by the hub: change it
+there, not here. In short: nullable enabled, file-scoped namespaces, no `this.` qualification, `_camelCase` private
+fields, Allman braces, records for data, spans and bytes on hot paths. `dotnet format` applies the rules. Comments
+explain *why* (the measurement or failure behind a choice), not what.
 
 ## Git workflow
 

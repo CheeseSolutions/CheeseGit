@@ -1,5 +1,5 @@
-using Avalonia.Threading;
 using System.Collections.ObjectModel;
+using Avalonia.Threading;
 using CheeseGit.App.Services;
 using CheeseGit.App.Theming;
 using CheeseGit.Core.Git;
@@ -32,37 +32,37 @@ public interface IPlatformServices
 /// </summary>
 public sealed partial class MainViewModel : ObservableObject, IAppShell, IDisposable
 {
-    private readonly SettingsStore store;
-    private bool restoring;
+    private readonly SettingsStore _store;
+    private bool _restoring;
 
     public MainViewModel(SettingsStore store, ThemeManager themes, GitRunner git, string appVersion, IUpdateService? updates = null)
     {
-        this.store = store;
-        this.Themes = themes;
-        this.Git = git;
-        this.AppVersion = appVersion;
-        this.Updater = new UpdaterViewModel(this, updates ?? new NoUpdateService());
-        this.CommandLog = new CommandLogViewModel(git, this) { IsOpen = store.Settings.CommandLogOpen };
-        this.CommandLog.PropertyChanged += (_, e) =>
+        _store = store;
+        Themes = themes;
+        Git = git;
+        AppVersion = appVersion;
+        Updater = new UpdaterViewModel(this, updates ?? new NoUpdateService());
+        CommandLog = new CommandLogViewModel(git, this) { IsOpen = store.Settings.CommandLogOpen };
+        CommandLog.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(CommandLogViewModel.IsOpen))
             {
-                this.store.Settings.CommandLogOpen = this.CommandLog.IsOpen;
-                this.store.Save();
+                _store.Settings.CommandLogOpen = CommandLog.IsOpen;
+                _store.Save();
             }
         };
-        this.Tabs.CollectionChanged += (_, _) =>
+        Tabs.CollectionChanged += (_, _) =>
         {
-            this.OnPropertyChanged(nameof(this.ShowWelcome));
-            this.OnPropertyChanged(nameof(this.HasTabs));
-            this.SaveTabs();
+            OnPropertyChanged(nameof(ShowWelcome));
+            OnPropertyChanged(nameof(HasTabs));
+            SaveTabs();
         };
-        this.UiScale = NearestUiScale(store.Settings.UiScale);
-        this.ThemeOptions = ThemeManager.Choices.Select(c => new ThemeOption(c, this)).ToList();
+        UiScale = NearestUiScale(store.Settings.UiScale);
+        ThemeOptions = ThemeManager.Choices.Select(c => new ThemeOption(c, this)).ToList();
         themes.Changed += () =>
         {
-            this.OnPropertyChanged(nameof(this.ThemeChoice));
-            foreach (var option in this.ThemeOptions) option.Refresh();
+            OnPropertyChanged(nameof(ThemeChoice));
+            foreach (var option in ThemeOptions) option.Refresh();
         };
     }
 
@@ -78,9 +78,9 @@ public sealed partial class MainViewModel : ObservableObject, IAppShell, IDispos
 
     public string AppVersion { get; }
 
-    public SettingsStore Store => this.store;
+    public SettingsStore Store => _store;
 
-    public AppSettings Settings => this.store.Settings;
+    public AppSettings Settings => _store.Settings;
 
     /// <summary>Set by the window; null in tests that do not need pickers or the clipboard.</summary>
     public IPlatformServices? Platform { get; set; }
@@ -93,13 +93,13 @@ public sealed partial class MainViewModel : ObservableObject, IAppShell, IDispos
 
     public UpdaterViewModel Updater { get; }
 
-    public bool ShowWelcome => this.Tabs.Count == 0;
+    public bool ShowWelcome => Tabs.Count == 0;
 
-    public bool HasTabs => this.Tabs.Count > 0;
+    public bool HasTabs => Tabs.Count > 0;
 
     public IReadOnlyList<string> ThemeChoices => ThemeManager.Choices;
 
-    public string ThemeChoice => this.Themes.Choice;
+    public string ThemeChoice => Themes.Choice;
 
     [ObservableProperty]
     public partial RepoTabViewModel? SelectedTab { get; set; }
@@ -109,7 +109,7 @@ public sealed partial class MainViewModel : ObservableObject, IAppShell, IDispos
     [NotifyPropertyChangedFor(nameof(HasDialog))]
     public partial DialogViewModel? Dialog { get; set; }
 
-    public bool HasDialog => this.Dialog is not null;
+    public bool HasDialog => Dialog is not null;
 
     [ObservableProperty]
     public partial bool OpeningRepository { get; private set; }
@@ -124,82 +124,82 @@ public sealed partial class MainViewModel : ObservableObject, IAppShell, IDispos
     /// <summary>Opens the repositories of the last session (and <paramref name="extra"/>, e.g. from the command line).</summary>
     public async Task RestoreAsync(IEnumerable<string> extra)
     {
-        this.restoring = true;
+        _restoring = true;
         try
         {
-            var active = this.Settings.ActiveIndex;
-            foreach (var path in this.Settings.OpenRepositories.ToList()) this.AddTab(path);
-            if (this.Tabs.Count > 0) this.SelectedTab = this.Tabs[Math.Clamp(active, 0, this.Tabs.Count - 1)];
-            foreach (var path in extra) this.SelectedTab = this.Tabs.FirstOrDefault(t => SamePath(t.Path, path)) ?? this.AddTab(path);
+            var active = Settings.ActiveIndex;
+            foreach (var path in Settings.OpenRepositories.ToList()) AddTab(path);
+            if (Tabs.Count > 0) SelectedTab = Tabs[Math.Clamp(active, 0, Tabs.Count - 1)];
+            foreach (var path in extra) SelectedTab = Tabs.FirstOrDefault(t => SamePath(t.Path, path)) ?? AddTab(path);
         }
         finally
         {
-            this.restoring = false;
+            _restoring = false;
         }
-        this.SaveTabs();
-        await Task.WhenAll(this.Tabs.Select(t => t.OpenAsync()));
+        SaveTabs();
+        await Task.WhenAll(Tabs.Select(t => t.OpenAsync()));
     }
 
     /// <summary>Opens <paramref name="path"/> in a new tab, or switches to it if it is open.</summary>
     public async Task OpenRepositoryAsync(string path)
     {
-        if (this.Tabs.FirstOrDefault(t => SamePath(t.Path, path)) is { } existing)
+        if (Tabs.FirstOrDefault(t => SamePath(t.Path, path)) is { } existing)
         {
-            this.SelectedTab = existing;
+            SelectedTab = existing;
             return;
         }
-        var tab = this.AddTab(path);
-        this.SelectedTab = tab;
+        var tab = AddTab(path);
+        SelectedTab = tab;
         await tab.OpenAsync();
         if (tab.Session is null && tab.OpenError is { } error)
         {
             // Not a repository (or git is missing): report it instead of keeping a dead tab.
-            this.CloseTab(tab);
-            this.ShowError(error);
+            CloseTab(tab);
+            ShowError(error);
         }
-        else if (this.Tabs.FirstOrDefault(t => t != tab && SamePath(t.Path, tab.Path)) is { } same)
+        else if (Tabs.FirstOrDefault(t => t != tab && SamePath(t.Path, tab.Path)) is { } same)
         {
             // A folder inside a repository that is already open.
-            this.CloseTab(tab);
-            this.SelectedTab = same;
+            CloseTab(tab);
+            SelectedTab = same;
         }
         else
         {
-            this.SaveTabs(); // The path may have become the repository's root.
+            SaveTabs(); // The path may have become the repository's root.
         }
     }
 
     private RepoTabViewModel AddTab(string path)
     {
         var tab = new RepoTabViewModel(Path.GetFullPath(path), this);
-        this.Tabs.Add(tab);
+        Tabs.Add(tab);
         return tab;
     }
 
     [RelayCommand]
     private async Task BrowseRepository()
     {
-        if (await this.PickFolderAsync("Open a repository") is not { } folder) return;
-        this.OpeningRepository = true;
+        if (await PickFolderAsync("Open a repository") is not { } folder) return;
+        OpeningRepository = true;
         try
         {
-            await this.OpenRepositoryAsync(folder);
+            await OpenRepositoryAsync(folder);
         }
         finally
         {
-            this.OpeningRepository = false;
+            OpeningRepository = false;
         }
     }
 
     [RelayCommand]
-    private void ShowCreateRepository() => this.ShowDialog(new CreateRepositoryDialogViewModel(this.Settings.LastParentFolder));
+    private void ShowCreateRepository() => ShowDialog(new CreateRepositoryDialogViewModel(Settings.LastParentFolder));
 
     [RelayCommand]
-    private void ShowCloneRepository() => this.ShowDialog(new CloneRepositoryDialogViewModel(this.Settings.LastParentFolder));
+    private void ShowCloneRepository() => ShowDialog(new CloneRepositoryDialogViewModel(Settings.LastParentFolder));
 
     [RelayCommand]
     private void ShowAbout() =>
-        this.ShowDialog(new AboutDialogViewModel(this.AppVersion, this.SelectedTab?.Session?.Repository.Version.ToString() ?? ""));
+        ShowDialog(new AboutDialogViewModel(AppVersion, SelectedTab?.Session?.Repository.Version.ToString() ?? ""));
 
     /// <summary>
     /// Captures the window and the command log for a problem report, both
@@ -208,51 +208,51 @@ public sealed partial class MainViewModel : ObservableObject, IAppShell, IDispos
     [RelayCommand]
     private async Task ReportProblem()
     {
-        if (this.Platform is not { } platform) return;
+        if (Platform is not { } platform) return;
         var anonymizer = ReportAnonymizer.Create(this);
         // Before the dialog opens, so the window is captured as the user saw it.
         var anonymizedPng = await platform.CaptureWindowAsync(anonymizer);
         var plainPng = await platform.CaptureWindowAsync(null);
-        this.CommandLog.AddPrivateNames(anonymizer); // the log may have grown while the window was drawn
-        var anonymized = new ProblemReport(anonymizedPng, this.CommandLog.ExportText(anonymizer), ProblemReport.EnvironmentText(this, anonymized: true));
-        var plain = new ProblemReport(plainPng, this.CommandLog.ExportText(null), ProblemReport.EnvironmentText(this, anonymized: false));
-        this.ShowDialog(new ProblemReportDialogViewModel(anonymized, plain, platform));
+        CommandLog.AddPrivateNames(anonymizer); // the log may have grown while the window was drawn
+        var anonymized = new ProblemReport(anonymizedPng, CommandLog.ExportText(anonymizer), ProblemReport.EnvironmentText(this, anonymized: true));
+        var plain = new ProblemReport(plainPng, CommandLog.ExportText(null), ProblemReport.EnvironmentText(this, anonymized: false));
+        ShowDialog(new ProblemReportDialogViewModel(anonymized, plain, platform));
     }
 
     [RelayCommand]
-    private void ShowSettings() => this.ShowDialog(new SettingsDialogViewModel(this.store, this.Themes, this.Updater.CanCheck));
+    private void ShowSettings() => ShowDialog(new SettingsDialogViewModel(_store, Themes, Updater.CanCheck));
 
     [RelayCommand]
     public void CloseTab(RepoTabViewModel tab)
     {
-        var index = this.Tabs.IndexOf(tab);
+        var index = Tabs.IndexOf(tab);
         if (index < 0) return;
-        var wasSelected = this.SelectedTab == tab;
-        this.Tabs.RemoveAt(index);
-        if (wasSelected) this.SelectedTab = this.Tabs.Count == 0 ? null : this.Tabs[Math.Max(0, index - 1)];
+        var wasSelected = SelectedTab == tab;
+        Tabs.RemoveAt(index);
+        if (wasSelected) SelectedTab = Tabs.Count == 0 ? null : Tabs[Math.Max(0, index - 1)];
         tab.Dispose();
     }
 
     [RelayCommand]
-    private void SelectTab(RepoTabViewModel tab) => this.SelectedTab = tab;
+    private void SelectTab(RepoTabViewModel tab) => SelectedTab = tab;
 
     public void MoveTab(int from, int to)
     {
-        if (from == to || from < 0 || to < 0 || from >= this.Tabs.Count || to >= this.Tabs.Count) return;
-        var selected = this.SelectedTab;
-        this.Tabs.Move(from, to);
-        this.SelectedTab = selected;
+        if (from == to || from < 0 || to < 0 || from >= Tabs.Count || to >= Tabs.Count) return;
+        var selected = SelectedTab;
+        Tabs.Move(from, to);
+        SelectedTab = selected;
     }
 
     [RelayCommand]
     private void SelectTheme(string choice)
     {
-        this.Themes.Select(choice);
-        this.Settings.Theme = this.Themes.Choice;
-        this.store.Save();
+        Themes.Select(choice);
+        Settings.Theme = Themes.Choice;
+        _store.Save();
     }
 
-    public void PreviewTheme(string? choice) => this.Themes.Preview(choice);
+    public void PreviewTheme(string? choice) => Themes.Preview(choice);
 
     /// <summary>
     /// UI zoom steps in percent. The system's display scaling still applies underneath: this is for screens where
@@ -266,10 +266,10 @@ public sealed partial class MainViewModel : ObservableObject, IAppShell, IDispos
 
     public void SetUiScale(int percent)
     {
-        this.UiScale = NearestUiScale(percent);
-        this.Settings.UiScale = this.UiScale;
-        this.store.Save();
-        if (this.Dialog is SettingsDialogViewModel settings) settings.SyncUiScale(this.UiScale);
+        UiScale = NearestUiScale(percent);
+        Settings.UiScale = UiScale;
+        _store.Save();
+        if (Dialog is SettingsDialogViewModel settings) settings.SyncUiScale(UiScale);
     }
 
     /// <summary>Ctrl+plus / Ctrl+minus: one step up or down the choices; 0 resets to 100%.</summary>
@@ -277,11 +277,11 @@ public sealed partial class MainViewModel : ObservableObject, IAppShell, IDispos
     {
         if (direction == 0)
         {
-            this.SetUiScale(100);
+            SetUiScale(100);
             return;
         }
-        var index = UiScaleChoices.ToList().IndexOf(this.UiScale);
-        this.SetUiScale(UiScaleChoices[Math.Clamp(index + Math.Sign(direction), 0, UiScaleChoices.Count - 1)]);
+        var index = UiScaleChoices.ToList().IndexOf(UiScale);
+        SetUiScale(UiScaleChoices[Math.Clamp(index + Math.Sign(direction), 0, UiScaleChoices.Count - 1)]);
     }
 
     /// <summary>A hand-edited or out-of-range setting snaps to the closest choice.</summary>
@@ -289,9 +289,9 @@ public sealed partial class MainViewModel : ObservableObject, IAppShell, IDispos
 
     public void SetDiffViewMode(DiffViewMode mode)
     {
-        this.Settings.DiffViewMode = mode;
-        this.store.Save();
-        foreach (var tab in this.Tabs)
+        Settings.DiffViewMode = mode;
+        _store.Save();
+        foreach (var tab in Tabs)
         {
             tab.Diff.ViewMode = mode;
             tab.History.Diff.ViewMode = mode;
@@ -301,46 +301,46 @@ public sealed partial class MainViewModel : ObservableObject, IAppShell, IDispos
 
     public void RememberParentFolder(string folder)
     {
-        this.Settings.LastParentFolder = folder;
-        this.store.Save();
+        Settings.LastParentFolder = folder;
+        _store.Save();
     }
 
     public void SaveLayout(double leftPanelWidth, double commitFormHeight, double commandLogHeight)
     {
-        this.Settings.LeftPanelWidth = leftPanelWidth;
-        this.Settings.CommitFormHeight = commitFormHeight;
-        this.Settings.CommandLogHeight = commandLogHeight;
-        this.store.Save();
+        Settings.LeftPanelWidth = leftPanelWidth;
+        Settings.CommitFormHeight = commitFormHeight;
+        Settings.CommandLogHeight = commandLogHeight;
+        _store.Save();
     }
 
     private void SaveTabs()
     {
-        if (this.restoring) return;
-        this.Settings.OpenRepositories = this.Tabs.Select(t => t.Path).ToList();
-        this.Settings.ActiveIndex = this.SelectedTab is null ? 0 : Math.Max(0, this.Tabs.IndexOf(this.SelectedTab));
-        this.store.Save();
+        if (_restoring) return;
+        Settings.OpenRepositories = Tabs.Select(t => t.Path).ToList();
+        Settings.ActiveIndex = SelectedTab is null ? 0 : Math.Max(0, Tabs.IndexOf(SelectedTab));
+        _store.Save();
     }
 
     /// <summary>Dialogs covered by a newer one (an askpass question while Add remote waits on git).</summary>
-    private readonly List<DialogViewModel> coveredDialogs = [];
+    private readonly List<DialogViewModel> _coveredDialogs = [];
 
     private void ShowDialog(DialogViewModel dialog)
     {
         dialog.Owner = this;
-        if (this.Dialog is { } covered) this.coveredDialogs.Add(covered);
-        this.Dialog = dialog;
+        if (Dialog is { } covered) _coveredDialogs.Add(covered);
+        Dialog = dialog;
     }
 
     /// <summary>Closes <paramref name="dialog"/>; the one it covered, if any, shows again.</summary>
     internal void CloseDialog(DialogViewModel dialog)
     {
-        if (this.Dialog != dialog)
+        if (Dialog != dialog)
         {
-            this.coveredDialogs.Remove(dialog);
+            _coveredDialogs.Remove(dialog);
             return;
         }
-        this.Dialog = this.coveredDialogs.Count == 0 ? null : this.coveredDialogs[^1];
-        if (this.coveredDialogs.Count > 0) this.coveredDialogs.RemoveAt(this.coveredDialogs.Count - 1);
+        Dialog = _coveredDialogs.Count == 0 ? null : _coveredDialogs[^1];
+        if (_coveredDialogs.Count > 0) _coveredDialogs.RemoveAt(_coveredDialogs.Count - 1);
     }
 
     // ── AppImage desktop entry (the old app's desktop_entry) ──────────
@@ -355,34 +355,34 @@ public sealed partial class MainViewModel : ObservableObject, IAppShell, IDispos
     public partial DesktopEntryStatus DesktopEntryStatus { get; private set; }
 
     /// <summary>The options menu offers it while the launcher lacks this AppImage.</summary>
-    public bool CanRegisterDesktopEntry => this.DesktopEntryStatus is DesktopEntryStatus.Missing or DesktopEntryStatus.Stale or DesktopEntryStatus.Outdated;
+    public bool CanRegisterDesktopEntry => DesktopEntryStatus is DesktopEntryStatus.Missing or DesktopEntryStatus.Stale or DesktopEntryStatus.Outdated;
 
     /// <summary>On start: an AppImage that is not in the launcher asks once (until dismissed).</summary>
     public void CheckDesktopEntry()
     {
-        this.DesktopEntryStatus = DesktopEntry.Check(this.AppImagePath, this.DataHome);
-        if (this.DesktopEntryStatus == DesktopEntryStatus.Outdated && this.AppImagePath is { } appImage)
+        DesktopEntryStatus = DesktopEntry.Check(AppImagePath, DataHome);
+        if (DesktopEntryStatus == DesktopEntryStatus.Outdated && AppImagePath is { } appImage)
         {
             // Our own entry for this file, from an older version (e.g. the app id up to 0.8.2): bring it up to date
             // quietly, or the launcher no longer matches the windows to it. If that fails, the menu still offers it.
             try
             {
-                DesktopEntry.Register(appImage, this.DataHome, IconPng());
-                this.DesktopEntryStatus = DesktopEntry.Check(appImage, this.DataHome);
+                DesktopEntry.Register(appImage, DataHome, IconPng());
+                DesktopEntryStatus = DesktopEntry.Check(appImage, DataHome);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
             }
             return;
         }
-        if (!this.CanRegisterDesktopEntry || this.Settings.DesktopEntryDismissed) return;
-        var (message, label) = this.DesktopEntryStatus == DesktopEntryStatus.Missing
+        if (!CanRegisterDesktopEntry || Settings.DesktopEntryDismissed) return;
+        var (message, label) = DesktopEntryStatus == DesktopEntryStatus.Missing
             ? ("Add CheeseGit to your applications menu?", "Add")
             : ("The applications menu starts a different CheeseGit file. Point it to this one?", "Update");
-        this.ShowInfo(message, label, () => { this.RegisterDesktopEntry(); return Task.CompletedTask; }, sticky: true, onDismissed: () =>
+        ShowInfo(message, label, () => { RegisterDesktopEntry(); return Task.CompletedTask; }, sticky: true, onDismissed: () =>
         {
-            this.Settings.DesktopEntryDismissed = true;
-            this.store.Save();
+            Settings.DesktopEntryDismissed = true;
+            _store.Save();
         });
     }
 
@@ -397,56 +397,56 @@ public sealed partial class MainViewModel : ObservableObject, IAppShell, IDispos
     [RelayCommand]
     private void RegisterDesktopEntry()
     {
-        if (this.AppImagePath is not { } appImage) return;
+        if (AppImagePath is not { } appImage) return;
         try
         {
-            DesktopEntry.Register(appImage, this.DataHome, IconPng());
-            this.DesktopEntryStatus = DesktopEntry.Check(appImage, this.DataHome);
-            this.ShowInfo("CheeseGit is in your applications menu.");
+            DesktopEntry.Register(appImage, DataHome, IconPng());
+            DesktopEntryStatus = DesktopEntry.Check(appImage, DataHome);
+            ShowInfo("CheeseGit is in your applications menu.");
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            this.ShowError($"Could not add CheeseGit to the applications menu: {e.Message}");
+            ShowError($"Could not add CheeseGit to the applications menu: {e.Message}");
         }
     }
 
     // ── Askpass (docs/architecture.md, Askpass) ───────────────────────────────────────────
 
-    private readonly SemaphoreSlim askpassQueue = new(1, 1);
-    private readonly Dictionary<string, string> rememberedAnswers = new(StringComparer.Ordinal);
-    private readonly List<(string Prompt, DateTimeOffset When)> servedAnswers = [];
+    private readonly SemaphoreSlim _askpassQueue = new(1, 1);
+    private readonly Dictionary<string, string> _rememberedAnswers = new(StringComparer.Ordinal);
+    private readonly List<(string Prompt, DateTimeOffset When)> _servedAnswers = [];
 
     public AskpassServer? Askpass { get; private set; }
 
     /// <summary>Routes git's and ssh's questions to dialogs; <paramref name="helperPath"/> is this executable.</summary>
     public void EnableAskpass(string helperPath)
     {
-        this.Askpass ??= new AskpassServer(helperPath, (request, ct) => Dispatcher.UIThread.InvokeAsync(() => this.AskAsync(request, ct)));
-        this.Askpass.Configure(this.Git);
+        Askpass ??= new AskpassServer(helperPath, (request, ct) => Dispatcher.UIThread.InvokeAsync(() => AskAsync(request, ct)));
+        Askpass.Configure(Git);
     }
 
     /// <summary>One question at a time (two fetches may both ask); a remembered answer is given without asking.</summary>
     internal async Task<string?> AskAsync(AskpassRequest request, CancellationToken ct)
     {
-        await this.askpassQueue.WaitAsync(ct);
+        await _askpassQueue.WaitAsync(ct);
         try
         {
-            if (request.Kind != AskpassKind.Confirm && this.rememberedAnswers.TryGetValue(request.Prompt, out var known))
+            if (request.Kind != AskpassKind.Confirm && _rememberedAnswers.TryGetValue(request.Prompt, out var known))
             {
-                this.servedAnswers.Add((request.Prompt, DateTimeOffset.Now));
+                _servedAnswers.Add((request.Prompt, DateTimeOffset.Now));
                 return known;
             }
             var dialog = new AskpassDialogViewModel(request);
-            this.ShowDialog(dialog);
+            ShowDialog(dialog);
             using var _ = ct.Register(() => Dispatcher.UIThread.Post(dialog.Withdraw));
             if (!await dialog.Result) return null;
             if (request.Kind == AskpassKind.Confirm) return "yes";
-            if (dialog.Remember) this.rememberedAnswers[request.Prompt] = dialog.Answer;
+            if (dialog.Remember) _rememberedAnswers[request.Prompt] = dialog.Answer;
             return dialog.Answer;
         }
         finally
         {
-            this.askpassQueue.Release();
+            _askpassQueue.Release();
         }
     }
 
@@ -456,8 +456,8 @@ public sealed partial class MainViewModel : ObservableObject, IAppShell, IDispos
     /// </summary>
     internal void ForgetAnswersUsedSince(DateTimeOffset start)
     {
-        foreach (var (prompt, _) in this.servedAnswers.Where(s => s.When >= start)) this.rememberedAnswers.Remove(prompt);
-        this.servedAnswers.RemoveAll(s => s.When >= start);
+        foreach (var (prompt, _) in _servedAnswers.Where(s => s.When >= start)) _rememberedAnswers.Remove(prompt);
+        _servedAnswers.RemoveAll(s => s.When >= start);
     }
 
     // ── IAppShell ─────────────────────────────────────────────────────
@@ -465,8 +465,8 @@ public sealed partial class MainViewModel : ObservableObject, IAppShell, IDispos
     public void ShowError(string message)
     {
         // The same failure repeated (e.g. a refresh failing on every event) shows once.
-        if (this.Alerts.Any(a => a.IsError && a.Message == message)) return;
-        this.Alerts.Add(new AlertViewModel(this, message, isError: true, null, null));
+        if (Alerts.Any(a => a.IsError && a.Message == message)) return;
+        Alerts.Add(new AlertViewModel(this, message, isError: true, null, null));
     }
 
     /// <summary>How long a transient info alert stays. One per commit piled up under the title bar.</summary>
@@ -474,35 +474,35 @@ public sealed partial class MainViewModel : ObservableObject, IAppShell, IDispos
 
     public void ShowInfo(string message, string? actionLabel = null, Func<Task>? action = null, bool sticky = false, Action? onDismissed = null)
     {
-        foreach (var old in this.Alerts.Where(a => a.IsInfo && !a.Sticky).ToList()) this.Alerts.Remove(old);
+        foreach (var old in Alerts.Where(a => a.IsInfo && !a.Sticky).ToList()) Alerts.Remove(old);
         var alert = new AlertViewModel(this, message, isError: false, actionLabel, action) { Sticky = sticky, OnDismissed = onDismissed };
-        this.Alerts.Add(alert);
-        if (!sticky) DispatcherTimer.RunOnce(() => this.Alerts.Remove(alert), InfoLifetime);
+        Alerts.Add(alert);
+        if (!sticky) DispatcherTimer.RunOnce(() => Alerts.Remove(alert), InfoLifetime);
     }
 
-    public void ShowWhatsNew(string version, string notesMarkdown) => this.ShowDialog(new WhatsNewDialogViewModel(version, notesMarkdown));
+    public void ShowWhatsNew(string version, string notesMarkdown) => ShowDialog(new WhatsNewDialogViewModel(version, notesMarkdown));
 
-    public Task OpenUrlAsync(string url) => this.Platform?.OpenUrlAsync(url) ?? Task.CompletedTask;
+    public Task OpenUrlAsync(string url) => Platform?.OpenUrlAsync(url) ?? Task.CompletedTask;
 
     public Task<bool> ConfirmAsync(string message, string confirmLabel, bool destructive = true)
     {
         var dialog = new ConfirmDialogViewModel(message, confirmLabel, destructive);
-        this.ShowDialog(dialog);
+        ShowDialog(dialog);
         return dialog.Result;
     }
 
     public Task<bool> ShowDialogAsync(DialogViewModel dialog)
     {
-        this.ShowDialog(dialog);
+        ShowDialog(dialog);
         return dialog.Result;
     }
 
-    public Task<string?> PickFolderAsync(string title) => this.Platform?.PickFolderAsync(title) ?? Task.FromResult<string?>(null);
+    public Task<string?> PickFolderAsync(string title) => Platform?.PickFolderAsync(title) ?? Task.FromResult<string?>(null);
 
-    public Task SetClipboardTextAsync(string text) => this.Platform?.SetClipboardTextAsync(text) ?? Task.CompletedTask;
+    public Task SetClipboardTextAsync(string text) => Platform?.SetClipboardTextAsync(text) ?? Task.CompletedTask;
 
     public Task SaveTextFileAsync(string title, string suggestedName, string text) =>
-        this.Platform?.SaveTextFileAsync(title, suggestedName, text) ?? Task.CompletedTask;
+        Platform?.SaveTextFileAsync(title, suggestedName, text) ?? Task.CompletedTask;
 
     private static bool SamePath(string a, string b) =>
         string.Equals(
@@ -512,9 +512,9 @@ public sealed partial class MainViewModel : ObservableObject, IAppShell, IDispos
 
     public void Dispose()
     {
-        foreach (var tab in this.Tabs) tab.Dispose();
-        this.CommandLog.Dispose();
-        this.Askpass?.Dispose();
+        foreach (var tab in Tabs) tab.Dispose();
+        CommandLog.Dispose();
+        Askpass?.Dispose();
     }
 }
 
@@ -522,10 +522,10 @@ public sealed partial class ThemeOption(string name, MainViewModel owner) : Obse
 {
     public string Name { get; } = name;
 
-    public bool IsSelected => owner.Themes.Choice == this.Name;
+    public bool IsSelected => owner.Themes.Choice == Name;
 
-    internal void Refresh() => this.OnPropertyChanged(nameof(this.IsSelected));
+    internal void Refresh() => OnPropertyChanged(nameof(IsSelected));
 
     [RelayCommand]
-    private void Select() => owner.SelectThemeCommand.Execute(this.Name);
+    private void Select() => owner.SelectThemeCommand.Execute(Name);
 }

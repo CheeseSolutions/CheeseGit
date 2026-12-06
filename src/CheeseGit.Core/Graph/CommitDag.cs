@@ -11,37 +11,37 @@ namespace CheeseGit.Core.Graph;
 /// </summary>
 public sealed class CommitDag
 {
-    private readonly Oid[] oids;
-    private readonly long[] commitTimes;
-    private readonly int[] parentStart;
-    private readonly int[] parents;
-    private readonly Dictionary<Oid, int> indexOf;
+    private readonly Oid[] _oids;
+    private readonly long[] _commitTimes;
+    private readonly int[] _parentStart;
+    private readonly int[] _parents;
+    private readonly Dictionary<Oid, int> _indexOf;
 
     internal CommitDag(Oid[] oids, long[] commitTimes, int[] parentStart, int[] parents, Dictionary<Oid, int> indexOf)
     {
-        this.oids = oids;
-        this.commitTimes = commitTimes;
-        this.parentStart = parentStart;
-        this.parents = parents;
-        this.indexOf = indexOf;
+        _oids = oids;
+        _commitTimes = commitTimes;
+        _parentStart = parentStart;
+        _parents = parents;
+        _indexOf = indexOf;
     }
 
-    public int Count => this.oids.Length;
+    public int Count => _oids.Length;
 
-    public Oid OidAt(int index) => this.oids[index];
+    public Oid OidAt(int index) => _oids[index];
 
-    public long CommitTimeAt(int index) => this.commitTimes[index];
+    public long CommitTimeAt(int index) => _commitTimes[index];
 
     /// <summary>Parent row indices; -1 marks a parent outside this DAG (e.g. shallow boundary).</summary>
     public ReadOnlySpan<int> ParentsOf(int index) =>
-        this.parents.AsSpan(this.parentStart[index], this.parentStart[index + 1] - this.parentStart[index]);
+        _parents.AsSpan(_parentStart[index], _parentStart[index + 1] - _parentStart[index]);
 
-    public int IndexOf(Oid oid) => this.indexOf.TryGetValue(oid, out var i) ? i : -1;
+    public int IndexOf(Oid oid) => _indexOf.TryGetValue(oid, out var i) ? i : -1;
 
     /// <summary>Marks every commit reachable from <paramref name="tips"/>.</summary>
     public BitArray ReachableFrom(IEnumerable<int> tips)
     {
-        var seen = new BitArray(this.Count);
+        var seen = new BitArray(Count);
         var stack = new Stack<int>();
         foreach (var tip in tips)
         {
@@ -53,7 +53,7 @@ public sealed class CommitDag
         }
         while (stack.Count > 0)
         {
-            foreach (var p in this.ParentsOf(stack.Pop()))
+            foreach (var p in ParentsOf(stack.Pop()))
             {
                 if (p < 0 || seen[p]) continue;
                 seen[p] = true;
@@ -70,9 +70,9 @@ public sealed class CommitDag
     /// </summary>
     public (CommitDag Dag, int[] OriginalIndex) Filter(BitArray keep)
     {
-        var newIndex = new int[this.Count];
+        var newIndex = new int[Count];
         var original = new List<int>();
-        for (var i = 0; i < this.Count; i++)
+        for (var i = 0; i < Count; i++)
         {
             newIndex[i] = keep[i] ? original.Count : -1;
             if (keep[i]) original.Add(i);
@@ -86,11 +86,11 @@ public sealed class CommitDag
         for (var n = 0; n < original.Count; n++)
         {
             var i = original[n];
-            oids[n] = this.oids[i];
-            times[n] = this.commitTimes[i];
+            oids[n] = _oids[i];
+            times[n] = _commitTimes[i];
             indexOf[oids[n]] = n;
             parentStart[n] = parents.Count;
-            foreach (var p in this.ParentsOf(i)) parents.Add(p < 0 ? -1 : newIndex[p]);
+            foreach (var p in ParentsOf(i)) parents.Add(p < 0 ? -1 : newIndex[p]);
         }
         parentStart[original.Count] = parents.Count;
         return (new CommitDag(oids, times, parentStart, parents.ToArray(), indexOf), original.ToArray());
@@ -99,39 +99,39 @@ public sealed class CommitDag
     /// <summary>Incrementally builds a DAG from commits arriving in topological order.</summary>
     public sealed class Builder(int capacity = 1024)
     {
-        private readonly List<Oid> oids = new(capacity);
-        private readonly List<long> times = new(capacity);
-        private readonly List<int> parentStart = new(capacity + 1);
+        private readonly List<Oid> _oids = new(capacity);
+        private readonly List<long> _times = new(capacity);
+        private readonly List<int> _parentStart = new(capacity + 1);
         // Parents usually arrive before they are loaded themselves (children
         // come first), so they are kept as ids until Build resolves them.
-        private readonly List<Oid> parents = new(capacity + capacity / 4);
+        private readonly List<Oid> _parents = new(capacity + capacity / 4);
 
-        public int Count => this.oids.Count;
+        public int Count => _oids.Count;
 
         public void BeginCommit(Oid oid, long commitTime)
         {
-            this.oids.Add(oid);
-            this.times.Add(commitTime);
-            this.parentStart.Add(this.parents.Count);
+            _oids.Add(oid);
+            _times.Add(commitTime);
+            _parentStart.Add(_parents.Count);
         }
 
-        public void AddParent(Oid parent) => this.parents.Add(parent);
+        public void AddParent(Oid parent) => _parents.Add(parent);
 
         public CommitDag Build()
         {
-            var oidArray = this.oids.ToArray();
+            var oidArray = _oids.ToArray();
             var indexOf = new Dictionary<Oid, int>(oidArray.Length);
             for (var i = 0; i < oidArray.Length; i++) indexOf[oidArray[i]] = i;
 
-            var parentArray = new int[this.parents.Count];
+            var parentArray = new int[_parents.Count];
             for (var i = 0; i < parentArray.Length; i++)
             {
-                parentArray[i] = indexOf.TryGetValue(this.parents[i], out var p) ? p : -1;
+                parentArray[i] = indexOf.TryGetValue(_parents[i], out var p) ? p : -1;
             }
             var starts = new int[oidArray.Length + 1];
-            this.parentStart.CopyTo(starts);
+            _parentStart.CopyTo(starts);
             starts[oidArray.Length] = parentArray.Length;
-            return new CommitDag(oidArray, this.times.ToArray(), starts, parentArray, indexOf);
+            return new CommitDag(oidArray, _times.ToArray(), starts, parentArray, indexOf);
         }
     }
 }

@@ -9,18 +9,18 @@ namespace CheeseGit.App.Controls;
 /// </summary>
 public sealed class LineRanges
 {
-    private readonly List<(int From, int To)> ranges = [];
+    private readonly List<(int From, int To)> _ranges = [];
 
-    public bool IsEmpty => this.ranges.Count == 0;
+    public bool IsEmpty => _ranges.Count == 0;
 
-    public void Clear() => this.ranges.Clear();
+    public void Clear() => _ranges.Clear();
 
     /// <summary>Adds lines <paramref name="from"/>..<paramref name="to"/> (inclusive), merging with touching ranges.</summary>
     public void Add(int from, int to)
     {
         if (to < from) return;
-        var merged = new List<(int From, int To)>(this.ranges.Count + 1);
-        foreach (var r in this.ranges)
+        var merged = new List<(int From, int To)>(_ranges.Count + 1);
+        foreach (var r in _ranges)
         {
             if (r.To < from - 1 || r.From > to + 1)
             {
@@ -32,14 +32,14 @@ public sealed class LineRanges
         }
         merged.Add((from, to));
         merged.Sort();
-        this.ranges.Clear();
-        this.ranges.AddRange(merged);
+        _ranges.Clear();
+        _ranges.AddRange(merged);
     }
 
     /// <summary>How many lines from <paramref name="from"/> on are shown without a break, at most <paramref name="max"/>.</summary>
     public int RunFrom(int from, int max)
     {
-        foreach (var r in this.ranges)
+        foreach (var r in _ranges)
         {
             if (r.From <= from && from <= r.To) return Math.Min(max, r.To - from + 1);
         }
@@ -49,7 +49,7 @@ public sealed class LineRanges
     /// <summary>How many lines up to <paramref name="to"/> are shown without a break, at most <paramref name="max"/>.</summary>
     public int RunTo(int to, int max)
     {
-        foreach (var r in this.ranges)
+        foreach (var r in _ranges)
         {
             if (r.From <= to && to <= r.To) return Math.Min(max, to - r.From + 1);
         }
@@ -65,17 +65,17 @@ public sealed class DiffExpansion
 
     public DiffExpansion(FileDiff diff, ContextSource source, LineRanges revealed)
     {
-        this.Source = source;
-        this.Revealed = revealed;
-        this.Gaps = DiffGaps.Compute(diff, source.Lines.Count);
-        this.before = new DiffGap?[diff.Hunks.Count + 1];
-        foreach (var gap in this.Gaps) this.before[gap.Before] = gap;
+        Source = source;
+        Revealed = revealed;
+        Gaps = DiffGaps.Compute(diff, source.Lines.Count);
+        _before = new DiffGap?[diff.Hunks.Count + 1];
+        foreach (var gap in Gaps) _before[gap.Before] = gap;
     }
 
-    private readonly DiffGap?[] before;
+    private readonly DiffGap?[] _before;
 
     /// <summary>The gap before hunk <paramref name="hunk"/>, or (for the hunk count) after the last hunk.</summary>
-    public DiffGap? GapBefore(int hunk) => this.before[hunk];
+    public DiffGap? GapBefore(int hunk) => _before[hunk];
 
     public ContextSource Source { get; }
 
@@ -86,14 +86,14 @@ public sealed class DiffExpansion
     /// <summary>Lines shown at the top of a gap (below the previous hunk) and at its bottom (above the next).</summary>
     public (int Top, int Bottom) Shown(DiffGap gap)
     {
-        var top = this.Revealed.RunFrom(gap.OldStart, gap.Count);
-        var bottom = top == gap.Count ? 0 : this.Revealed.RunTo(gap.OldEnd, gap.Count - top);
+        var top = Revealed.RunFrom(gap.OldStart, gap.Count);
+        var bottom = top == gap.Count ? 0 : Revealed.RunTo(gap.OldEnd, gap.Count - top);
         return (top, bottom);
     }
 
     public int Hidden(DiffGap gap)
     {
-        var (top, bottom) = this.Shown(gap);
+        var (top, bottom) = Shown(gap);
         return gap.Count - top - bottom;
     }
 }

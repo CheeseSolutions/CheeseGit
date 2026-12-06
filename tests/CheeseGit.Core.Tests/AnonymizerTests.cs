@@ -64,7 +64,7 @@ public class AnonymizerTests
         Assert.EndsWith(".cs", path);
         Assert.Equal(a.Text("src/Secret.Project/Plans"), path[..^3]);
         Assert.Equal(a.Text("notes.verysecretext"), a.Path("notes.verysecretext")); // not an extension
-        Assert.Equal(a.Text(@"C:\Users\peter\repo") , a.Path(@"C:\Users\peter\repo"));
+        Assert.Equal(a.Text(@"C:\Users\peter\repo"), a.Path(@"C:\Users\peter\repo"));
     }
 
     [Fact]

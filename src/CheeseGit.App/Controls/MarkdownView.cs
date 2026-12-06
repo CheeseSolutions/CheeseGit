@@ -19,25 +19,25 @@ public sealed class MarkdownView : StackPanel
 
     public MarkdownView()
     {
-        this.Spacing = 8;
+        Spacing = 8;
     }
 
     public string? Markdown
     {
-        get => this.GetValue(MarkdownProperty);
-        set => this.SetValue(MarkdownProperty, value);
+        get => GetValue(MarkdownProperty);
+        set => SetValue(MarkdownProperty, value);
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == MarkdownProperty) this.Rebuild();
+        if (change.Property == MarkdownProperty) Rebuild();
     }
 
     private void Rebuild()
     {
-        this.Children.Clear();
-        foreach (var block in Parse(this.Markdown ?? "")) this.Children.Add(Render(block));
+        Children.Clear();
+        foreach (var block in Parse(Markdown ?? "")) Children.Add(Render(block));
     }
 
     internal enum BlockKind

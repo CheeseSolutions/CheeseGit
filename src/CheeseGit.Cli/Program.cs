@@ -187,7 +187,7 @@ public static class Program
 
     private sealed record Options(List<string> Positional, int? Count)
     {
-        public string Repo => this.Positional.Count > 0 ? this.Positional[0] : Directory.GetCurrentDirectory();
+        public string Repo => Positional.Count > 0 ? Positional[0] : Directory.GetCurrentDirectory();
 
         public static Options Parse(ReadOnlySpan<string> args)
         {

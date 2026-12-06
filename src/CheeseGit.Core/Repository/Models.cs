@@ -35,7 +35,7 @@ public sealed record FileContent(long Size, byte[]? Bytes)
 /// </summary>
 public sealed record HeadState(string? Branch, bool BrowsingHistory, Oid? Commit)
 {
-    public bool IsUnborn => this.Commit is null;
+    public bool IsUnborn => Commit is null;
 }
 
 public enum RefKind
@@ -50,24 +50,24 @@ public enum RefKind
 public sealed record RefInfo(string FullName, Oid Target, RefKind Kind)
 {
     /// <summary>"main", "origin/main", "v1.0".</summary>
-    public string ShortName => this.Kind switch
+    public string ShortName => Kind switch
     {
-        RefKind.LocalBranch => this.FullName["refs/heads/".Length..],
-        RefKind.RemoteBranch => this.FullName["refs/remotes/".Length..],
-        RefKind.Tag => this.FullName["refs/tags/".Length..],
-        _ => this.FullName,
+        RefKind.LocalBranch => FullName["refs/heads/".Length..],
+        RefKind.RemoteBranch => FullName["refs/remotes/".Length..],
+        RefKind.Tag => FullName["refs/tags/".Length..],
+        _ => FullName,
     };
 }
 
 public sealed record BranchInfo(string Name, bool IsCurrent, Oid Target, DateTimeOffset LastCommitDate, string? Upstream)
 {
-    public string FullName => "refs/heads/" + this.Name;
+    public string FullName => "refs/heads/" + Name;
 }
 
 /// <summary>A branch that exists only on a remote (no local branch of the same name).</summary>
 public sealed record RemoteBranchInfo(string Remote, string Name, Oid Target, DateTimeOffset LastCommitDate)
 {
-    public string FullName => $"refs/remotes/{this.Remote}/{this.Name}";
+    public string FullName => $"refs/remotes/{Remote}/{Name}";
 }
 
 public sealed record RemoteInfo(string Name, string Url);
@@ -81,7 +81,7 @@ public sealed record RestoredCommitMessage(string Summary, string Description);
 
 public sealed record StashEntry(int Index, Oid Oid, string Message, string Author, DateTimeOffset When)
 {
-    public string Ref => $"stash@{{{this.Index}}}";
+    public string Ref => $"stash@{{{Index}}}";
 }
 
 public enum StashApplyResult
@@ -187,7 +187,7 @@ public sealed record FileConflictInfo(GitPath Path, int ConflictCount)
     public bool IsBinary { get; init; }
 
     /// <summary>"Both" (a line union) and merge tools only make sense for text.</summary>
-    public bool CanMergeLines => !this.IsLfs && !this.IsBinary;
+    public bool CanMergeLines => !IsLfs && !IsBinary;
 }
 
 /// <summary>Which commits to load for the history view.</summary>
@@ -235,7 +235,7 @@ public sealed class HistoryGraph(
     /// <summary>Commits that exist locally but not on the selected remote.</summary>
     public IReadOnlySet<Oid> LocalOnly { get; } = localOnly;
 
-    public IReadOnlyList<RefInfo> RefsOf(Oid oid) => this.RefsByCommit.TryGetValue(oid, out var refs) ? refs : [];
+    public IReadOnlyList<RefInfo> RefsOf(Oid oid) => RefsByCommit.TryGetValue(oid, out var refs) ? refs : [];
 }
 
 /// <summary>What the history search matches against, besides the commit id and its refs.</summary>

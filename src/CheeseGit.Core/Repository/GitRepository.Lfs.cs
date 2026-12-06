@@ -25,8 +25,8 @@ public enum LfsSetup
 /// <summary>Git LFS: pointers, the local object store, downloads, setup and tracking.</summary>
 public sealed partial class GitRepository
 {
-    private readonly ConcurrentDictionary<string, Task<GitResult>> lfsDownloads = new(StringComparer.Ordinal);
-    private string? lfsStorage;
+    private readonly ConcurrentDictionary<string, Task<GitResult>> _lfsDownloads = new(StringComparer.Ordinal);
+    private string? _lfsStorage;
 
     /// <summary>
     /// Cheap enough for every status refresh (two file system checks), so the attribute lookup that
@@ -36,10 +36,10 @@ public sealed partial class GitRepository
     /// </summary>
     private bool MayUseLfs()
     {
-        if (Directory.Exists(Path.Combine(this.CommonDir, "lfs"))) return true;
+        if (Directory.Exists(Path.Combine(CommonDir, "lfs"))) return true;
         try
         {
-            var attributes = Path.Combine(this.Root, ".gitattributes");
+            var attributes = Path.Combine(Root, ".gitattributes");
             return File.Exists(attributes) && File.ReadAllText(attributes).Contains("filter=lfs", StringComparison.Ordinal);
         }
         catch (IOException)
@@ -57,11 +57,11 @@ public sealed partial class GitRepository
     public async Task<HashSet<GitPath>> LfsPathsAsync(IReadOnlyCollection<GitPath> paths, string? source = null, CancellationToken ct = default)
     {
         var lfs = new HashSet<GitPath>();
-        if (paths.Count == 0 || !this.MayUseLfs()) return lfs;
+        if (paths.Count == 0 || !MayUseLfs()) return lfs;
         List<string> args = ["check-attr", "-z", "--stdin"];
-        if (source is not null && this.Version.CompareTo(new GitVersion(2, 40, 0, "2.40.0")) >= 0) args.AddRange(["--source", source]);
+        if (source is not null && Version.CompareTo(new GitVersion(2, 40, 0, "2.40.0")) >= 0) args.AddRange(["--source", source]);
         args.Add("filter");
-        var result = await this.ReadAsync("Read attributes", args, GitPath.ToNulSeparated(paths), ct);
+        var result = await ReadAsync("Read attributes", args, GitPath.ToNulSeparated(paths), ct);
         // "<path>\0filter\0<value>\0" per path.
         var records = new Records(result.Stdout, 0);
         while (records.Next(out var path) && records.Next(out _) && records.Next(out var value))
@@ -73,7 +73,7 @@ public sealed partial class GitRepository
 
     private async Task<IReadOnlyList<FileChange>> MarkLfsAsync(IReadOnlyList<FileChange> changes, string? source, CancellationToken ct)
     {
-        var lfs = await this.LfsPathsAsync(changes.Select(c => c.Path).ToList(), source, ct);
+        var lfs = await LfsPathsAsync(changes.Select(c => c.Path).ToList(), source, ct);
         return lfs.Count == 0 ? changes : changes.Select(c => lfs.Contains(c.Path) ? c with { IsLfs = true } : c).ToList();
     }
 
@@ -83,16 +83,16 @@ public sealed partial class GitRepository
     /// </summary>
     private async Task<string> LfsStorageAsync(CancellationToken ct)
     {
-        if (this.lfsStorage is { } known) return known;
-        var configured = await this.TryReadAsync(["config", "--get", "lfs.storage"], ct: ct);
+        if (_lfsStorage is { } known) return known;
+        var configured = await TryReadAsync(["config", "--get", "lfs.storage"], ct: ct);
         var value = configured.Success ? configured.StdoutText.Trim() : "";
-        return this.lfsStorage = value.Length > 0 ? Path.GetFullPath(value, this.CommonDir) : Path.Combine(this.CommonDir, "lfs");
+        return _lfsStorage = value.Length > 0 ? Path.GetFullPath(value, CommonDir) : Path.Combine(CommonDir, "lfs");
     }
 
     /// <summary>The real content of an LFS file from the local store, or a missing version when it was never downloaded.</summary>
     internal async Task<FileContent> ReadLfsObjectAsync(LfsPointer pointer, long maxBytes, CancellationToken ct)
     {
-        var storage = await this.LfsStorageAsync(ct);
+        var storage = await LfsStorageAsync(ct);
         var file = new FileInfo(Path.Combine(storage, "objects", pointer.Oid[..2], pointer.Oid[2..4], pointer.Oid));
         // An interrupted download leaves its partial file in lfs/tmp, never here; a size check catches the rest.
         if (!file.Exists || file.Length != pointer.Size) return new FileContent(pointer.Size, null) { Lfs = pointer, IsMissing = true };
@@ -106,7 +106,7 @@ public sealed partial class GitRepository
     /// </summary>
     public async Task<FileContent> DownloadLfsObjectAsync(LfsPointer pointer, long maxBytes, CancellationToken ct = default)
     {
-        var download = this.lfsDownloads.GetOrAdd(pointer.Oid, _ => this.Git.RunAsync(this.Root, ["lfs", "smudge"], GitAccess.Read, pointer.Raw));
+        var download = _lfsDownloads.GetOrAdd(pointer.Oid, _ => Git.RunAsync(Root, ["lfs", "smudge"], GitAccess.Read, pointer.Raw));
         GitResult result;
         try
         {
@@ -114,7 +114,7 @@ public sealed partial class GitRepository
         }
         finally
         {
-            if (download.IsCompleted) this.lfsDownloads.TryRemove(new KeyValuePair<string, Task<GitResult>>(pointer.Oid, download));
+            if (download.IsCompleted) _lfsDownloads.TryRemove(new KeyValuePair<string, Task<GitResult>>(pointer.Oid, download));
         }
         result.EnsureSuccess("Download from Git LFS");
         // GIT_LFS_SKIP_SMUDGE in the environment makes smudge echo the pointer instead.
@@ -126,17 +126,17 @@ public sealed partial class GitRepository
     }
 
     /// <summary>Whether <c>git lfs</c> runs (git-lfs is installed where git finds it).</summary>
-    public async Task<bool> LfsInstalledAsync(CancellationToken ct = default) => (await this.TryReadAsync(["lfs", "version"], ct: ct)).Success;
+    public async Task<bool> LfsInstalledAsync(CancellationToken ct = default) => (await TryReadAsync(["lfs", "version"], ct: ct)).Success;
 
     /// <summary>Whether this repository uses LFS and, if it does, whether git-lfs is ready for it.</summary>
     public async Task<LfsSetup> LfsSetupAsync(CancellationToken ct = default)
     {
-        if (!await this.UsesLfsAsync(ct)) return LfsSetup.NotUsed;
-        if (!await this.LfsInstalledAsync(ct)) return LfsSetup.NotInstalled;
-        if (!await this.HasLfsFilterAsync(ct)) return LfsSetup.NotConfigured;
+        if (!await UsesLfsAsync(ct)) return LfsSetup.NotUsed;
+        if (!await LfsInstalledAsync(ct)) return LfsSetup.NotInstalled;
+        if (!await HasLfsFilterAsync(ct)) return LfsSetup.NotConfigured;
         // Without the hook, a push sends commits whose LFS objects never reach the server.
-        this.gitPaths.TryRemove("hooks/pre-push", out _);
-        var hook = await this.GitPathAsync("hooks/pre-push", ct);
+        _gitPaths.TryRemove("hooks/pre-push", out _);
+        var hook = await GitPathAsync("hooks/pre-push", ct);
         try
         {
             if (!File.Exists(hook) || !File.ReadAllText(hook).Contains("lfs", StringComparison.Ordinal)) return LfsSetup.NotConfigured;
@@ -151,11 +151,11 @@ public sealed partial class GitRepository
     /// <summary>Whether a tracked attributes file (or <c>info/attributes</c>) sends files to LFS.</summary>
     private async Task<bool> UsesLfsAsync(CancellationToken ct)
     {
-        var files = new List<string> { await this.GitPathAsync("info/attributes", ct) };
+        var files = new List<string> { await GitPathAsync("info/attributes", ct) };
         // The glob needs pathspec magic, which GIT_LITERAL_PATHSPECS turns off.
-        var listed = await this.ReadAsync("List attributes files", ["ls-files", "-z", "--", ":(glob)**/.gitattributes"], ct: ct, literalPathspecs: false);
+        var listed = await ReadAsync("List attributes files", ["ls-files", "-z", "--", ":(glob)**/.gitattributes"], ct: ct, literalPathspecs: false);
         var records = new Records(listed.Stdout, 0);
-        while (records.Next(out var path)) files.Add(GitPath.FromBytes(path).ToFullPath(this.Root));
+        while (records.Next(out var path)) files.Add(GitPath.FromBytes(path).ToFullPath(Root));
         foreach (var file in files)
         {
             try
@@ -179,19 +179,19 @@ public sealed partial class GitRepository
     /// </summary>
     public async Task SetUpLfsAsync(CancellationToken ct = default)
     {
-        if (await this.HasLfsFilterAsync(ct))
+        if (await HasLfsFilterAsync(ct))
         {
-            await this.WriteAsync("Install Git LFS hooks", ["lfs", "update"], ct: ct);
+            await WriteAsync("Install Git LFS hooks", ["lfs", "update"], ct: ct);
             return;
         }
-        await this.WriteAsync("Set up Git LFS", ["lfs", "install"], ct: ct);
-        if ((await this.ListRemotesAsync(ct)).Count > 0) await this.WriteAsync("Download Git LFS files", ["lfs", "pull"], ct: ct);
+        await WriteAsync("Set up Git LFS", ["lfs", "install"], ct: ct);
+        if ((await ListRemotesAsync(ct)).Count > 0) await WriteAsync("Download Git LFS files", ["lfs", "pull"], ct: ct);
     }
 
     private async Task<bool> HasLfsFilterAsync(CancellationToken ct)
     {
-        var process = await this.TryReadAsync(["config", "--get", "filter.lfs.process"], ct: ct);
-        var smudge = await this.TryReadAsync(["config", "--get", "filter.lfs.smudge"], ct: ct);
+        var process = await TryReadAsync(["config", "--get", "filter.lfs.process"], ct: ct);
+        var smudge = await TryReadAsync(["config", "--get", "filter.lfs.smudge"], ct: ct);
         return process.StdoutText.Trim().Length > 0 || smudge.StdoutText.Trim().Length > 0;
     }
 
@@ -207,9 +207,9 @@ public sealed partial class GitRepository
         {
             throw new GitOperationException(GitErrorCode.InvalidName, $"'{pattern}' is not a pattern git-lfs can track.");
         }
-        await this.WriteAsync("Track with Git LFS", ["lfs", "track", pattern], ct: ct);
+        await WriteAsync("Track with Git LFS", ["lfs", "track", pattern], ct: ct);
         if (staged.Count == 0) return;
-        await this.WriteAsync("Stage as Git LFS files", ["add", "--renormalize", .. PathspecStdin], GitPath.ToNulSeparated(staged), ct);
-        await this.WriteAsync("Stage .gitattributes", ["add", .. PathspecStdin], GitPath.ToNulSeparated([GitPath.FromString(".gitattributes")]), ct);
+        await WriteAsync("Stage as Git LFS files", ["add", "--renormalize", .. PathspecStdin], GitPath.ToNulSeparated(staged), ct);
+        await WriteAsync("Stage .gitattributes", ["add", .. PathspecStdin], GitPath.ToNulSeparated([GitPath.FromString(".gitattributes")]), ct);
     }
 }

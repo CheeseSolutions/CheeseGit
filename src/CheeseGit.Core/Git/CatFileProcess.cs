@@ -14,14 +14,14 @@ public sealed record GitObject(Oid Oid, string Type, byte[] Content);
 /// </summary>
 public sealed class CatFileProcess(GitRunner git, string repo) : IDisposable
 {
-    private readonly Lock gate = new();
-    private Process? process;
-    private Stream? stdin;
-    private BufferedStream? stdout;
-    private bool disposed;
+    private readonly Lock _gate = new();
+    private Process? _process;
+    private Stream? _stdin;
+    private BufferedStream? _stdout;
+    private bool _disposed;
 
     /// <summary>Reads one object by id, or null if it does not exist.</summary>
-    public GitObject? Read(Oid oid) => this.Read(oid.ToHex());
+    public GitObject? Read(Oid oid) => Read(oid.ToHex());
 
     /// <summary>
     /// Reads an object by any revision expression git accepts (<c>HEAD:path</c>,
@@ -31,7 +31,7 @@ public sealed class CatFileProcess(GitRunner git, string repo) : IDisposable
     public GitObject? Read(string revision)
     {
         if (revision.Contains('\n')) throw new ArgumentException("Revision must not contain a newline.", nameof(revision));
-        return this.Read(Encoding.UTF8.GetBytes(revision));
+        return Read(Encoding.UTF8.GetBytes(revision));
     }
 
     /// <summary>
@@ -41,7 +41,7 @@ public sealed class CatFileProcess(GitRunner git, string repo) : IDisposable
     public GitObject? Read(string treeish, GitPath path)
     {
         if (path.Bytes.Contains((byte)'\n')) throw new ArgumentException("Path must not contain a newline.", nameof(path));
-        return this.Read([.. Encoding.UTF8.GetBytes(treeish + ":"), .. path.Bytes]);
+        return Read([.. Encoding.UTF8.GetBytes(treeish + ":"), .. path.Bytes]);
     }
 
     /// <summary>
@@ -52,37 +52,37 @@ public sealed class CatFileProcess(GitRunner git, string repo) : IDisposable
     public (GitObject Object, long Size)? Read(Oid oid, long maxSize)
     {
         long size = 0;
-        var read = this.Read(Encoding.ASCII.GetBytes(oid.ToHex()), maxSize, s => size = s);
+        var read = Read(Encoding.ASCII.GetBytes(oid.ToHex()), maxSize, s => size = s);
         return read is null ? null : (read, size);
     }
 
     private GitObject? Read(byte[] revision, long maxSize = long.MaxValue, Action<long>? sized = null)
     {
-        lock (this.gate)
+        lock (_gate)
         {
-            ObjectDisposedException.ThrowIf(this.disposed, this);
+            ObjectDisposedException.ThrowIf(_disposed, this);
             try
             {
-                return this.ReadLocked(revision, maxSize, sized);
+                return ReadLocked(revision, maxSize, sized);
             }
             catch (IOException)
             {
                 // The process died (e.g. killed by the OS); start a new one once.
-                this.Stop();
-                return this.ReadLocked(revision, maxSize, sized);
+                Stop();
+                return ReadLocked(revision, maxSize, sized);
             }
         }
     }
 
     private GitObject? ReadLocked(byte[] revision, long maxSize, Action<long>? sized)
     {
-        this.EnsureStarted();
-        this.stdin!.Write(revision);
-        this.stdin.WriteByte((byte)'\n');
-        this.stdin.Flush();
+        EnsureStarted();
+        _stdin!.Write(revision);
+        _stdin.WriteByte((byte)'\n');
+        _stdin.Flush();
 
         // "<oid> <type> <size>\n<content>\n", or "<input> missing\n" / "<input> ambiguous\n".
-        var header = this.ReadLine();
+        var header = ReadLine();
         var parts = header.Split(' ');
         if (parts.Length != 3 || !long.TryParse(parts[2], out var size) || !Oid.TryParseHex(parts[0], out var oid)) return null;
         sized?.Invoke(size);
@@ -91,26 +91,26 @@ public sealed class CatFileProcess(GitRunner git, string repo) : IDisposable
         {
             content = [];
             var skip = new byte[1 << 16];
-            for (var left = size; left > 0; left -= skip.Length) this.stdout!.ReadExactly(skip, 0, (int)Math.Min(left, skip.Length));
+            for (var left = size; left > 0; left -= skip.Length) _stdout!.ReadExactly(skip, 0, (int)Math.Min(left, skip.Length));
         }
         else
         {
             content = new byte[size];
-            this.stdout!.ReadExactly(content);
+            _stdout!.ReadExactly(content);
         }
-        if (this.stdout!.ReadByte() != '\n') throw new IOException("cat-file stream out of sync.");
+        if (_stdout!.ReadByte() != '\n') throw new IOException("cat-file stream out of sync.");
         return new GitObject(oid, parts[1], content);
     }
 
     private void EnsureStarted()
     {
-        if (this.process is not null && !this.process.HasExited) return;
-        this.Stop();
+        if (_process is not null && !_process.HasExited) return;
+        Stop();
         var psi = git.CreateStartInfo(repo, ["cat-file", "--batch"], GitAccess.Read);
         psi.RedirectStandardError = false;
         try
         {
-            this.process = Process.Start(psi) ?? throw new IOException("Failed to start git cat-file.");
+            _process = Process.Start(psi) ?? throw new IOException("Failed to start git cat-file.");
         }
         catch (System.ComponentModel.Win32Exception e)
         {
@@ -119,15 +119,15 @@ public sealed class CatFileProcess(GitRunner git, string repo) : IDisposable
             if (!Directory.Exists(repo)) throw new DirectoryNotFoundException($"The repository folder is gone: {repo}", e);
             throw new GitNotFoundException(git.GitExecutable, e);
         }
-        this.stdin = this.process.StandardInput.BaseStream;
-        this.stdout = new BufferedStream(this.process.StandardOutput.BaseStream, 1 << 16);
+        _stdin = _process.StandardInput.BaseStream;
+        _stdout = new BufferedStream(_process.StandardOutput.BaseStream, 1 << 16);
     }
 
     private string ReadLine()
     {
         var bytes = new List<byte>(96);
         int b;
-        while ((b = this.stdout!.ReadByte()) != '\n')
+        while ((b = _stdout!.ReadByte()) != '\n')
         {
             if (b < 0) throw new IOException("cat-file closed its output.");
             bytes.Add((byte)b);
@@ -137,11 +137,11 @@ public sealed class CatFileProcess(GitRunner git, string repo) : IDisposable
 
     private void Stop()
     {
-        if (this.process is null) return;
+        if (_process is null) return;
         try
         {
-            this.stdin?.Close();
-            if (!this.process.WaitForExit(1000)) this.process.Kill();
+            _stdin?.Close();
+            if (!_process.WaitForExit(1000)) _process.Kill();
         }
         catch (Exception e) when (e is IOException or InvalidOperationException)
         {
@@ -149,19 +149,19 @@ public sealed class CatFileProcess(GitRunner git, string repo) : IDisposable
         }
         finally
         {
-            this.process.Dispose();
-            this.process = null;
-            this.stdin = null;
-            this.stdout = null;
+            _process.Dispose();
+            _process = null;
+            _stdin = null;
+            _stdout = null;
         }
     }
 
     public void Dispose()
     {
-        lock (this.gate)
+        lock (_gate)
         {
-            this.disposed = true;
-            this.Stop();
+            _disposed = true;
+            Stop();
         }
     }
 }

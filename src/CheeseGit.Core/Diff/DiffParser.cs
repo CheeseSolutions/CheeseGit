@@ -124,11 +124,11 @@ public static class DiffParser
 
     private sealed class FileBuilder
     {
-        private byte[]? oldPath, newPath;
-        private DiffChange change = DiffChange.Modified;
-        private bool binary;
-        private string? oldMode, newMode;
-        private Oid? oldBlob, newBlob;
+        private byte[]? _oldPath, _newPath;
+        private DiffChange _change = DiffChange.Modified;
+        private bool _binary;
+        private string? _oldMode, _newMode;
+        private Oid? _oldBlob, _newBlob;
 
         public List<DiffHunk> Hunks { get; } = [];
 
@@ -140,14 +140,14 @@ public static class DiffParser
             rest = rest[(rest.IndexOf((byte)' ') + 1)..];
             if (combined)
             {
-                this.oldPath = this.newPath = GitQuoting.TryUnquote(rest, out var name, out _) ? name : rest.ToArray();
+                _oldPath = _newPath = GitQuoting.TryUnquote(rest, out var name, out _) ? name : rest.ToArray();
                 return;
             }
             if (GitQuoting.TryUnquote(rest, out var a, out var after))
             {
-                this.oldPath = StripPrefix(a);
+                _oldPath = StripPrefix(a);
                 after = after.TrimStart((byte)' ');
-                this.newPath = GitQuoting.TryUnquote(after, out var b, out _) ? StripPrefix(b) : StripPrefix(after.ToArray());
+                _newPath = GitQuoting.TryUnquote(after, out var b, out _) ? StripPrefix(b) : StripPrefix(after.ToArray());
                 return;
             }
             // Unquoted "a/NAME b/NAME": unambiguous when both names are equal,
@@ -160,15 +160,15 @@ public static class DiffParser
                 var b2 = rest[(n + 5)..];
                 if (a2.SequenceEqual(b2))
                 {
-                    this.oldPath = this.newPath = a2.ToArray();
+                    _oldPath = _newPath = a2.ToArray();
                     return;
                 }
             }
             var split = rest.IndexOf(" b/"u8);
             if (split > 0)
             {
-                this.oldPath = StripPrefix(rest[..split].ToArray());
-                this.newPath = rest[(split + 3)..].ToArray();
+                _oldPath = StripPrefix(rest[..split].ToArray());
+                _newPath = rest[(split + 3)..].ToArray();
             }
         }
 
@@ -176,16 +176,22 @@ public static class DiffParser
         {
             if (line.StartsWith("new file mode "u8))
             {
-                this.change = DiffChange.Added;
-                this.newMode = Text(line["new file mode "u8.Length..]);
+                _change = DiffChange.Added;
+                _newMode = Text(line["new file mode "u8.Length..]);
             }
             else if (line.StartsWith("deleted file mode "u8))
             {
-                this.change = DiffChange.Deleted;
-                this.oldMode = Text(line["deleted file mode "u8.Length..]);
+                _change = DiffChange.Deleted;
+                _oldMode = Text(line["deleted file mode "u8.Length..]);
             }
-            else if (line.StartsWith("old mode "u8)) this.oldMode = Text(line["old mode "u8.Length..]);
-            else if (line.StartsWith("new mode "u8)) this.newMode = Text(line["new mode "u8.Length..]);
+            else if (line.StartsWith("old mode "u8))
+            {
+                _oldMode = Text(line["old mode "u8.Length..]);
+            }
+            else if (line.StartsWith("new mode "u8))
+            {
+                _newMode = Text(line["new mode "u8.Length..]);
+            }
             else if (line.StartsWith("index "u8))
             {
                 // "index abc..def 100644": the blobs, and the mode of an unchanged-mode file.
@@ -195,32 +201,47 @@ public static class DiffParser
                 var dots = ids.IndexOf(".."u8);
                 if (dots > 0 && ids[..dots].IndexOf((byte)',') < 0)
                 {
-                    this.oldBlob = Blob(ids[..dots]);
-                    this.newBlob = Blob(ids[(dots + 2)..]);
+                    _oldBlob = Blob(ids[..dots]);
+                    _newBlob = Blob(ids[(dots + 2)..]);
                 }
                 var space = line.LastIndexOf((byte)' ');
                 if (space > 6 && line[(space + 1)..].IndexOf((byte)'.') < 0)
                 {
                     var mode = Text(line[(space + 1)..]);
-                    this.oldMode ??= mode;
-                    this.newMode ??= mode;
+                    _oldMode ??= mode;
+                    _newMode ??= mode;
                 }
             }
-            else if (line.StartsWith("rename from "u8)) { this.change = DiffChange.Renamed; this.oldPath = Path(line["rename from "u8.Length..]); }
-            else if (line.StartsWith("rename to "u8)) this.newPath = Path(line["rename to "u8.Length..]);
-            else if (line.StartsWith("copy from "u8)) { this.change = DiffChange.Copied; this.oldPath = Path(line["copy from "u8.Length..]); }
-            else if (line.StartsWith("copy to "u8)) this.newPath = Path(line["copy to "u8.Length..]);
-            else if (line.StartsWith("--- "u8)) this.oldPath = SidePath(line[4..]) ?? this.oldPath;
-            else if (line.StartsWith("+++ "u8)) this.newPath = SidePath(line[4..]) ?? this.newPath;
-            else if (line.StartsWith("Binary files "u8)) this.binary = true;
+            else if (line.StartsWith("rename from "u8)) { _change = DiffChange.Renamed; _oldPath = Path(line["rename from "u8.Length..]); }
+            else if (line.StartsWith("rename to "u8))
+            {
+                _newPath = Path(line["rename to "u8.Length..]);
+            }
+            else if (line.StartsWith("copy from "u8)) { _change = DiffChange.Copied; _oldPath = Path(line["copy from "u8.Length..]); }
+            else if (line.StartsWith("copy to "u8))
+            {
+                _newPath = Path(line["copy to "u8.Length..]);
+            }
+            else if (line.StartsWith("--- "u8))
+            {
+                _oldPath = SidePath(line[4..]) ?? _oldPath;
+            }
+            else if (line.StartsWith("+++ "u8))
+            {
+                _newPath = SidePath(line[4..]) ?? _newPath;
+            }
+            else if (line.StartsWith("Binary files "u8))
+            {
+                _binary = true;
+            }
         }
 
         public FileDiff Build(bool highlight)
         {
-            var path = GitPath.FromBytes(this.newPath ?? this.oldPath ?? []);
-            var old = GitPath.FromBytes(this.oldPath ?? this.newPath ?? []);
-            var hunks = highlight ? this.Hunks.Select(InlineHighlighter.Apply).ToList() : this.Hunks;
-            return new FileDiff(path, old, this.change, this.binary, this.oldMode, this.newMode, hunks) { OldBlob = this.oldBlob, NewBlob = this.newBlob };
+            var path = GitPath.FromBytes(_newPath ?? _oldPath ?? []);
+            var old = GitPath.FromBytes(_oldPath ?? _newPath ?? []);
+            var hunks = highlight ? Hunks.Select(InlineHighlighter.Apply).ToList() : Hunks;
+            return new FileDiff(path, old, _change, _binary, _oldMode, _newMode, hunks) { OldBlob = _oldBlob, NewBlob = _newBlob };
         }
 
         // The all-zero id stands for a missing side (or, for the working tree, a blob not computed).
@@ -249,31 +270,31 @@ public static class DiffParser
     /// <summary>Splits on '\n' without allocating; a trailing empty segment is not a line.</summary>
     private ref struct LineReader(ReadOnlySpan<byte> text)
     {
-        private ReadOnlySpan<byte> rest = text;
+        private ReadOnlySpan<byte> _rest = text;
 
         public readonly bool TryPeek(out ReadOnlySpan<byte> line)
         {
-            if (this.rest.IsEmpty)
+            if (_rest.IsEmpty)
             {
                 line = default;
                 return false;
             }
-            var nl = this.rest.IndexOf((byte)'\n');
-            line = nl < 0 ? this.rest : this.rest[..nl];
+            var nl = _rest.IndexOf((byte)'\n');
+            line = nl < 0 ? _rest : _rest[..nl];
             return true;
         }
 
         public bool TryRead(out ReadOnlySpan<byte> line)
         {
-            if (!this.TryPeek(out line)) return false;
-            this.Skip();
+            if (!TryPeek(out line)) return false;
+            Skip();
             return true;
         }
 
         public void Skip()
         {
-            var nl = this.rest.IndexOf((byte)'\n');
-            this.rest = nl < 0 ? [] : this.rest[(nl + 1)..];
+            var nl = _rest.IndexOf((byte)'\n');
+            _rest = nl < 0 ? [] : _rest[(nl + 1)..];
         }
     }
 }

@@ -17,29 +17,29 @@ public sealed partial class GitRepository
         // Every existence check below is answered from this one listing. A
         // show-ref per branch cost 8-23 s per load in a repository with 70
         // branches on Windows, where each git process takes 100-600 ms to run.
-        var refs = await this.ListRefsAsync(ct);
+        var refs = await ListRefsAsync(ct);
         var names = refs.Select(r => r.FullName).ToHashSet(StringComparer.Ordinal);
         var locals = refs.Where(r => r.Kind == RefKind.LocalBranch).ToList();
 
         var branches = request.Branches is { Count: > 0 } requested
             ? requested.Select(b => b.StartsWith("refs/", StringComparison.Ordinal) ? b : "refs/heads/" + b).ToList()
             : locals.Select(r => r.FullName).ToList();
-        var remoteDefault = request.Remote is { } remote ? await this.RemoteDefaultBranchAsync(remote, names, ct) : null;
+        var remoteDefault = request.Remote is { } remote ? await RemoteDefaultBranchAsync(remote, names, ct) : null;
         if (remoteDefault is not null && !branches.Contains(remoteDefault)) branches.Add(remoteDefault);
         var defaultBranch = DefaultBranchOf(remoteDefault, request.Remote, locals.Select(r => r.FullName).ToHashSet(StringComparer.Ordinal));
 
         var tips = new List<string>(branches.Where(names.Contains));
-        var head = await this.HeadAsync(ct);
+        var head = await HeadAsync(ct);
         if (head is { BrowsingHistory: true, Commit: { } detached }) tips.Add(detached.ToHex());
 
-        var dag = await DagLoader.LoadAsync(this.Git, this.Root, tips, request.MaxCommits, ct);
+        var dag = await DagLoader.LoadAsync(Git, Root, tips, request.MaxCommits, ct);
 
         var refsByCommit = refs
             .GroupBy(r => r.Target)
             .ToDictionary(g => g.Key, g => (IReadOnlyList<RefInfo>)[.. g.OrderBy(r => r.Kind).ThenBy(r => r.FullName, StringComparer.Ordinal)]);
 
         var localOnly = request.Remote is { } r2 && request.LocalOnly
-            ? await this.LocalOnlyCommitsAsync(r2, LocalBranches(branches), refs, ct)
+            ? await LocalOnlyCommitsAsync(r2, LocalBranches(branches), refs, ct)
             : [];
         return new HistoryGraph(dag, branches, refsByCommit, localOnly, defaultBranch);
     }
@@ -51,7 +51,7 @@ public sealed partial class GitRepository
     /// Windows, and 33-45 s while the machine was busy.
     /// </summary>
     public Task<HashSet<Oid>> LocalOnlyCommitsAsync(HistoryGraph graph, string remote, CancellationToken ct = default) =>
-        this.LocalOnlyCommitsAsync(remote, LocalBranches(graph.Branches), [.. graph.RefsByCommit.Values.SelectMany(r => r)], ct);
+        LocalOnlyCommitsAsync(remote, LocalBranches(graph.Branches), [.. graph.RefsByCommit.Values.SelectMany(r => r)], ct);
 
     private static List<string> LocalBranches(IEnumerable<string> branches) =>
         branches.Where(b => b.StartsWith("refs/heads/", StringComparison.Ordinal)).ToList();
@@ -79,8 +79,8 @@ public sealed partial class GitRepository
         var stdin = Encoding.UTF8.GetBytes(string.Join('\n', revisions) + "\n");
         // %s joins the subject's lines and names cannot hold a newline or NUL,
         // so a record is one line of three NUL-separated fields.
-        var result = await this.Git.StreamRecordsAsync(
-            this.Root,
+        var result = await Git.StreamRecordsAsync(
+            Root,
             ["log", "--encoding=UTF-8", "--format=%H%x00%an%x00%s", "--stdin"],
             (byte)'\n',
             record =>
@@ -102,12 +102,12 @@ public sealed partial class GitRepository
     /// </summary>
     public async Task<bool> CommitGraphMissingAsync(CancellationToken ct = default)
     {
-        var enabled = await this.TryReadAsync(["config", "--type=bool", "--get", "core.commitGraph"], ct: ct);
+        var enabled = await TryReadAsync(["config", "--type=bool", "--get", "core.commitGraph"], ct: ct);
         if (enabled.Success && enabled.StdoutText.Trim() == "false") return false;
-        var shallow = await this.ReadAsync("Check shallow", ["rev-parse", "--is-shallow-repository"], ct: ct);
+        var shallow = await ReadAsync("Check shallow", ["rev-parse", "--is-shallow-repository"], ct: ct);
         if (shallow.StdoutText.Trim() == "true") return false;
-        return !File.Exists(await this.GitPathAsync("objects/info/commit-graph", ct))
-            && !File.Exists(await this.GitPathAsync("objects/info/commit-graphs/commit-graph-chain", ct));
+        return !File.Exists(await GitPathAsync("objects/info/commit-graph", ct))
+            && !File.Exists(await GitPathAsync("objects/info/commit-graphs/commit-graph-chain", ct));
     }
 
     /// <summary>
@@ -115,18 +115,18 @@ public sealed partial class GitRepository
     /// 3.3 s for 100k commits. It only adds a file under objects/info, so no state changes.
     /// </summary>
     public Task WriteCommitGraphAsync(CancellationToken ct = default) =>
-        this.WriteAsync("Write commit-graph", ["commit-graph", "write", "--reachable", "--changed-paths"], ct: ct);
+        WriteAsync("Write commit-graph", ["commit-graph", "write", "--reachable", "--changed-paths"], ct: ct);
 
     /// <summary>
     /// The remote's default branch: what refs/remotes/&lt;remote&gt;/HEAD points
     /// to, else its main or master branch. Null if none exists.
     /// </summary>
     public async Task<string?> RemoteDefaultBranchAsync(string remote, CancellationToken ct = default) =>
-        await this.RemoteDefaultBranchAsync(remote, (await this.ListRefsAsync(ct)).Select(r => r.FullName).ToHashSet(StringComparer.Ordinal), ct);
+        await RemoteDefaultBranchAsync(remote, (await ListRefsAsync(ct)).Select(r => r.FullName).ToHashSet(StringComparer.Ordinal), ct);
 
     private async Task<string?> RemoteDefaultBranchAsync(string remote, IReadOnlySet<string> refNames, CancellationToken ct)
     {
-        var symbolic = await this.TryReadAsync(["symbolic-ref", "--quiet", $"refs/remotes/{remote}/HEAD"], ct: ct);
+        var symbolic = await TryReadAsync(["symbolic-ref", "--quiet", $"refs/remotes/{remote}/HEAD"], ct: ct);
         if (symbolic.Success) return symbolic.StdoutText.Trim();
         return new[] { "main", "master" }.Select(name => $"refs/remotes/{remote}/{name}").FirstOrDefault(refNames.Contains);
     }
@@ -155,16 +155,16 @@ public sealed partial class GitRepository
         // Two walks, since one rev-list would apply the exclusions to both. They
         // are independent, so they run side by side (RevListIntoAsync locks the set).
         await Task.WhenAll(
-            published.Count > 0 ? this.RevListIntoAsync(published, result, ct) : Task.CompletedTask,
-            unpublished.Count > 0 ? this.RevListIntoAsync([.. unpublished, .. remoteRefs.Select(r => "^" + r)], result, ct) : Task.CompletedTask);
+            published.Count > 0 ? RevListIntoAsync(published, result, ct) : Task.CompletedTask,
+            unpublished.Count > 0 ? RevListIntoAsync([.. unpublished, .. remoteRefs.Select(r => "^" + r)], result, ct) : Task.CompletedTask);
         return result;
     }
 
     private async Task RevListIntoAsync(IEnumerable<string> revisions, HashSet<Oid> into, CancellationToken ct)
     {
         var stdin = Encoding.UTF8.GetBytes(string.Concat(revisions.Select(r => r + "\n")));
-        var result = await this.Git.StreamRecordsAsync(
-            this.Root,
+        var result = await Git.StreamRecordsAsync(
+            Root,
             ["rev-list", "--stdin"],
             (byte)'\n',
             record =>

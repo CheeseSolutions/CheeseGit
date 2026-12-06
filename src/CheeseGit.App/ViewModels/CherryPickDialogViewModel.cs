@@ -13,7 +13,7 @@ public sealed partial class CherryPickTarget(CherryPickDialogViewModel owner, Br
     public bool IsCurrent => branch.IsCurrent;
 
     [RelayCommand]
-    private void Choose() => owner.Choose(this.Name, create: false);
+    private void Choose() => owner.Choose(Name, create: false);
 }
 
 /// <summary>
@@ -22,14 +22,14 @@ public sealed partial class CherryPickTarget(CherryPickDialogViewModel owner, Br
 /// </summary>
 public sealed partial class CherryPickDialogViewModel : DialogViewModel
 {
-    private IReadOnlyList<CherryPickTarget> all = [];
+    private IReadOnlyList<CherryPickTarget> _all = [];
 
-    public CherryPickDialogViewModel(IReadOnlyList<Oid> commits) => this.Commits = commits;
+    public CherryPickDialogViewModel(IReadOnlyList<Oid> commits) => Commits = commits;
 
     /// <summary>Oldest first, the order they are picked in.</summary>
     public IReadOnlyList<Oid> Commits { get; }
 
-    public string Title => $"Cherry-pick {this.Commits.Count} {(this.Commits.Count == 1 ? "commit" : "commits")} to…";
+    public string Title => $"Cherry-pick {Commits.Count} {(Commits.Count == 1 ? "commit" : "commits")} to…";
 
     /// <summary>The branch picked, and whether it is to be created; null until one is.</summary>
     public (string Branch, bool Create)? Choice { get; private set; }
@@ -46,39 +46,39 @@ public sealed partial class CherryPickDialogViewModel : DialogViewModel
     [NotifyPropertyChangedFor(nameof(NoMatches))]
     public partial bool Loading { get; private set; } = true;
 
-    public bool NoMatches => !this.Loading && this.Branches.Count == 0;
+    public bool NoMatches => !Loading && Branches.Count == 0;
 
-    public string NoMatchesText => this.Query.Trim().Length > 0 ? $"No branch matching \"{this.Query.Trim()}\"" : "No branches";
+    public string NoMatchesText => Query.Trim().Length > 0 ? $"No branch matching \"{Query.Trim()}\"" : "No branches";
 
-    public bool CanCreate => this.Query.Trim() is { Length: > 0 } name && !this.all.Any(b => string.Equals(b.Name, name, StringComparison.OrdinalIgnoreCase));
+    public bool CanCreate => Query.Trim() is { Length: > 0 } name && !_all.Any(b => string.Equals(b.Name, name, StringComparison.OrdinalIgnoreCase));
 
-    public string CreateLabel => $"Create and cherry-pick to \"{this.Query.Trim()}\"";
+    public string CreateLabel => $"Create and cherry-pick to \"{Query.Trim()}\"";
 
     public async Task LoadAsync(RepoTabViewModel tab)
     {
         var branches = await tab.ReadAsync("List branches", repo => repo.ListBranchesAsync());
-        this.all = [.. (branches ?? []).Select(b => new CherryPickTarget(this, b))];
-        this.Loading = false;
-        this.Filter();
+        _all = [.. (branches ?? []).Select(b => new CherryPickTarget(this, b))];
+        Loading = false;
+        Filter();
     }
 
     partial void OnQueryChanged(string value) => this.Filter();
 
     private void Filter()
     {
-        var query = this.Query.Trim();
-        this.Branches = query.Length == 0 ? this.all : [.. this.all.Where(b => b.Name.Contains(query, StringComparison.OrdinalIgnoreCase))];
+        var query = Query.Trim();
+        Branches = query.Length == 0 ? _all : [.. _all.Where(b => b.Name.Contains(query, StringComparison.OrdinalIgnoreCase))];
     }
 
     internal void Choose(string branch, bool create)
     {
-        this.Choice = (branch, create);
-        this.Close(true);
+        Choice = (branch, create);
+        Close(true);
     }
 
     [RelayCommand]
     private void Create()
     {
-        if (this.CanCreate) this.Choose(this.Query.Trim(), create: true);
+        if (CanCreate) Choose(Query.Trim(), create: true);
     }
 }

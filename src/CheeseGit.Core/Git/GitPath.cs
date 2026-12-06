@@ -11,9 +11,9 @@ namespace CheeseGit.Core.Git;
 /// </summary>
 public readonly struct GitPath : IEquatable<GitPath>, IComparable<GitPath>
 {
-    private readonly byte[]? bytes;
+    private readonly byte[]? _bytes;
 
-    private GitPath(byte[] bytes) => this.bytes = bytes;
+    private GitPath(byte[] bytes) => _bytes = bytes;
 
     public static GitPath FromBytes(ReadOnlySpan<byte> bytes) => new(bytes.ToArray());
 
@@ -26,39 +26,39 @@ public readonly struct GitPath : IEquatable<GitPath>, IComparable<GitPath>
 
     public static implicit operator GitPath(string path) => FromString(path);
 
-    public ReadOnlySpan<byte> Bytes => this.bytes;
+    public ReadOnlySpan<byte> Bytes => _bytes;
 
-    public bool IsEmpty => this.bytes is null || this.bytes.Length == 0;
+    public bool IsEmpty => _bytes is null || _bytes.Length == 0;
 
     /// <summary>The file or directory name (after the last '/').</summary>
     public string Name
     {
         get
         {
-            var s = this.ToString();
+            var s = ToString();
             return s[(s.LastIndexOf('/') + 1)..];
         }
     }
 
     /// <summary>Absolute path of this file under <paramref name="root"/> on the local file system.</summary>
-    public string ToFullPath(string root) => Path.Combine(root, this.ToString().Replace('/', Path.DirectorySeparatorChar));
+    public string ToFullPath(string root) => Path.Combine(root, ToString().Replace('/', Path.DirectorySeparatorChar));
 
     /// <summary>Display form. Invalid UTF-8 shows as U+FFFD.</summary>
-    public override string ToString() => this.bytes is null ? "" : Encoding.UTF8.GetString(this.bytes);
+    public override string ToString() => _bytes is null ? "" : Encoding.UTF8.GetString(_bytes);
 
-    public bool Equals(GitPath other) => this.Bytes.SequenceEqual(other.Bytes);
+    public bool Equals(GitPath other) => Bytes.SequenceEqual(other.Bytes);
 
-    public override bool Equals(object? obj) => obj is GitPath other && this.Equals(other);
+    public override bool Equals(object? obj) => obj is GitPath other && Equals(other);
 
     public override int GetHashCode()
     {
         var hash = new HashCode();
-        hash.AddBytes(this.Bytes);
+        hash.AddBytes(Bytes);
         return hash.ToHashCode();
     }
 
     /// <summary>Byte order, which is git's index order.</summary>
-    public int CompareTo(GitPath other) => this.Bytes.SequenceCompareTo(other.Bytes);
+    public int CompareTo(GitPath other) => Bytes.SequenceCompareTo(other.Bytes);
 
     public static bool operator ==(GitPath left, GitPath right) => left.Equals(right);
 
@@ -74,8 +74,8 @@ public readonly struct GitPath : IEquatable<GitPath>, IComparable<GitPath>
     /// </summary>
     public (string Spec, bool Literal) ToPathspec()
     {
-        var rest = this.Bytes;
-        if (Utf8.IsValid(rest)) return (this.ToString(), true);
+        var rest = Bytes;
+        if (Utf8.IsValid(rest)) return (ToString(), true);
         var sb = new StringBuilder(":(glob)");
         while (!rest.IsEmpty)
         {

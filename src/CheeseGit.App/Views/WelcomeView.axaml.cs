@@ -4,5 +4,5 @@ namespace CheeseGit.App.Views;
 
 public partial class WelcomeView : UserControl
 {
-    public WelcomeView() => this.InitializeComponent();
+    public WelcomeView() => InitializeComponent();
 }

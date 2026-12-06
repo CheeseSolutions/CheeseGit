@@ -49,21 +49,21 @@ public sealed partial class Anonymizer
 
     private const int MaxExtension = 8;
 
-    private readonly byte[] salt;
-    private readonly Lock gate = new();
-    private readonly Dictionary<string, string> words = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, string> oids = new(StringComparer.Ordinal);
+    private readonly byte[] _salt;
+    private readonly Lock _gate = new();
+    private readonly Dictionary<string, string> _words = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _oids = new(StringComparer.Ordinal);
 
     /// <summary>Known private strings and how each is scrambled, for <see cref="Scrub"/>.</summary>
-    private readonly Dictionary<string, TokenKind> tokens = new(StringComparer.Ordinal);
-    private int[] tokenLengths = [];
+    private readonly Dictionary<string, TokenKind> _tokens = new(StringComparer.Ordinal);
+    private int[] _tokenLengths = [];
 
     public Anonymizer() : this(RandomNumberGenerator.GetBytes(32))
     {
     }
 
     /// <summary>A fixed salt gives a fixed mapping (tests).</summary>
-    public Anonymizer(byte[] salt) => this.salt = salt;
+    public Anonymizer(byte[] salt) => _salt = salt;
 
     private enum TokenKind
     {
@@ -73,16 +73,16 @@ public sealed partial class Anonymizer
     }
 
     /// <summary>Scrambles every word of free text (file contents, commit messages).</summary>
-    public string Text(string text) => this.ScrambleWords(text, keepExtension: false);
+    public string Text(string text) => ScrambleWords(text, keepExtension: false);
 
     /// <summary>
     /// A repository-relative or absolute path: each segment is scrambled, the
     /// file extension is kept (it says what kind of file, and drives highlighting).
     /// </summary>
-    public string Path(string path) => this.ScrambleWords(path, keepExtension: true);
+    public string Path(string path) => ScrambleWords(path, keepExtension: true);
 
     /// <summary>A full or short ref name. The <c>refs/heads/</c> prefix and the usual names are in the allow list.</summary>
-    public string Ref(string name) => this.Text(name);
+    public string Ref(string name) => Text(name);
 
     /// <summary>A remote URL: a password in it is removed, the rest scrambled word by word.</summary>
     public string Url(string url)
@@ -97,10 +97,10 @@ public sealed partial class Anonymizer
             if (colon >= 0)
             {
                 // A password or token: its length would say what kind it is, so it goes entirely.
-                return this.Text(url[..(scheme + 3)] + userInfo[..colon]) + ":***" + this.Text(url[at..]);
+                return Text(url[..(scheme + 3)] + userInfo[..colon]) + ":***" + Text(url[at..]);
             }
         }
-        return this.Text(url);
+        return Text(url);
     }
 
     /// <summary>
@@ -109,9 +109,9 @@ public sealed partial class Anonymizer
     /// </summary>
     public string Oid(string hex)
     {
-        lock (this.gate)
+        lock (_gate)
         {
-            if (this.oids.TryGetValue(hex, out var known)) return known;
+            if (_oids.TryGetValue(hex, out var known)) return known;
             var result = string.Create(hex.Length, (this, hex), static (span, state) =>
             {
                 var (self, input) = state;
@@ -123,7 +123,7 @@ public sealed partial class Anonymizer
                     span[i] = char.IsUpper(input[i]) ? char.ToUpperInvariant(c) : c;
                 }
             });
-            this.oids[hex] = result;
+            _oids[hex] = result;
             return result;
         }
     }
@@ -131,7 +131,7 @@ public sealed partial class Anonymizer
     // ── The dictionary for label text ────────────────────────────────
 
     /// <summary>A private string scrambled as free text wherever <see cref="Scrub"/> finds it (a person's name, an email).</summary>
-    public void AddText(string token) => this.Add(token, TokenKind.Text);
+    public void AddText(string token) => Add(token, TokenKind.Text);
 
     /// <summary>
     /// A path. Its file name and every parent directory are added too, since the
@@ -139,13 +139,13 @@ public sealed partial class Anonymizer
     /// </summary>
     public void AddPath(string path)
     {
-        this.AddSegment(path, TokenKind.Path);
+        AddSegment(path, TokenKind.Path);
         var trimmed = path.TrimEnd('/', '\\');
         for (var i = trimmed.Length - 1; i > 0; i--)
         {
             if (trimmed[i] is not ('/' or '\\')) continue;
-            this.AddSegment(trimmed[..i], TokenKind.Path);
-            if (i == trimmed.LastIndexOfAny(['/', '\\'])) this.AddSegment(trimmed[(i + 1)..], TokenKind.Path);
+            AddSegment(trimmed[..i], TokenKind.Path);
+            if (i == trimmed.LastIndexOfAny(['/', '\\'])) AddSegment(trimmed[(i + 1)..], TokenKind.Path);
         }
     }
 
@@ -156,42 +156,42 @@ public sealed partial class Anonymizer
         {
             if (!fullName.StartsWith(prefix, StringComparison.Ordinal)) continue;
             var shortName = fullName[prefix.Length..];
-            this.Add(shortName, TokenKind.Text);
-            foreach (var segment in shortName.Split('/')) this.AddSegment(segment, TokenKind.Text);
+            Add(shortName, TokenKind.Text);
+            foreach (var segment in shortName.Split('/')) AddSegment(segment, TokenKind.Text);
             break;
         }
-        this.Add(fullName, TokenKind.Text);
+        Add(fullName, TokenKind.Text);
     }
 
     /// <summary>A remote URL, also in its scp form's parts.</summary>
     public void AddUrl(string url)
     {
-        this.Add(url, TokenKind.Url);
-        if (url.EndsWith(".git", StringComparison.Ordinal)) this.Add(url[..^4], TokenKind.Url);
+        Add(url, TokenKind.Url);
+        if (url.EndsWith(".git", StringComparison.Ordinal)) Add(url[..^4], TokenKind.Url);
     }
 
     /// <summary>A token that may be a single word; see <see cref="GitWords"/>.</summary>
     private void AddSegment(string segment, TokenKind kind)
     {
-        if (!GitWords.Contains(segment.TrimEnd('/', '\\'))) this.Add(segment, kind);
+        if (!GitWords.Contains(segment.TrimEnd('/', '\\'))) Add(segment, kind);
     }
 
     private void Add(string token, TokenKind kind)
     {
-        if (token.Length == 0 || this.IsPublic(token)) return;
-        lock (this.gate)
+        if (token.Length == 0 || IsPublic(token)) return;
+        lock (_gate)
         {
-            if (!this.tokens.TryAdd(token, kind)) return;
-            if (Array.IndexOf(this.tokenLengths, token.Length) < 0)
+            if (!_tokens.TryAdd(token, kind)) return;
+            if (Array.IndexOf(_tokenLengths, token.Length) < 0)
             {
                 // Longest first: "feature/login" wins over "feature".
-                this.tokenLengths = [.. this.tokenLengths.Append(token.Length).OrderDescending()];
+                _tokenLengths = [.. _tokenLengths.Append(token.Length).OrderDescending()];
             }
         }
     }
 
     /// <summary>A token that scrambles to itself (all words allowed, or no words) needs no entry.</summary>
-    private bool IsPublic(string token) => this.Text(token) == token;
+    private bool IsPublic(string token) => Text(token) == token;
 
     /// <summary>
     /// For text that is mostly the app's or git's own (labels, command lines,
@@ -202,13 +202,13 @@ public sealed partial class Anonymizer
     {
         if (text.Length == 0) return text;
         var matches = new List<(int Start, int Length, string Replacement)>();
-        lock (this.gate)
+        lock (_gate)
         {
-            var lookup = this.tokens.GetAlternateLookup<ReadOnlySpan<char>>();
+            var lookup = _tokens.GetAlternateLookup<ReadOnlySpan<char>>();
             for (var i = 0; i < text.Length; i++)
             {
                 if (i > 0 && IsWordChar(text[i - 1]) && IsWordChar(text[i])) continue;
-                foreach (var length in this.tokenLengths)
+                foreach (var length in _tokenLengths)
                 {
                     var end = i + length;
                     if (end > text.Length || (end < text.Length && IsWordChar(text[end - 1]) && IsWordChar(text[end]))) continue;
@@ -217,9 +217,9 @@ public sealed partial class Anonymizer
                     var token = candidate.ToString();
                     matches.Add((i, length, kind switch
                     {
-                        TokenKind.Path => this.Path(token),
-                        TokenKind.Url => this.Url(token),
-                        _ => this.Text(token),
+                        TokenKind.Path => Path(token),
+                        TokenKind.Url => Url(token),
+                        _ => Text(token),
                     }));
                     break;
                 }
@@ -229,13 +229,13 @@ public sealed partial class Anonymizer
         {
             // The quotes stay; what is inside is a name or a message nobody told us about.
             var inner = m.Groups["inner"];
-            matches.Add((inner.Index, inner.Length, this.Path(inner.Value)));
+            matches.Add((inner.Index, inner.Length, Path(inner.Value)));
         }
-        foreach (Match m in UrlPattern().Matches(text)) matches.Add((m.Index, m.Length, this.Url(m.Value)));
-        foreach (Match m in EmailPattern().Matches(text)) matches.Add((m.Index, m.Length, this.Text(m.Value)));
+        foreach (Match m in UrlPattern().Matches(text)) matches.Add((m.Index, m.Length, Url(m.Value)));
+        foreach (Match m in EmailPattern().Matches(text)) matches.Add((m.Index, m.Length, Text(m.Value)));
         foreach (Match m in HexPattern().Matches(text))
         {
-            if (LooksLikeOid(m.ValueSpan)) matches.Add((m.Index, m.Length, this.Oid(m.Value)));
+            if (LooksLikeOid(m.ValueSpan)) matches.Add((m.Index, m.Length, Oid(m.Value)));
         }
         if (matches.Count == 0) return text;
 
@@ -312,7 +312,7 @@ public sealed partial class Anonymizer
             var start = i;
             while (i < text.Length && i < extensionStart && IsWordStart(text, i)) i += char.IsHighSurrogate(text[i]) && i + 1 < text.Length ? 2 : 1;
             var word = text[start..i];
-            sb.Append(this.Word(word));
+            sb.Append(Word(word));
         }
         return sb.ToString();
     }
@@ -338,20 +338,20 @@ public sealed partial class Anonymizer
     private string Word(string word)
     {
         if (Allowed.Contains(word)) return word;
-        if (LooksLikeOid(word)) return this.Oid(word);
-        lock (this.gate)
+        if (LooksLikeOid(word)) return Oid(word);
+        lock (_gate)
         {
-            if (this.words.TryGetValue(word, out var known)) return known;
+            if (_words.TryGetValue(word, out var known)) return known;
 
             // Keyed on the lower-case form, so Foo, foo and FOO keep their case and share their letters.
             Span<byte> mac = stackalloc byte[32];
             var key = word.ToLowerInvariant();
-            this.Hash("word:" + key, mac);
+            Hash("word:" + key, mac);
             var result = new StringBuilder(word.Length);
             var block = 0;
             for (var i = 0; i < word.Length; i++)
             {
-                if (i > 0 && i % 32 == 0) this.Hash($"word:{++block}:{key}", mac);
+                if (i > 0 && i % 32 == 0) Hash($"word:{++block}:{key}", mac);
                 var b = mac[i % 32];
                 var c = word[i];
                 result.Append(
@@ -360,11 +360,11 @@ public sealed partial class Anonymizer
                     : (char)('a' + b % 26)); // lower-case, caseless scripts, either half of a surrogate pair
             }
             var scrambled = result.ToString();
-            this.words[word] = scrambled;
+            _words[word] = scrambled;
             return scrambled;
         }
     }
 
     private void Hash(string input, Span<byte> destination) =>
-        HMACSHA256.HashData(this.salt, Encoding.UTF8.GetBytes(input), destination);
+        HMACSHA256.HashData(_salt, Encoding.UTF8.GetBytes(input), destination);
 }

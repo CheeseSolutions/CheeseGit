@@ -17,21 +17,21 @@ public sealed partial class GitRepository
     /// </summary>
     public async Task<MergeResult> MergeAsync(string branch, CancellationToken ct = default)
     {
-        await this.RequireBranchAsync("merge", ct);
-        var source = await this.ResolveBranchRefAsync(branch, ct);
-        var before = await this.ResolveAsync("HEAD", ct);
-        var message = await this.MergeMessageAsync(source, branch, ct);
-        var result = await this.TryWriteAsync(["merge", "--no-edit", "-m", message, "--end-of-options", source], ct: ct);
-        var after = await this.ResolveAsync("HEAD", ct);
+        await RequireBranchAsync("merge", ct);
+        var source = await ResolveBranchRefAsync(branch, ct);
+        var before = await ResolveAsync("HEAD", ct);
+        var message = await MergeMessageAsync(source, branch, ct);
+        var result = await TryWriteAsync(["merge", "--no-edit", "-m", message, "--end-of-options", source], ct: ct);
+        var after = await ResolveAsync("HEAD", ct);
 
         if (result.Success)
         {
             if (before == after) return new MergeResult.AlreadyUpToDate();
-            return new MergeResult.Success(await this.CountCommitsAsync(before, (await this.ResolveAsync(source, ct))!.Value, ct));
+            return new MergeResult.Success(await CountCommitsAsync(before, (await ResolveAsync(source, ct))!.Value, ct));
         }
-        if (await this.StateFileExistsAsync("MERGE_HEAD", ct) && (await this.ConflictedFilesAsync(ct)).Count > 0)
+        if (await StateFileExistsAsync("MERGE_HEAD", ct) && (await ConflictedFilesAsync(ct)).Count > 0)
         {
-            return new MergeResult.Conflict(new MergeConflictInfo(ShortBranchName(source), await this.ConflictedFilesAsync(ct)));
+            return new MergeResult.Conflict(new MergeConflictInfo(ShortBranchName(source), await ConflictedFilesAsync(ct)));
         }
         result.EnsureSuccess("Merge");
         throw new InvalidOperationException("unreachable");
@@ -45,28 +45,28 @@ public sealed partial class GitRepository
     /// </summary>
     private async Task<string> MergeMessageAsync(string source, string branch, CancellationToken ct)
     {
-        var oid = await this.ResolveAsync(source, ct) ?? throw new GitOperationException(GitErrorCode.NotFound, $"Branch '{branch}' does not exist.");
+        var oid = await ResolveAsync(source, ct) ?? throw new GitOperationException(GitErrorCode.NotFound, $"Branch '{branch}' does not exist.");
         var what = source.StartsWith("refs/heads/", StringComparison.Ordinal) ? $"branch '{ShortBranchName(source)}'"
             : source.StartsWith("refs/remotes/", StringComparison.Ordinal) ? $"remote-tracking branch '{ShortBranchName(source)}'"
             : $"commit '{branch}'";
-        var result = await this.ReadAsync("Merge message", ["fmt-merge-msg"], Encoding.UTF8.GetBytes($"{oid.ToHex()}\t\t{what} of .\n"), ct);
+        var result = await ReadAsync("Merge message", ["fmt-merge-msg"], Encoding.UTF8.GetBytes($"{oid.ToHex()}\t\t{what} of .\n"), ct);
         return result.StdoutText.Trim();
     }
 
     public async Task MergeAbortAsync(CancellationToken ct = default)
     {
-        if (!await this.StateFileExistsAsync("MERGE_HEAD", ct)) throw new GitOperationException(GitErrorCode.NotInProgress, "No merge is in progress.");
-        await this.WriteAsync("Abort merge", ["merge", "--abort"], ct: ct);
+        if (!await StateFileExistsAsync("MERGE_HEAD", ct)) throw new GitOperationException(GitErrorCode.NotInProgress, "No merge is in progress.");
+        await WriteAsync("Abort merge", ["merge", "--abort"], ct: ct);
     }
 
     /// <summary>Creates the merge commit once every conflict is resolved. Returns the number of commits merged in.</summary>
     public async Task<int> MergeContinueAsync(string message, CancellationToken ct = default)
     {
-        if (!await this.StateFileExistsAsync("MERGE_HEAD", ct)) throw new GitOperationException(GitErrorCode.NotInProgress, "No merge is in progress.");
-        var before = await this.ResolveAsync("HEAD", ct);
-        var incoming = await this.ResolveAsync("MERGE_HEAD", ct);
-        await this.WriteAsync("Complete merge", ["commit", "-q", "-F", "-"], Encoding.UTF8.GetBytes(message), ct);
-        return incoming is { } i ? await this.CountCommitsAsync(before, i, ct) : 0;
+        if (!await StateFileExistsAsync("MERGE_HEAD", ct)) throw new GitOperationException(GitErrorCode.NotInProgress, "No merge is in progress.");
+        var before = await ResolveAsync("HEAD", ct);
+        var incoming = await ResolveAsync("MERGE_HEAD", ct);
+        await WriteAsync("Complete merge", ["commit", "-q", "-F", "-"], Encoding.UTF8.GetBytes(message), ct);
+        return incoming is { } i ? await CountCommitsAsync(before, i, ct) : 0;
     }
 
     /// <summary>Which operation is paused, read from the git dir.</summary>
@@ -74,30 +74,30 @@ public sealed partial class GitRepository
     {
         foreach (var (file, kind) in new[] { ("MERGE_HEAD", OperationKind.Merge), ("REVERT_HEAD", OperationKind.Revert), ("CHERRY_PICK_HEAD", OperationKind.CherryPick) })
         {
-            var path = await this.GitPathAsync(file, ct);
+            var path = await GitPathAsync(file, ct);
             if (!File.Exists(path)) continue;
-            var conflicts = (await this.ConflictedFilesAsync(ct)).Count;
-            return new OperationState(kind, await this.DescribeIncomingAsync(path, kind, ct), conflicts);
+            var conflicts = (await ConflictedFilesAsync(ct)).Count;
+            return new OperationState(kind, await DescribeIncomingAsync(path, kind, ct), conflicts);
         }
         foreach (var name in (string[])["rebase-merge", "rebase-apply"])
         {
-            var dir = await this.GitPathAsync(name, ct);
+            var dir = await GitPathAsync(name, ct);
             if (!Directory.Exists(dir)) continue;
             // head-name is the branch being rebased ("detached HEAD" when there is none).
             var headName = Path.Combine(dir, "head-name");
             var branch = File.Exists(headName) ? (await File.ReadAllTextAsync(headName, ct)).Trim() : "";
             branch = branch.StartsWith("refs/heads/", StringComparison.Ordinal) ? branch["refs/heads/".Length..] : "";
-            return new OperationState(OperationKind.Rebase, branch, (await this.ConflictedFilesAsync(ct)).Count);
+            return new OperationState(OperationKind.Rebase, branch, (await ConflictedFilesAsync(ct)).Count);
         }
-        if (await this.PausedStashStateAsync(ct) is { } stash) return stash;
+        if (await PausedStashStateAsync(ct) is { } stash) return stash;
         return OperationState.None;
     }
 
     /// <summary>Stops a paused rebase and puts the branch back where it was.</summary>
     public async Task RebaseAbortAsync(CancellationToken ct = default)
     {
-        if ((await this.OperationStateAsync(ct)).Kind != OperationKind.Rebase) throw new GitOperationException(GitErrorCode.NotInProgress, "No rebase is in progress.");
-        await this.WriteAsync("Abort rebase", ["rebase", "--abort"], ct: ct);
+        if ((await OperationStateAsync(ct)).Kind != OperationKind.Rebase) throw new GitOperationException(GitErrorCode.NotInProgress, "No rebase is in progress.");
+        await WriteAsync("Abort rebase", ["rebase", "--abort"], ct: ct);
     }
 
     /// <summary>
@@ -107,35 +107,35 @@ public sealed partial class GitRepository
     /// </summary>
     public async Task RebaseContinueAsync(CancellationToken ct = default)
     {
-        if ((await this.OperationStateAsync(ct)).Kind != OperationKind.Rebase) throw new GitOperationException(GitErrorCode.NotInProgress, "No rebase is in progress.");
-        if ((await this.ConflictedFilesAsync(ct)).Count > 0) throw new GitOperationException(GitErrorCode.UnresolvedConflicts, "Resolve and stage every conflicted file first.");
-        var result = await this.TryWriteAsync(["rebase", "--continue"], ct: ct);
+        if ((await OperationStateAsync(ct)).Kind != OperationKind.Rebase) throw new GitOperationException(GitErrorCode.NotInProgress, "No rebase is in progress.");
+        if ((await ConflictedFilesAsync(ct)).Count > 0) throw new GitOperationException(GitErrorCode.UnresolvedConflicts, "Resolve and stage every conflicted file first.");
+        var result = await TryWriteAsync(["rebase", "--continue"], ct: ct);
         if (result.Success) return;
-        var nothingStaged = (await this.TryReadAsync(["diff", "--cached", "--quiet", "HEAD", "--"], ct: ct)).ExitCode == 0;
-        var stillPaused = (await this.OperationStateAsync(ct)) is { Kind: OperationKind.Rebase, ConflictCount: 0 };
+        var nothingStaged = (await TryReadAsync(["diff", "--cached", "--quiet", "HEAD", "--"], ct: ct)).ExitCode == 0;
+        var stillPaused = (await OperationStateAsync(ct)) is { Kind: OperationKind.Rebase, ConflictCount: 0 };
         if (nothingStaged && stillPaused)
         {
-            result = await this.TryWriteAsync(["rebase", "--skip"], ct: ct);
+            result = await TryWriteAsync(["rebase", "--skip"], ct: ct);
             if (result.Success) return;
         }
         // Stopped on a later commit's conflicts: the paused state says so; anything else is an error.
-        if ((await this.OperationStateAsync(ct)) is { Kind: OperationKind.Rebase, ConflictCount: > 0 }) return;
+        if ((await OperationStateAsync(ct)) is { Kind: OperationKind.Rebase, ConflictCount: > 0 }) return;
         result.EnsureSuccess("Continue rebase");
     }
 
     /// <summary>The paused merge or revert and its conflicted files; empty when none is in progress.</summary>
     public async Task<MergeConflictInfo> MergeConflictsAsync(CancellationToken ct = default)
     {
-        var state = await this.OperationStateAsync(ct);
+        var state = await OperationStateAsync(ct);
         if (state.Kind is not (OperationKind.Merge or OperationKind.Revert)) return new MergeConflictInfo("", []);
-        return new MergeConflictInfo(state.Incoming, await this.ConflictedFilesAsync(ct));
+        return new MergeConflictInfo(state.Incoming, await ConflictedFilesAsync(ct));
     }
 
     /// <summary>Paths with unmerged index entries.</summary>
     public async Task<IReadOnlyList<GitPath>> ConflictedFilesAsync(CancellationToken ct = default)
     {
         // "<mode> <oid> <stage>\t<path>\0" for every stage of every unmerged path.
-        var result = await this.ReadAsync("List conflicts", ["ls-files", "--unmerged", "-z"], ct: ct);
+        var result = await ReadAsync("List conflicts", ["ls-files", "--unmerged", "-z"], ct: ct);
         var paths = new List<GitPath>();
         var records = new Records(result.Stdout, 0);
         while (records.Next(out var record))
@@ -155,11 +155,11 @@ public sealed partial class GitRepository
     public async Task<IReadOnlyList<FileConflictInfo>> ConflictCountsAsync(CancellationToken ct = default)
     {
         var infos = new List<FileConflictInfo>();
-        foreach (var (path, stages) in await this.UnmergedStagesAsync(ct))
+        foreach (var (path, stages) in await UnmergedStagesAsync(ct))
         {
-            var (lfs, binary) = await Task.Run(() => this.ClassifyStages(stages), ct);
+            var (lfs, binary) = await Task.Run(() => ClassifyStages(stages), ct);
             var count = 0;
-            var full = path.ToFullPath(this.Root);
+            var full = path.ToFullPath(Root);
             if (!lfs && File.Exists(full))
             {
                 foreach (var line in File.ReadLines(full))
@@ -176,7 +176,7 @@ public sealed partial class GitRepository
     private async Task<List<(GitPath Path, Dictionary<int, Oid> Stages)>> UnmergedStagesAsync(CancellationToken ct)
     {
         // "<mode> <oid> <stage>\t<path>\0" for every stage of every unmerged path.
-        var result = await this.ReadAsync("List conflicts", ["ls-files", "--unmerged", "-z"], ct: ct);
+        var result = await ReadAsync("List conflicts", ["ls-files", "--unmerged", "-z"], ct: ct);
         var entries = new List<(GitPath, Dictionary<int, Oid>)>();
         var records = new Records(result.Stdout, 0);
         while (records.Next(out var record))
@@ -206,7 +206,7 @@ public sealed partial class GitRepository
         bool lfs = false, binary = false;
         foreach (var stage in (int[])[2, 3])
         {
-            if (!stages.TryGetValue(stage, out var oid) || this.CatFile.Read(oid, ClassifyBytes) is not ({ Type: "blob" } obj, var size)) continue;
+            if (!stages.TryGetValue(stage, out var oid) || CatFile.Read(oid, ClassifyBytes) is not ({ Type: "blob" } obj, var size)) continue;
             // Larger: not read. A conflicted text file of over 4 MB is rare, and binary is the safe guess:
             // it only takes away "Both" and merge tools, which cannot merge a binary file anyway.
             if (size > ClassifyBytes) binary = true;
@@ -230,18 +230,18 @@ public sealed partial class GitRepository
             case ConflictResolution.AcceptCurrent:
             case ConflictResolution.AcceptIncoming:
                 var side = resolution == ConflictResolution.AcceptCurrent ? "--ours" : "--theirs";
-                var checkout = await this.TryWriteAsync(["checkout", "-q", side, "--pathspec-from-file=-", "--pathspec-file-nul"], stdinPath, ct);
+                var checkout = await TryWriteAsync(["checkout", "-q", side, "--pathspec-from-file=-", "--pathspec-file-nul"], stdinPath, ct);
                 if (checkout.Success)
                 {
-                    await this.StageAsync([path], ct);
+                    await StageAsync([path], ct);
                     return;
                 }
                 // The chosen side deleted the file: resolve as a deletion.
-                var stages = await this.ConflictStagesAsync(path, ct);
+                var stages = await ConflictStagesAsync(path, ct);
                 if ((resolution == ConflictResolution.AcceptCurrent ? stages.Ours : stages.Theirs) is null)
                 {
-                    await this.WriteAsync("Resolve conflict", ["rm", "-q", "--cached", "--ignore-unmatch", "--pathspec-from-file=-", "--pathspec-file-nul"], stdinPath, ct);
-                    var full = path.ToFullPath(this.Root);
+                    await WriteAsync("Resolve conflict", ["rm", "-q", "--cached", "--ignore-unmatch", "--pathspec-from-file=-", "--pathspec-file-nul"], stdinPath, ct);
+                    var full = path.ToFullPath(Root);
                     if (File.Exists(full)) File.Delete(full);
                     return;
                 }
@@ -250,17 +250,17 @@ public sealed partial class GitRepository
 
             case ConflictResolution.AcceptBoth:
                 // A union of two LFS pointers is a broken pointer, not both files.
-                var both = await this.ConflictStagesAsync(path, ct);
+                var both = await ConflictStagesAsync(path, ct);
                 if (LfsPointer.TryParse(both.Ours ?? []) is not null || LfsPointer.TryParse(both.Theirs ?? []) is not null)
                 {
                     throw new GitOperationException(GitErrorCode.Unsupported, $"{path} is a Git LFS file: keep the current or the incoming version.");
                 }
-                await this.ResolveUnionAsync(path, ct);
+                await ResolveUnionAsync(path, ct);
                 return;
 
             case ConflictResolution.KeepWorkingTree:
                 // Staging drops the conflict stages; a file the user deleted is staged as deleted.
-                await this.StageAsync([path], ct);
+                await StageAsync([path], ct);
                 return;
         }
     }
@@ -272,19 +272,19 @@ public sealed partial class GitRepository
     /// </remarks>
     public async Task<ConflictStages> ConflictStagesAsync(GitPath path, CancellationToken ct = default)
     {
-        var entries = await this.UnmergedStagesAsync(ct);
+        var entries = await UnmergedStagesAsync(ct);
         var blobs = entries.Find(e => e.Path == path).Stages ?? [];
         return await Task.Run(() =>
         {
-            byte[]? Read(int stage) => blobs.TryGetValue(stage, out var oid) ? this.CatFile.Read(oid)?.Content : null;
+            byte[]? Read(int stage) => blobs.TryGetValue(stage, out var oid) ? CatFile.Read(oid)?.Content : null;
             return new ConflictStages(Read(1), Read(2), Read(3));
         }, ct);
     }
 
     private async Task ResolveUnionAsync(GitPath path, CancellationToken ct)
     {
-        var stages = await this.ConflictStagesAsync(path, ct);
-        var mode = await this.StageModeAsync(path, ct) ?? "100644";
+        var stages = await ConflictStagesAsync(path, ct);
+        var mode = await StageModeAsync(path, ct) ?? "100644";
 
         var temp = Directory.CreateTempSubdirectory("cheesegit-merge-");
         try
@@ -297,16 +297,16 @@ public sealed partial class GitRepository
             }
             var (ours, @base, theirs) = (Write("ours", stages.Ours), Write("base", stages.Base), Write("theirs", stages.Theirs));
             // Exit code = number of conflicts (none with --union); negative on error.
-            var merged = await this.TryReadAsync(["merge-file", "-p", "--union", ours, @base, theirs], ct: ct);
+            var merged = await TryReadAsync(["merge-file", "-p", "--union", ours, @base, theirs], ct: ct);
             if (merged.ExitCode < 0 || merged.ExitCode > 127) merged.EnsureSuccess("Merge both sides");
 
             // Store the result as a blob in repository form, stage it (which
             // drops the conflict stages), then check it out so the working
             // tree gets the user's filters (autocrlf, ...) applied.
-            var blob = await this.WriteAsync("Store resolution", ["hash-object", "-w", "--stdin", "--no-filters"], merged.Stdout, ct);
+            var blob = await WriteAsync("Store resolution", ["hash-object", "-w", "--stdin", "--no-filters"], merged.Stdout, ct);
             byte[] entry = [.. Encoding.ASCII.GetBytes($"{mode} {blob.StdoutText.Trim()}\t"), .. path.Bytes, 0];
-            await this.WriteAsync("Stage resolution", ["update-index", "-z", "--index-info"], entry, ct);
-            await this.WriteAsync("Write resolution", ["checkout-index", "-f", "-z", "--stdin"], GitPath.ToNulSeparated([path]), ct);
+            await WriteAsync("Stage resolution", ["update-index", "-z", "--index-info"], entry, ct);
+            await WriteAsync("Write resolution", ["checkout-index", "-f", "-z", "--stdin"], GitPath.ToNulSeparated([path]), ct);
         }
         finally
         {
@@ -317,7 +317,7 @@ public sealed partial class GitRepository
     private async Task<string?> StageModeAsync(GitPath path, CancellationToken ct)
     {
         var (spec, literal) = path.ToPathspec();
-        var result = await this.ReadAsync("Read conflict stages", ["ls-files", "--unmerged", "-z", "--", spec], ct: ct, literalPathspecs: literal);
+        var result = await ReadAsync("Read conflict stages", ["ls-files", "--unmerged", "-z", "--", spec], ct: ct, literalPathspecs: literal);
         var records = new Records(result.Stdout, 0);
         string? mode = null;
         while (records.Next(out var record))
@@ -335,16 +335,16 @@ public sealed partial class GitRepository
     /// <summary>Reverts a commit (a merge commit relative to its first parent).</summary>
     public async Task<RevertResult> RevertAsync(Oid commit, CancellationToken ct = default)
     {
-        await this.RequireBranchAsync("revert", ct);
-        var info = this.GetCommit(commit) ?? throw new GitOperationException(GitErrorCode.NotFound, $"Commit {commit.ToShortHex()} does not exist.");
+        await RequireBranchAsync("revert", ct);
+        var info = GetCommit(commit) ?? throw new GitOperationException(GitErrorCode.NotFound, $"Commit {commit.ToShortHex()} does not exist.");
         List<string> args = ["revert", "--no-edit"];
         if (info.Parents.Count > 1) args.AddRange(["-m", "1"]);
         args.AddRange(["--end-of-options", commit.ToHex()]);
-        var result = await this.TryWriteAsync(args, ct: ct);
+        var result = await TryWriteAsync(args, ct: ct);
         if (result.Success) return new RevertResult.Success();
-        if (await this.StateFileExistsAsync("REVERT_HEAD", ct) && (await this.ConflictedFilesAsync(ct)).Count > 0)
+        if (await StateFileExistsAsync("REVERT_HEAD", ct) && (await ConflictedFilesAsync(ct)).Count > 0)
         {
-            return new RevertResult.Conflict(new MergeConflictInfo(commit.ToShortHex(), await this.ConflictedFilesAsync(ct)));
+            return new RevertResult.Conflict(new MergeConflictInfo(commit.ToShortHex(), await ConflictedFilesAsync(ct)));
         }
         result.EnsureSuccess("Revert");
         throw new InvalidOperationException("unreachable");
@@ -352,8 +352,8 @@ public sealed partial class GitRepository
 
     public async Task RevertAbortAsync(CancellationToken ct = default)
     {
-        if (!await this.StateFileExistsAsync("REVERT_HEAD", ct)) throw new GitOperationException(GitErrorCode.NotInProgress, "No revert is in progress.");
-        await this.WriteAsync("Abort revert", ["revert", "--abort"], ct: ct);
+        if (!await StateFileExistsAsync("REVERT_HEAD", ct)) throw new GitOperationException(GitErrorCode.NotInProgress, "No revert is in progress.");
+        await WriteAsync("Abort revert", ["revert", "--abort"], ct: ct);
     }
 
     /// <summary>
@@ -367,22 +367,22 @@ public sealed partial class GitRepository
     /// </param>
     public async Task RevertContinueAsync(string? message = null, CancellationToken ct = default)
     {
-        if (!await this.StateFileExistsAsync("REVERT_HEAD", ct)) throw new GitOperationException(GitErrorCode.NotInProgress, "No revert is in progress.");
-        if (!string.IsNullOrWhiteSpace(message)) await File.WriteAllTextAsync(await this.GitPathAsync("MERGE_MSG", ct), message.Trim() + "\n", ct);
-        var conflicts = await this.ConflictedFilesAsync(ct);
-        var unchanged = (await this.TryReadAsync(["diff", "--cached", "--quiet", "--no-ext-diff", "HEAD", "--"], ct: ct)).ExitCode == 0;
+        if (!await StateFileExistsAsync("REVERT_HEAD", ct)) throw new GitOperationException(GitErrorCode.NotInProgress, "No revert is in progress.");
+        if (!string.IsNullOrWhiteSpace(message)) await File.WriteAllTextAsync(await GitPathAsync("MERGE_MSG", ct), message.Trim() + "\n", ct);
+        var conflicts = await ConflictedFilesAsync(ct);
+        var unchanged = (await TryReadAsync(["diff", "--cached", "--quiet", "--no-ext-diff", "HEAD", "--"], ct: ct)).ExitCode == 0;
         if (conflicts.Count == 0 && unchanged)
         {
-            await this.WriteAsync("Skip revert", ["revert", "--skip"], ct: ct);
+            await WriteAsync("Skip revert", ["revert", "--skip"], ct: ct);
             return;
         }
-        await this.WriteAsync("Continue revert", ["revert", "--continue"], ct: ct);
+        await WriteAsync("Continue revert", ["revert", "--continue"], ct: ct);
     }
 
     public async Task CherryPickAbortAsync(CancellationToken ct = default)
     {
-        if (!await this.StateFileExistsAsync("CHERRY_PICK_HEAD", ct)) throw new GitOperationException(GitErrorCode.NotInProgress, "No cherry-pick is in progress.");
-        await this.WriteAsync("Abort cherry-pick", ["cherry-pick", "--abort"], ct: ct);
+        if (!await StateFileExistsAsync("CHERRY_PICK_HEAD", ct)) throw new GitOperationException(GitErrorCode.NotInProgress, "No cherry-pick is in progress.");
+        await WriteAsync("Abort cherry-pick", ["cherry-pick", "--abort"], ct: ct);
     }
 
     /// <summary>Finishes a paused cherry-pick; one whose resolution leaves nothing to commit is skipped (as for revert).</summary>
@@ -392,23 +392,23 @@ public sealed partial class GitRepository
     /// </summary>
     public async Task<CherryPickResult.Conflict?> CherryPickContinueAsync(string? message = null, CancellationToken ct = default)
     {
-        if (!await this.StateFileExistsAsync("CHERRY_PICK_HEAD", ct)) throw new GitOperationException(GitErrorCode.NotInProgress, "No cherry-pick is in progress.");
-        if (!string.IsNullOrWhiteSpace(message)) await File.WriteAllTextAsync(await this.GitPathAsync("MERGE_MSG", ct), message.Trim() + "\n", ct);
-        var conflicts = await this.ConflictedFilesAsync(ct);
-        var unchanged = (await this.TryReadAsync(["diff", "--cached", "--quiet", "--no-ext-diff", "HEAD", "--"], ct: ct)).ExitCode == 0;
+        if (!await StateFileExistsAsync("CHERRY_PICK_HEAD", ct)) throw new GitOperationException(GitErrorCode.NotInProgress, "No cherry-pick is in progress.");
+        if (!string.IsNullOrWhiteSpace(message)) await File.WriteAllTextAsync(await GitPathAsync("MERGE_MSG", ct), message.Trim() + "\n", ct);
+        var conflicts = await ConflictedFilesAsync(ct);
+        var unchanged = (await TryReadAsync(["diff", "--cached", "--quiet", "--no-ext-diff", "HEAD", "--"], ct: ct)).ExitCode == 0;
         if (conflicts.Count > 0) throw new GitOperationException(GitErrorCode.UnresolvedConflicts, "Resolve every conflicted file first.");
         // Resolved to the current version: nothing to commit, so this pick is skipped.
-        var result = await this.TryWriteAsync(unchanged ? ["cherry-pick", "--skip"] : ["cherry-pick", "--continue"], ct: ct);
-        return result.Success ? null : await this.SettleCherryPickAsync(result, ct);
+        var result = await TryWriteAsync(unchanged ? ["cherry-pick", "--skip"] : ["cherry-pick", "--continue"], ct: ct);
+        return result.Success ? null : await SettleCherryPickAsync(result, ct);
     }
 
     /// <summary>Aborts the paused merge, revert, cherry-pick, switch or stash apply.</summary>
     public Task AbortOperationAsync(OperationKind kind, CancellationToken ct = default) => kind switch
     {
-        OperationKind.Merge => this.MergeAbortAsync(ct),
-        OperationKind.Revert => this.RevertAbortAsync(ct),
-        OperationKind.CherryPick => this.CherryPickAbortAsync(ct),
-        OperationKind.Switch or OperationKind.StashApply => this.AbortPausedStashAsync(kind, ct),
+        OperationKind.Merge => MergeAbortAsync(ct),
+        OperationKind.Revert => RevertAbortAsync(ct),
+        OperationKind.CherryPick => CherryPickAbortAsync(ct),
+        OperationKind.Switch or OperationKind.StashApply => AbortPausedStashAsync(kind, ct),
         _ => throw new GitOperationException(GitErrorCode.Unsupported, $"Cannot abort a {kind} here."),
     };
 
@@ -420,10 +420,10 @@ public sealed partial class GitRepository
     {
         switch (kind)
         {
-            case OperationKind.Merge: await this.MergeContinueAsync(message, ct); return true;
-            case OperationKind.Revert: await this.RevertContinueAsync(message, ct); return true;
-            case OperationKind.CherryPick: return await this.CherryPickContinueAsync(message, ct) is null;
-            case OperationKind.Switch or OperationKind.StashApply: await this.CompletePausedStashAsync(kind, ct); return true;
+            case OperationKind.Merge: await MergeContinueAsync(message, ct); return true;
+            case OperationKind.Revert: await RevertContinueAsync(message, ct); return true;
+            case OperationKind.CherryPick: return await CherryPickContinueAsync(message, ct) is null;
+            case OperationKind.Switch or OperationKind.StashApply: await CompletePausedStashAsync(kind, ct); return true;
             default: throw new GitOperationException(GitErrorCode.Unsupported, $"Cannot continue a {kind} here.");
         }
     }
@@ -434,9 +434,9 @@ public sealed partial class GitRepository
     /// </summary>
     public async Task<string?> PreparedMessageAsync(CancellationToken ct = default)
     {
-        var path = await this.GitPathAsync("MERGE_MSG", ct);
+        var path = await GitPathAsync("MERGE_MSG", ct);
         if (!File.Exists(path)) return null;
-        var comment = (await this.TryReadAsync(["config", "--get", "core.commentChar"], ct: ct)).StdoutText.Trim();
+        var comment = (await TryReadAsync(["config", "--get", "core.commentChar"], ct: ct)).StdoutText.Trim();
         if (comment.Length != 1) comment = "#";
         var lines = (await File.ReadAllLinesAsync(path, ct)).Where(l => !l.StartsWith(comment, StringComparison.Ordinal));
         var message = string.Join('\n', lines).Trim();
@@ -453,13 +453,13 @@ public sealed partial class GitRepository
     public async Task<CherryPickResult> CherryPickAsync(IReadOnlyList<Oid> commits, string targetBranch, bool createBranch, CancellationToken ct = default)
     {
         if (commits.Count == 0) throw new GitOperationException(GitErrorCode.NothingSelected, "No commits selected for cherry-pick.");
-        if (createBranch) await this.CreateBranchAsync(targetBranch, ct: ct);
-        else if (await this.CurrentBranchAsync(ct) != targetBranch) await this.SwitchBranchAsync(targetBranch, ct);
+        if (createBranch) await CreateBranchAsync(targetBranch, ct: ct);
+        else if (await CurrentBranchAsync(ct) != targetBranch) await SwitchBranchAsync(targetBranch, ct);
 
-        var before = await this.ResolveAsync("HEAD", ct);
-        var result = await this.TryWriteAsync(["cherry-pick", "-x", "--end-of-options", .. commits.Select(c => c.ToHex())], ct: ct);
-        if (!result.Success && await this.SettleCherryPickAsync(result, ct) is { } conflict) return conflict;
-        return new CherryPickResult.Success(await this.CountCommitsAsync(before, ct));
+        var before = await ResolveAsync("HEAD", ct);
+        var result = await TryWriteAsync(["cherry-pick", "-x", "--end-of-options", .. commits.Select(c => c.ToHex())], ct: ct);
+        if (!result.Success && await SettleCherryPickAsync(result, ct) is { } conflict) return conflict;
+        return new CherryPickResult.Success(await CountCommitsAsync(before, ct));
     }
 
     /// <summary>
@@ -472,19 +472,19 @@ public sealed partial class GitRepository
     {
         while (!result.Success)
         {
-            if (!await this.StateFileExistsAsync("CHERRY_PICK_HEAD", ct)) break;
-            var conflicts = await this.ConflictedFilesAsync(ct);
+            if (!await StateFileExistsAsync("CHERRY_PICK_HEAD", ct)) break;
+            var conflicts = await ConflictedFilesAsync(ct);
             if (conflicts.Count > 0)
             {
-                var head = await this.ResolveAsync("CHERRY_PICK_HEAD", ct);
+                var head = await ResolveAsync("CHERRY_PICK_HEAD", ct);
                 return new CherryPickResult.Conflict(new MergeConflictInfo(head?.ToShortHex() ?? "", conflicts));
             }
-            if ((await this.TryReadAsync(["diff", "--cached", "--quiet", "--no-ext-diff", "HEAD", "--"], ct: ct)).ExitCode != 0) break;
+            if ((await TryReadAsync(["diff", "--cached", "--quiet", "--no-ext-diff", "HEAD", "--"], ct: ct)).ExitCode != 0) break;
             // Stopped with nothing to commit: git 2.45 has --empty=drop; this works from 2.34.
-            result = await this.TryWriteAsync(["cherry-pick", "--skip"], ct: ct);
+            result = await TryWriteAsync(["cherry-pick", "--skip"], ct: ct);
         }
         if (result.Success) return null;
-        await this.TryWriteAsync(["cherry-pick", "--quit"], ct: ct);
+        await TryWriteAsync(["cherry-pick", "--quit"], ct: ct);
         result.EnsureSuccess("Cherry-pick");
         throw new InvalidOperationException("unreachable");
     }
@@ -492,7 +492,7 @@ public sealed partial class GitRepository
     private async Task<int> CountCommitsAsync(Oid? since, CancellationToken ct)
     {
         if (since is not { } oid) return 0;
-        var count = await this.TryReadAsync(["rev-list", "--count", "--end-of-options", oid.ToHex() + "..HEAD"], ct: ct);
+        var count = await TryReadAsync(["rev-list", "--count", "--end-of-options", oid.ToHex() + "..HEAD"], ct: ct);
         return int.TryParse(count.StdoutText.Trim(), out var n) ? n : 0;
     }
 
@@ -503,13 +503,13 @@ public sealed partial class GitRepository
     /// </summary>
     public async Task<MergePrediction> PredictMergeAsync(string branch, CancellationToken ct = default)
     {
-        if (!this.Version.SupportsMergeTreeWriteTree) return new MergePrediction.Unknown();
-        var source = await this.ResolveBranchRefAsync(branch, ct);
-        if ((await this.TryReadAsync(["merge-base", "--is-ancestor", "--end-of-options", source, "HEAD"], ct: ct)).ExitCode == 0)
+        if (!Version.SupportsMergeTreeWriteTree) return new MergePrediction.Unknown();
+        var source = await ResolveBranchRefAsync(branch, ct);
+        if ((await TryReadAsync(["merge-base", "--is-ancestor", "--end-of-options", source, "HEAD"], ct: ct)).ExitCode == 0)
         {
             return new MergePrediction.UpToDate();
         }
-        var result = await this.TryReadAsync(["merge-tree", "--write-tree", "-z", "--name-only", "--no-messages", "--end-of-options", "HEAD", source], ct: ct);
+        var result = await TryReadAsync(["merge-tree", "--write-tree", "-z", "--name-only", "--no-messages", "--end-of-options", "HEAD", source], ct: ct);
         // "<tree>\0<path>\0…": exit 0 is clean, 1 has conflicts. A bad revision also exits 1 but
         // prints no tree, so the tree decides.
         var records = new Records(result.Stdout, 0);
@@ -529,15 +529,15 @@ public sealed partial class GitRepository
         return new MergePrediction.Conflicts(files);
     }
 
-    private async Task<bool> StateFileExistsAsync(string name, CancellationToken ct) => File.Exists(await this.GitPathAsync(name, ct));
+    private async Task<bool> StateFileExistsAsync(string name, CancellationToken ct) => File.Exists(await GitPathAsync(name, ct));
 
     /// <summary>"feature" → refs/heads/feature, "origin/x" → refs/remotes/origin/x; full names and ids pass through.</summary>
     private async Task<string> ResolveBranchRefAsync(string name, CancellationToken ct)
     {
         if (name.StartsWith("refs/", StringComparison.Ordinal)) return name;
-        if (await this.RefExistsAsync("refs/heads/" + name, ct)) return "refs/heads/" + name;
-        if (await this.RefExistsAsync("refs/remotes/" + name, ct)) return "refs/remotes/" + name;
-        if (await this.ResolveAsync(name, ct) is { } oid) return oid.ToHex();
+        if (await RefExistsAsync("refs/heads/" + name, ct)) return "refs/heads/" + name;
+        if (await RefExistsAsync("refs/remotes/" + name, ct)) return "refs/remotes/" + name;
+        if (await ResolveAsync(name, ct) is { } oid) return oid.ToHex();
         throw new GitOperationException(GitErrorCode.NotFound, $"Branch '{name}' does not exist.");
     }
 
@@ -553,7 +553,7 @@ public sealed partial class GitRepository
         if (!Oid.TryParseHex(first, out var oid)) return "";
         if (kind == OperationKind.Merge)
         {
-            var refs = await this.ReadAsync("Name merge head", ["for-each-ref", "--points-at", oid.ToHex(), "--format=%(refname)", "refs/heads/", "refs/remotes/"], ct: ct);
+            var refs = await ReadAsync("Name merge head", ["for-each-ref", "--points-at", oid.ToHex(), "--format=%(refname)", "refs/heads/", "refs/remotes/"], ct: ct);
             var names = refs.StdoutText.Split('\n', StringSplitOptions.RemoveEmptyEntries);
             var best = names.FirstOrDefault(n => n.StartsWith("refs/heads/", StringComparison.Ordinal)) ?? names.FirstOrDefault();
             if (best is not null) return ShortBranchName(best);
@@ -569,7 +569,7 @@ public sealed partial class GitRepository
     private async Task<int> CountCommitsAsync(Oid? before, Oid incoming, CancellationToken ct)
     {
         var range = before is { } b ? $"{b.ToHex()}..{incoming.ToHex()}" : incoming.ToHex();
-        var result = await this.ReadAsync("Count commits", ["rev-list", "--count", "--end-of-options", range], ct: ct);
+        var result = await ReadAsync("Count commits", ["rev-list", "--count", "--end-of-options", range], ct: ct);
         return int.Parse(result.StdoutText.Trim());
     }
 }

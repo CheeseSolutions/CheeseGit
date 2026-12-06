@@ -16,25 +16,25 @@ internal sealed class RepositoryWatcher : IDisposable
     // refresh status: one status call is cheaper than classifying them.
     private const int MaxFilteredBatch = 4096;
 
-    private readonly GitRepository repo;
-    private readonly TimeSpan debounce;
-    private readonly List<FileSystemWatcher> watchers = [];
-    private readonly IgnoreCache ignores;
-    private readonly Lock gate = new();
+    private readonly GitRepository _repo;
+    private readonly TimeSpan _debounce;
+    private readonly List<FileSystemWatcher> _watchers = [];
+    private readonly IgnoreCache _ignores;
+    private readonly Lock _gate = new();
     // Flushes can overlap when classification is slow; one at a time keeps
     // the ignore cache single-threaded.
-    private readonly SemaphoreSlim flushing = new(1, 1);
-    private readonly HashSet<string> pendingPaths = new(StringComparer.Ordinal);
-    private SnapshotParts pendingParts;
-    private bool pendingOverflow;
-    private Timer? timer;
-    private bool disposed;
+    private readonly SemaphoreSlim _flushing = new(1, 1);
+    private readonly HashSet<string> _pendingPaths = new(StringComparer.Ordinal);
+    private SnapshotParts _pendingParts;
+    private bool _pendingOverflow;
+    private Timer? _timer;
+    private bool _disposed;
 
     public RepositoryWatcher(GitRepository repo, TimeSpan debounce)
     {
-        this.repo = repo;
-        this.debounce = debounce;
-        this.ignores = new IgnoreCache(repo);
+        _repo = repo;
+        _debounce = debounce;
+        _ignores = new IgnoreCache(repo);
     }
 
     /// <summary>Raised on a thread-pool thread after each debounced batch.</summary>
@@ -51,18 +51,18 @@ internal sealed class RepositoryWatcher : IDisposable
     {
         try
         {
-            this.Watch(this.repo.GitDir, recursive: false, this.OnGitDirEvent);
-            if (!SamePath(this.repo.CommonDir, this.repo.GitDir)) this.Watch(this.repo.CommonDir, recursive: false, this.OnGitDirEvent);
-            this.Watch(Path.Combine(this.repo.CommonDir, "refs"), recursive: true, this.OnRefsEvent);
+            Watch(_repo.GitDir, recursive: false, OnGitDirEvent);
+            if (!SamePath(_repo.CommonDir, _repo.GitDir)) Watch(_repo.CommonDir, recursive: false, OnGitDirEvent);
+            Watch(Path.Combine(_repo.CommonDir, "refs"), recursive: true, OnRefsEvent);
             // Dropping a stash that is not the newest only rewrites its reflog.
-            var stashLogs = Path.Combine(this.repo.CommonDir, "logs", "refs");
-            if (Directory.Exists(stashLogs)) this.Watch(stashLogs, recursive: false, this.OnStashLogEvent);
-            this.Watch(this.repo.Root, recursive: true, this.OnWorktreeEvent);
+            var stashLogs = Path.Combine(_repo.CommonDir, "logs", "refs");
+            if (Directory.Exists(stashLogs)) Watch(stashLogs, recursive: false, OnStashLogEvent);
+            Watch(_repo.Root, recursive: true, OnWorktreeEvent);
             return true;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or PlatformNotSupportedException)
         {
-            this.DisposeWatchers();
+            DisposeWatchers();
             return false;
         }
     }
@@ -84,15 +84,15 @@ internal sealed class RepositoryWatcher : IDisposable
             handler(s, e);
         };
         // A buffer overflow loses events: refresh everything.
-        watcher.Error += (_, _) => this.Overflow();
-        this.watchers.Add(watcher);
+        watcher.Error += (_, _) => Overflow();
+        _watchers.Add(watcher);
         watcher.EnableRaisingEvents = true;
     }
 
     private void OnGitDirEvent(object? sender, FileSystemEventArgs e)
     {
         var parts = ClassifyGitDirEntry(e.Name ?? "");
-        if (parts != SnapshotParts.None) this.Queue(parts, null);
+        if (parts != SnapshotParts.None) Queue(parts, null);
     }
 
     /// <summary>Which snapshot parts a change to a top-level git-dir entry affects.</summary>
@@ -117,17 +117,17 @@ internal sealed class RepositoryWatcher : IDisposable
         // A paused switch or stash apply ends when its stash entry goes or HEAD moves (GitRepository.PausedStashAsync).
         if (name == "stash") parts |= SnapshotParts.Stashes | SnapshotParts.Operation;
         else if (name.StartsWith("heads/", StringComparison.Ordinal)) parts |= SnapshotParts.Operation;
-        this.Queue(parts, null);
+        Queue(parts, null);
     }
 
     private void OnStashLogEvent(object? sender, FileSystemEventArgs e)
     {
-        if (e.Name == "stash") this.Queue(SnapshotParts.Stashes | SnapshotParts.Status | SnapshotParts.Operation, null);
+        if (e.Name == "stash") Queue(SnapshotParts.Stashes | SnapshotParts.Status | SnapshotParts.Operation, null);
     }
 
     private void OnWorktreeEvent(object? sender, FileSystemEventArgs e)
     {
-        if (this.ToRepoRelative(e.FullPath) is { } relative) this.Queue(SnapshotParts.None, relative);
+        if (ToRepoRelative(e.FullPath) is { } relative) Queue(SnapshotParts.None, relative);
     }
 
     /// <summary>
@@ -137,8 +137,8 @@ internal sealed class RepositoryWatcher : IDisposable
     /// </summary>
     private string? ToRepoRelative(string fullPath)
     {
-        if (IsUnder(fullPath, this.repo.GitDir) || IsUnder(fullPath, this.repo.CommonDir)) return null;
-        var relative = Path.GetRelativePath(this.repo.Root, fullPath);
+        if (IsUnder(fullPath, _repo.GitDir) || IsUnder(fullPath, _repo.CommonDir)) return null;
+        var relative = Path.GetRelativePath(_repo.Root, fullPath);
         if (Path.DirectorySeparatorChar == '\\') relative = relative.Replace('\\', '/');
         if (relative == "." || relative.StartsWith("../", StringComparison.Ordinal)) return null;
         foreach (var segment in relative.Split('/'))
@@ -150,36 +150,36 @@ internal sealed class RepositoryWatcher : IDisposable
 
     private void Queue(SnapshotParts parts, string? worktreePath)
     {
-        lock (this.gate)
+        lock (_gate)
         {
-            if (this.disposed) return;
-            this.pendingParts |= parts;
-            if (worktreePath is not null && this.pendingPaths.Count <= MaxFilteredBatch) this.pendingPaths.Add(worktreePath);
+            if (_disposed) return;
+            _pendingParts |= parts;
+            if (worktreePath is not null && _pendingPaths.Count <= MaxFilteredBatch) _pendingPaths.Add(worktreePath);
             // Fixed delay from the first event, not reset by later ones, so a
             // continuous storm still refreshes every debounce interval.
-            this.timer ??= new Timer(_ => _ = this.FlushAsync(), null, this.debounce, Timeout.InfiniteTimeSpan);
+            _timer ??= new Timer(_ => _ = FlushAsync(), null, _debounce, Timeout.InfiniteTimeSpan);
         }
     }
 
     private void Overflow()
     {
-        lock (this.gate)
+        lock (_gate)
         {
-            this.pendingOverflow = true;
+            _pendingOverflow = true;
         }
-        this.Queue(SnapshotParts.All, null);
+        Queue(SnapshotParts.All, null);
     }
 
     private async Task FlushAsync()
     {
-        await this.flushing.WaitAsync();
+        await _flushing.WaitAsync();
         try
         {
-            await this.FlushCoreAsync();
+            await FlushCoreAsync();
         }
         finally
         {
-            this.flushing.Release();
+            _flushing.Release();
         }
     }
 
@@ -188,23 +188,23 @@ internal sealed class RepositoryWatcher : IDisposable
         SnapshotParts parts;
         List<string> paths;
         bool overflow;
-        lock (this.gate)
+        lock (_gate)
         {
-            this.timer?.Dispose();
-            this.timer = null;
-            parts = this.pendingParts;
-            paths = [.. this.pendingPaths];
-            overflow = this.pendingOverflow;
-            this.pendingParts = SnapshotParts.None;
-            this.pendingPaths.Clear();
-            this.pendingOverflow = false;
-            if (this.disposed) return;
+            _timer?.Dispose();
+            _timer = null;
+            parts = _pendingParts;
+            paths = [.. _pendingPaths];
+            overflow = _pendingOverflow;
+            _pendingParts = SnapshotParts.None;
+            _pendingPaths.Clear();
+            _pendingOverflow = false;
+            if (_disposed) return;
         }
 
         // Ignore rules depend on .gitignore files and on what is tracked.
         if (overflow || (parts & SnapshotParts.Status) != 0 || paths.Exists(p => p == ".gitignore" || p.EndsWith("/.gitignore", StringComparison.Ordinal)))
         {
-            this.ignores.Clear();
+            _ignores.Clear();
         }
 
         if (paths.Count > 0)
@@ -212,17 +212,17 @@ internal sealed class RepositoryWatcher : IDisposable
             var kept = paths.Count;
             try
             {
-                if (paths.Count <= MaxFilteredBatch) kept = await this.ignores.CountRelevantAsync(paths);
+                if (paths.Count <= MaxFilteredBatch) kept = await _ignores.CountRelevantAsync(paths);
             }
             catch (Exception e) when (e is GitException or IOException)
             {
                 // Classification failed; refreshing is always safe.
             }
-            this.WorktreeBatchProcessed?.Invoke(paths.Count, kept);
+            WorktreeBatchProcessed?.Invoke(paths.Count, kept);
             if (kept > 0) parts |= SnapshotParts.Status;
         }
 
-        if (parts != SnapshotParts.None) this.Invalidated?.Invoke(parts);
+        if (parts != SnapshotParts.None) Invalidated?.Invoke(parts);
     }
 
     private static bool IsUnder(string path, string directory)
@@ -239,19 +239,19 @@ internal sealed class RepositoryWatcher : IDisposable
 
     private void DisposeWatchers()
     {
-        foreach (var w in this.watchers) w.Dispose();
-        this.watchers.Clear();
+        foreach (var w in _watchers) w.Dispose();
+        _watchers.Clear();
     }
 
     public void Dispose()
     {
-        lock (this.gate)
+        lock (_gate)
         {
-            this.disposed = true;
-            this.timer?.Dispose();
-            this.timer = null;
+            _disposed = true;
+            _timer?.Dispose();
+            _timer = null;
         }
-        this.DisposeWatchers();
+        DisposeWatchers();
     }
 
     /// <summary>
@@ -263,9 +263,9 @@ internal sealed class RepositoryWatcher : IDisposable
     /// </summary>
     private sealed class IgnoreCache(GitRepository repo)
     {
-        private readonly Dictionary<string, bool> directories = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, bool> _directories = new(StringComparer.Ordinal);
 
-        public void Clear() => this.directories.Clear();
+        public void Clear() => _directories.Clear();
 
         /// <summary>Number of paths that are not ignored.</summary>
         public async Task<int> CountRelevantAsync(IReadOnlyList<string> paths)
@@ -275,18 +275,18 @@ internal sealed class RepositoryWatcher : IDisposable
             var query = new HashSet<string>(StringComparer.Ordinal);
             foreach (var path in paths)
             {
-                if (!this.UnderIgnoredDirectory(path, query)) query.Add(path);
+                if (!UnderIgnoredDirectory(path, query)) query.Add(path);
             }
             var ignored = query.Count == 0 ? [] : await repo.CheckIgnoredAsync([.. query.Select(GitPath.FromString)]);
             foreach (var q in query)
             {
-                if (q.EndsWith('/')) this.directories[q] = ignored.Contains(GitPath.FromString(q));
+                if (q.EndsWith('/')) _directories[q] = ignored.Contains(GitPath.FromString(q));
             }
 
             var relevant = 0;
             foreach (var path in paths)
             {
-                if (!this.UnderIgnoredDirectory(path, null) && !ignored.Contains(GitPath.FromString(path))) relevant++;
+                if (!UnderIgnoredDirectory(path, null) && !ignored.Contains(GitPath.FromString(path))) relevant++;
             }
             return relevant;
         }
@@ -301,7 +301,7 @@ internal sealed class RepositoryWatcher : IDisposable
             {
                 // "dir/" so that directory-only patterns ("build/") match.
                 var dir = path[..(slash + 1)];
-                if (this.directories.TryGetValue(dir, out var isIgnored))
+                if (_directories.TryGetValue(dir, out var isIgnored))
                 {
                     if (isIgnored) return true;
                 }

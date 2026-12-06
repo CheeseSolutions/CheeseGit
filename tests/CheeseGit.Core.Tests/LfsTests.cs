@@ -1,9 +1,9 @@
 using System.Diagnostics;
-using SHA256 = System.Security.Cryptography.SHA256;
 using System.Text;
 using CheeseGit.Core.Diff;
 using CheeseGit.Core.Git;
 using CheeseGit.Core.Repository;
+using SHA256 = System.Security.Cryptography.SHA256;
 
 namespace CheeseGit.Core.Tests;
 

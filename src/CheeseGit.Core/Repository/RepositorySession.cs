@@ -31,42 +31,42 @@ public sealed record SessionOptions
 /// </summary>
 public sealed class RepositorySession : IDisposable
 {
-    private readonly SemaphoreSlim queue = new(1, 1);
-    private readonly CancellationTokenSource lifetime = new();
-    private readonly RepositoryWatcher? watcher;
-    private readonly Timer? poll;
-    private int pendingParts;
-    private CancellationTokenSource? backgroundRefresh;
-    private int waitingMutations;
-    private RepoSnapshot snapshot;
-    private string? currentOperation;
+    private readonly SemaphoreSlim _queue = new(1, 1);
+    private readonly CancellationTokenSource _lifetime = new();
+    private readonly RepositoryWatcher? _watcher;
+    private readonly Timer? _poll;
+    private int _pendingParts;
+    private CancellationTokenSource? _backgroundRefresh;
+    private int _waitingMutations;
+    private RepoSnapshot _snapshot;
+    private string? _currentOperation;
 
     private RepositorySession(GitRepository repository, RepoSnapshot snapshot, SessionOptions options)
     {
-        this.Repository = repository;
-        this.snapshot = snapshot;
+        Repository = repository;
+        _snapshot = snapshot;
         if (options.Watch)
         {
-            this.watcher = new RepositoryWatcher(repository, options.Debounce);
-            this.watcher.Invalidated += this.Invalidate;
-            this.IsWatching = this.watcher.Start();
+            _watcher = new RepositoryWatcher(repository, options.Debounce);
+            _watcher.Invalidated += Invalidate;
+            IsWatching = _watcher.Start();
         }
-        if (!this.IsWatching)
+        if (!IsWatching)
         {
-            this.poll = new Timer(_ => this.Invalidate(SnapshotParts.All), null, options.PollInterval, options.PollInterval);
+            _poll = new Timer(_ => Invalidate(SnapshotParts.All), null, options.PollInterval, options.PollInterval);
         }
     }
 
     public GitRepository Repository { get; }
 
     /// <summary>The latest published state. Never null; replaced, never mutated.</summary>
-    public RepoSnapshot Snapshot => Volatile.Read(ref this.snapshot);
+    public RepoSnapshot Snapshot => Volatile.Read(ref _snapshot);
 
     /// <summary>False when the file system cannot be watched and the session polls instead.</summary>
     public bool IsWatching { get; }
 
     /// <summary>Label of the mutation that is running, or null when idle.</summary>
-    public string? CurrentOperation => Volatile.Read(ref this.currentOperation);
+    public string? CurrentOperation => Volatile.Read(ref _currentOperation);
 
     /// <summary>
     /// Raised on a background thread after a new snapshot is published, only
@@ -89,7 +89,7 @@ public sealed class RepositorySession : IDisposable
     /// <summary>A background refresh failed (for example, the repository was deleted).</summary>
     public event Action<Exception>? RefreshFailed;
 
-    internal RepositoryWatcher? Watcher => this.watcher;
+    internal RepositoryWatcher? Watcher => _watcher;
 
     public static async Task<RepositorySession> OpenAsync(string path, SessionOptions? options = null, GitRunner? git = null, CancellationToken ct = default)
     {
@@ -125,25 +125,25 @@ public sealed class RepositorySession : IDisposable
         // Interlocked on both sides (here and in DrainAsync) so that one of
         // them sees the other: either the refresh is cancelled here, or it
         // sees the waiting mutation and stops itself.
-        Interlocked.Increment(ref this.waitingMutations);
+        Interlocked.Increment(ref _waitingMutations);
         try
         {
-            CancelQuietly(Volatile.Read(ref this.backgroundRefresh));
-            await this.queue.WaitAsync(ct);
+            CancelQuietly(Volatile.Read(ref _backgroundRefresh));
+            await _queue.WaitAsync(ct);
         }
         finally
         {
-            Interlocked.Decrement(ref this.waitingMutations);
+            Interlocked.Decrement(ref _waitingMutations);
         }
         try
         {
-            this.SetCurrentOperation(label.Text);
+            SetCurrentOperation(label.Text);
             try
             {
                 using var scope = GitRunner.BeginOperation(label);
                 try
                 {
-                    return await operation(this.Repository, ct);
+                    return await operation(Repository, ct);
                 }
                 catch (Exception e)
                 {
@@ -153,13 +153,13 @@ public sealed class RepositorySession : IDisposable
             }
             finally
             {
-                this.SetCurrentOperation(null);
-                await this.RefreshCoreAsync(invalidates | this.TakePending(), throwOnError: false);
+                SetCurrentOperation(null);
+                await RefreshCoreAsync(invalidates | TakePending(), throwOnError: false);
             }
         }
         finally
         {
-            this.queue.Release();
+            _queue.Release();
         }
     }
 
@@ -168,7 +168,7 @@ public sealed class RepositorySession : IDisposable
         Func<GitRepository, CancellationToken, Task> operation,
         SnapshotParts invalidates = SnapshotParts.All,
         CancellationToken ct = default) =>
-        this.RunAsync<bool>(label, async (repo, token) =>
+        RunAsync<bool>(label, async (repo, token) =>
         {
             await operation(repo, token);
             return true;
@@ -177,14 +177,14 @@ public sealed class RepositorySession : IDisposable
     /// <summary>Re-reads <paramref name="parts"/> now (e.g. when the window gets focus) and waits for the result.</summary>
     public async Task RefreshAsync(SnapshotParts parts = SnapshotParts.All, CancellationToken ct = default)
     {
-        await this.queue.WaitAsync(ct);
+        await _queue.WaitAsync(ct);
         try
         {
-            await this.RefreshCoreAsync(parts | this.TakePending(), throwOnError: true, ct);
+            await RefreshCoreAsync(parts | TakePending(), throwOnError: true, ct);
         }
         finally
         {
-            this.queue.Release();
+            _queue.Release();
         }
     }
 
@@ -194,16 +194,16 @@ public sealed class RepositorySession : IDisposable
     /// </summary>
     public void Invalidate(SnapshotParts parts)
     {
-        if (parts == SnapshotParts.None || this.lifetime.IsCancellationRequested) return;
-        Interlocked.Or(ref this.pendingParts, (int)parts);
-        _ = Task.Run(this.DrainAsync);
+        if (parts == SnapshotParts.None || _lifetime.IsCancellationRequested) return;
+        Interlocked.Or(ref _pendingParts, (int)parts);
+        _ = Task.Run(DrainAsync);
     }
 
     private async Task DrainAsync()
     {
         try
         {
-            await this.queue.WaitAsync(this.lifetime.Token);
+            await _queue.WaitAsync(_lifetime.Token);
         }
         catch (OperationCanceledException)
         {
@@ -212,28 +212,28 @@ public sealed class RepositorySession : IDisposable
         try
         {
             // An earlier drain or a mutation may already have taken the parts.
-            var parts = this.TakePending();
+            var parts = TakePending();
             if (parts != SnapshotParts.None)
             {
-                using var cts = CancellationTokenSource.CreateLinkedTokenSource(this.lifetime.Token);
-                Interlocked.Exchange(ref this.backgroundRefresh, cts);
-                if (Volatile.Read(ref this.waitingMutations) > 0) cts.Cancel();
+                using var cts = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
+                Interlocked.Exchange(ref _backgroundRefresh, cts);
+                if (Volatile.Read(ref _waitingMutations) > 0) cts.Cancel();
                 try
                 {
-                    await this.RefreshCoreAsync(parts, throwOnError: false, cts.Token);
+                    await RefreshCoreAsync(parts, throwOnError: false, cts.Token);
                 }
                 finally
                 {
-                    Volatile.Write(ref this.backgroundRefresh, null);
+                    Volatile.Write(ref _backgroundRefresh, null);
                 }
                 // Stopped for a mutation: it re-reads these after it ran. (If the
                 // refresh finished first, that is one redundant read.)
-                if (cts.IsCancellationRequested && !this.lifetime.IsCancellationRequested) Interlocked.Or(ref this.pendingParts, (int)parts);
+                if (cts.IsCancellationRequested && !_lifetime.IsCancellationRequested) Interlocked.Or(ref _pendingParts, (int)parts);
             }
         }
         finally
         {
-            this.queue.Release();
+            _queue.Release();
         }
     }
 
@@ -249,32 +249,32 @@ public sealed class RepositorySession : IDisposable
         }
     }
 
-    private SnapshotParts TakePending() => (SnapshotParts)Interlocked.Exchange(ref this.pendingParts, 0);
+    private SnapshotParts TakePending() => (SnapshotParts)Interlocked.Exchange(ref _pendingParts, 0);
 
-    /// <summary>Must be called while holding <see cref="queue"/>.</summary>
+    /// <summary>Must be called while holding <see cref="_queue"/>.</summary>
     private async Task RefreshCoreAsync(SnapshotParts parts, bool throwOnError, CancellationToken ct = default)
     {
         if (parts == SnapshotParts.None) return;
         RepoSnapshot next;
         try
         {
-            next = await ReadAsync(this.Repository, parts, this.Snapshot, ct);
+            next = await ReadAsync(Repository, parts, Snapshot, ct);
         }
         catch (Exception e) when (!throwOnError && e is GitException or IOException or OperationCanceledException)
         {
-            if (e is not OperationCanceledException) this.RefreshFailed?.Invoke(e);
+            if (e is not OperationCanceledException) RefreshFailed?.Invoke(e);
             return;
         }
 
-        var previous = this.Snapshot;
+        var previous = Snapshot;
         var changed = next.DifferencesFrom(previous);
         if (changed != SnapshotParts.None)
         {
             next = next with { Version = previous.Version + 1 };
-            Volatile.Write(ref this.snapshot, next);
-            this.SnapshotChanged?.Invoke(new SnapshotChange(next, changed));
+            Volatile.Write(ref _snapshot, next);
+            SnapshotChanged?.Invoke(new SnapshotChange(next, changed));
         }
-        this.Refreshed?.Invoke(parts);
+        Refreshed?.Invoke(parts);
     }
 
     /// <summary>Reads the requested parts concurrently; the rest is taken from <paramref name="previous"/>.</summary>
@@ -319,21 +319,21 @@ public sealed class RepositorySession : IDisposable
 
     private void SetCurrentOperation(string? label)
     {
-        Volatile.Write(ref this.currentOperation, label);
-        this.CurrentOperationChanged?.Invoke(label);
+        Volatile.Write(ref _currentOperation, label);
+        CurrentOperationChanged?.Invoke(label);
     }
 
     public void Dispose()
     {
-        if (this.lifetime.IsCancellationRequested) return;
-        this.lifetime.Cancel();
-        this.watcher?.Dispose();
-        this.poll?.Dispose();
+        if (_lifetime.IsCancellationRequested) return;
+        _lifetime.Cancel();
+        _watcher?.Dispose();
+        _poll?.Dispose();
         // Let a running mutation or refresh finish before the cat-file process
         // goes away. Bounded: events are raised while the queue is held (that
         // keeps them in order), so a handler that disposes would wait forever.
-        this.queue.Wait(TimeSpan.FromSeconds(10));
-        this.Repository.Dispose();
-        this.lifetime.Dispose();
+        _queue.Wait(TimeSpan.FromSeconds(10));
+        Repository.Dispose();
+        _lifetime.Dispose();
     }
 }
