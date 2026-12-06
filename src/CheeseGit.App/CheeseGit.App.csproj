@@ -39,8 +39,8 @@
     <ProjectReference Include="..\CheeseGit.Core\CheeseGit.Core.csproj" />
   </ItemGroup>
 
-  <!-- The Windows icon (exe resource, Setup.exe, shortcuts) is generated from Assets/icon.png, the only icon
-       in the repository. Avalonia also embeds ApplicationIcon as the default window icon, so it must exist
+  <!-- The Windows icon (exe resource, Setup.exe, shortcuts) is generated from Assets/icon.png (rendered from
+       the master packaging/icon/icon.svg). Avalonia also embeds ApplicationIcon as the default window icon, so it must exist
        before GenerateAvaloniaResources. Fixed path so package.ps1 can hand the same file to vpk. -->
   <PropertyGroup>
     <AppIconFile>$(MSBuildProjectDirectory)/obj/CheeseGit.ico</AppIconFile>

@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Build-time tool: CheeseGit.App runs it to turn Assets/icon.png into the Windows .ico, so the PNG
-       stays the only icon in the repository. Not part of the solution: the App target builds it, and a
+  <!-- Build-time tool: CheeseGit.App runs it to turn Assets/icon.png into the Windows .ico and the .icns, so
+       those are never committed. Not part of the solution: the App target builds it, and a
        second build from the solution could race with that one in the same obj folder. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
