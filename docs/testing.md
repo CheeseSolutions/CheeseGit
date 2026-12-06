@@ -18,6 +18,16 @@ produced a flaky `GIT_DIR` race). Use per-call environment (`TempRepo.RawWithEnv
 The App tests use `AvaloniaTestIsolationLevel.PerAssembly`: recreating the Application per test failed about 1 run in
 10 (the new compositor found the render loop owned by the previous dispatcher's thread).
 
+Both suites are xUnit v3 on Microsoft.Testing.Platform (`global.json` → `test.runner`), so `dotnet test` takes MTP
+options: `--project`, `--filter-class`/`--filter-method`, `--show-live-output on`. Two traps:
+
+- A test class must not create an Avalonia object (brush, pen, control) in a static field. Discovery reads theory
+  data, which runs the static initializer on the discovery thread, and that claims Avalonia's UI dispatcher: every
+  headless test then fails to start.
+- Tests that fail to start count as errors, not failures, and the run still exits 0. CI and `tools/test-matrix.sh`
+  therefore run each suite with `--minimum-expected-tests` (raise it as the suite grows). `dotnet test` ignores that
+  option for a whole solution, so it is passed per project.
+
 ## Config profiles
 
 `CHEESEGIT_TEST_PROFILE` selects a hostile git configuration (`TestEnvironment.cs`); `tools/test-matrix.sh` runs both suites

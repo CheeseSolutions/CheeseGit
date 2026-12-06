@@ -33,7 +33,9 @@ public class GraphCorpusImageTests
     private const double PixelTolerance = 0.002;
 
     private static readonly Color Background = Color.Parse("#1c1c1f");
-    private static readonly IPen HeadRing = new Pen(new SolidColorBrush(Color.Parse("#e5e5e5")), 2);
+    // Made per render, not in a static field: xUnit v3 reads Cases during discovery, which runs the static
+    // initializer on the discovery thread, and an Avalonia object made there claims the UI dispatcher for it.
+    private static IPen HeadRing() => new Pen(new SolidColorBrush(Color.Parse("#e5e5e5")), 2);
 
     /// <summary>Every case, plus hover variants: the named commit's dot is under the pointer, so the other chains fade.</summary>
     public static TheoryData<string> Cases => [.. GraphCorpus.Cases.Select(c => c.Name), .. Hovered.Keys];
@@ -115,7 +117,7 @@ public class GraphCorpusImageTests
             {
                 using (context.PushTransform(Matrix.CreateTranslation(0, row * RowHeight)))
                 {
-                    var ring = view.Dag.OidAt(row) == head ? HeadRing : null;
+                    var ring = view.Dag.OidAt(row) == head ? HeadRing() : null;
                     GraphCell.DrawRow(context, view.Layout, row, RowHeight, view.IsLocalOnly(row), background, ring, highlight, highlight >= 0 ? 1 : 0);
                     if (labels is not null)
                     {

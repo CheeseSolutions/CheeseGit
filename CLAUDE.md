@@ -40,9 +40,9 @@ dotnet build
 dotnet test                                                     # engine and app tests, "hostile" config profile
 CHEESEGIT_TEST_PROFILE=crlf dotnet test                         # one other profile (see TestEnvironment.cs)
 tools/test-matrix.sh                                            # both suites, every profile; required before committing engine changes
-CHEESEGIT_LARGE_TESTS=1 [CHEESEGIT_LARGE_REPO=<repo>] dotnet test tests/CheeseGit.App.Tests --filter LargeRepoTests --logger "console;verbosity=detailed"
-CHEESEGIT_GRAPH_REVIEW=<dir> dotnet test tests/CheeseGit.App.Tests --filter GraphCorpusImageTests   # labelled graph corpus renders
-CHEESEGIT_UPDATE_GRAPH_CORPUS=1 dotnet test tests/CheeseGit.App.Tests --filter GraphCorpusImageTests # rewrite the reviewed images (review first)
+CHEESEGIT_LARGE_TESTS=1 [CHEESEGIT_LARGE_REPO=<repo>] dotnet test --project tests/CheeseGit.App.Tests --filter-class CheeseGit.App.Tests.LargeRepoTests --show-live-output on
+CHEESEGIT_GRAPH_REVIEW=<dir> dotnet test --project tests/CheeseGit.App.Tests --filter-class CheeseGit.App.Tests.GraphCorpusImageTests   # labelled graph corpus renders
+CHEESEGIT_UPDATE_GRAPH_CORPUS=1 dotnet test --project tests/CheeseGit.App.Tests --filter-class CheeseGit.App.Tests.GraphCorpusImageTests # rewrite the reviewed images (review first)
 dotnet publish src/CheeseGit.Cli -c Release -r linux-x64 -o <out>   # Native AOT harness
 <out>/cheesegit-core status|log|graph|watch|bench <repo>
 <out>/cheesegit-core fixture <kind> <dir> [-n commits]          # e.g. HostilePaths, PausedMerge, LargeHistory

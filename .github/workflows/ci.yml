@@ -33,8 +33,15 @@ jobs:
           git config --global user.name "CheeseGit CI"
           git config --global user.email "ci@cheesegit.invalid"
       # The default (hostile) config profile; tools/test-matrix.sh runs every profile locally.
-      # --blame-hang names the test that hangs and stops the run instead of waiting for the job timeout.
-      - run: dotnet test --logger "console;verbosity=minimal" --blame-hang-timeout 10m --blame-hang-dump-type none
+      # One suite per step: dotnet test ignores --minimum-expected-tests for a whole solution, and a suite whose tests
+      # fail to start still exits 0 (an Avalonia setup error once lost 179 App tests that way). Raise the minimums
+      # as the suites grow. --long-running with --xunit-diagnostics names a test still running after 5 minutes;
+      # --timeout then stops the suite instead of waiting for the job timeout.
+      - name: Core tests
+        run: dotnet test --project tests/CheeseGit.Core.Tests --minimum-expected-tests 550 --long-running 300 --xunit-diagnostics on --timeout 20m
+      - name: App tests
+        if: success() || failure()
+        run: dotnet test --project tests/CheeseGit.App.Tests --minimum-expected-tests 280 --long-running 300 --xunit-diagnostics on --timeout 30m
 
   size:
     strategy:
