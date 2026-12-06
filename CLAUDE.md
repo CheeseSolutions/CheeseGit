@@ -19,7 +19,7 @@ Read these first. They hold the design, the reasons behind it and the measuremen
 
 | Path | What | Status |
 |---|---|---|
-| `src/` | The app | `CheeseGit.Core` (engine: `GitRunner`, parsers, `GitRepository`, `RepositorySession`, graph), `CheeseGit.Fixtures` (fixture repos), `CheeseGit.Cli` (`cheesegit-core` harness), `CheeseGit.App` (Avalonia app: `ViewModels/`, `Views/`, custom-drawn `Controls/` such as `DiffView`). The solution `CheeseGit.slnx` and `Directory.Build.*` are at the root. |
+| `src/` | The app | `CheeseGit.Core` (engine: `GitRunner`, parsers, `GitRepository`, `RepositorySession`, graph), `CheeseGit.Fixtures` (fixture repos), `CheeseGit.Cli` (`cheesegit-core` harness), `CheeseGit.App` (Avalonia app: `ViewModels/`, `Views/`, custom-drawn `Controls/` such as `DiffView`). The solution `CheeseGit.slnx`, `Directory.Build.*` and `Directory.Packages.props` (every package version: central package management, no `Version=` in a csproj) are at the root. |
 | `tests/` | Tests | `CheeseGit.Core.Tests`, `CheeseGit.App.Tests` (headless view-model tests against real repos). |
 | `tools/` | Dev tools and scripts | `CheeseGit.IconGen` (build-time tool: `Assets/icon.png` → the Windows `.ico`; not in the solution, built by the app); `package.sh`/`package.ps1`, `check-size.sh` + `size-budget.txt`, `test-matrix.sh`, `playground.sh`/`.ps1`. |
 | `packaging/` | Package metadata | Linux desktop file, AppStream metainfo, nfpm (deb/rpm), Flatpak, AUR and winget templates; `fill.sh` fills in versions and checksums. |
