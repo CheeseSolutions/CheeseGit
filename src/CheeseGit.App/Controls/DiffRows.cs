@@ -59,10 +59,10 @@ public sealed class DiffCell
     /// <summary>How many lines of <see cref="Gap"/> are hidden.</summary>
     public int Hidden { get; init; }
 
-    public bool IsChange => this.Kind is CellKind.Addition or CellKind.Deletion;
+    public bool IsChange => Kind is CellKind.Addition or CellKind.Deletion;
 
     /// <summary>A hunk header or the expander row: drawn across both sides, not part of the text.</summary>
-    public bool IsLabel => this.Kind is CellKind.Hunk or CellKind.Expander;
+    public bool IsLabel => Kind is CellKind.Hunk or CellKind.Expander;
 }
 
 /// <summary>A displayed row. Unified rows have only <see cref="Left"/>; split rows have both sides.</summary>
@@ -143,7 +143,7 @@ public static class DiffRows
         var (top, bottom) = gap is { } g ? expansion!.Shown(g) : (0, 0);
         var hidden = gap is { } c ? c.Count - top - bottom : 0;
         for (var i = 0; i < top; i++) Add(gap!.Value.OldStart + i);
-        DiffCell? label = before < diff.Hunks.Count
+        var label = before < diff.Hunks.Count
             ? new DiffCell { Kind = CellKind.Hunk, Hunk = before, Text = diff.Hunks[before].Header, Gap = hidden > 0 ? gap : null, Hidden = hidden }
             : hidden > 0 ? new DiffCell { Kind = CellKind.Expander, Hunk = -1, Text = hidden == 1 ? "1 more line" : $"{hidden} more lines", Gap = gap, Hidden = hidden }
             : null;

@@ -7,8 +7,8 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Media.Imaging;
 using CheeseGit.App.Controls;
-using CheeseGit.Core.Git;
 using CheeseGit.Core.Diff;
+using CheeseGit.Core.Git;
 
 namespace CheeseGit.App.Tests;
 

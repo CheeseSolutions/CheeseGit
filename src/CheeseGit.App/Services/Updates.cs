@@ -116,16 +116,16 @@ public sealed class NoUpdateService : IUpdateService
 public sealed class VelopackUpdateService(string? source = null) : IUpdateService
 {
     // A path or URL string becomes Velopack's file or web source.
-    private readonly Velopack.UpdateManager manager = source is null
+    private readonly Velopack.UpdateManager _manager = source is null
         ? new(new Velopack.Sources.GithubSource(ReleaseSource.RepositoryUrl, null, false))
         : new(source);
 
-    public UpdateMode Mode => this.manager.IsInstalled ? UpdateMode.InApp : UpdateMode.None;
+    public UpdateMode Mode => _manager.IsInstalled ? UpdateMode.InApp : UpdateMode.None;
 
     public async Task<AvailableUpdate?> CheckAsync(CancellationToken ct = default)
     {
-        if (!this.manager.IsInstalled) return null;
-        var info = await this.manager.CheckForUpdatesAsync().WaitAsync(ct);
+        if (!_manager.IsInstalled) return null;
+        var info = await _manager.CheckForUpdatesAsync().WaitAsync(ct);
         if (info is null) return null;
         var target = info.TargetFullRelease;
         var page = source is null ? $"{ReleaseSource.RepositoryUrl}/releases/tag/v{target.Version}" : null;
@@ -133,12 +133,12 @@ public sealed class VelopackUpdateService(string? source = null) : IUpdateServic
     }
 
     public Task DownloadAsync(AvailableUpdate update, Action<int> progress, CancellationToken ct = default) =>
-        this.manager.DownloadUpdatesAsync((Velopack.UpdateInfo)update.Handle!, progress, ct);
+        _manager.DownloadUpdatesAsync((Velopack.UpdateInfo)update.Handle!, progress, ct);
 
-    public void ApplyAndRestart(AvailableUpdate update) => this.manager.ApplyUpdatesAndRestart(((Velopack.UpdateInfo)update.Handle!).TargetFullRelease);
+    public void ApplyAndRestart(AvailableUpdate update) => _manager.ApplyUpdatesAndRestart(((Velopack.UpdateInfo)update.Handle!).TargetFullRelease);
 
     public void ApplyOnExit(AvailableUpdate update) =>
-        this.manager.WaitExitThenApplyUpdates(((Velopack.UpdateInfo)update.Handle!).TargetFullRelease, silent: true, restart: false);
+        _manager.WaitExitThenApplyUpdates(((Velopack.UpdateInfo)update.Handle!).TargetFullRelease, silent: true, restart: false);
 }
 #endif
 

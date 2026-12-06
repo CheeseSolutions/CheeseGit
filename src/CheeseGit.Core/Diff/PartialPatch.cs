@@ -188,7 +188,7 @@ public static class PartialPatch
         }
         foreach (var b in bytes)
         {
-            string? escape = b switch
+            var escape = b switch
             {
                 (byte)'"' => "\\\"",
                 (byte)'\\' => "\\\\",

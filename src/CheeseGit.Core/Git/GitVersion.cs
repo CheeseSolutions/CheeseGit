@@ -9,16 +9,16 @@ public sealed record GitVersion(int Major, int Minor, int Patch, string Raw) : I
     public static readonly GitVersion Minimum = new(2, 34, 0, "2.34.0");
 
     /// <summary><c>git stash push --staged</c> (2.35).</summary>
-    public bool SupportsStashStaged => this.AtLeast(2, 35);
+    public bool SupportsStashStaged => AtLeast(2, 35);
 
     /// <summary><c>git merge-tree --write-tree</c> for conflict prediction (2.38).</summary>
-    public bool SupportsMergeTreeWriteTree => this.AtLeast(2, 38);
+    public bool SupportsMergeTreeWriteTree => AtLeast(2, 38);
 
     public bool AtLeast(int major, int minor, int patch = 0) =>
-        (this.Major, this.Minor, this.Patch).CompareTo((major, minor, patch)) >= 0;
+        (Major, Minor, Patch).CompareTo((major, minor, patch)) >= 0;
 
     public int CompareTo(GitVersion? other) =>
-        other is null ? 1 : (this.Major, this.Minor, this.Patch).CompareTo((other.Major, other.Minor, other.Patch));
+        other is null ? 1 : (Major, Minor, Patch).CompareTo((other.Major, other.Minor, other.Patch));
 
     /// <summary>Parses <c>git version 2.43.0</c>, <c>git version 2.39.3 (Apple Git-146)</c>, <c>git version 2.45.1.windows.1</c>.</summary>
     public static GitVersion? TryParse(string output)
@@ -42,5 +42,5 @@ public sealed record GitVersion(int Major, int Minor, int Patch, string Raw) : I
             ?? throw new GitOperationException(GitErrorCode.UnexpectedOutput, $"Unrecognized git version output: {result.StdoutText.Trim()}");
     }
 
-    public override string ToString() => this.Raw;
+    public override string ToString() => Raw;
 }

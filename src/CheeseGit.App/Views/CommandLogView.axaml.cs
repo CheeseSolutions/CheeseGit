@@ -8,23 +8,23 @@ namespace CheeseGit.App.Views;
 
 public partial class CommandLogView : UserControl
 {
-    public CommandLogView() => this.InitializeComponent();
+    public CommandLogView() => InitializeComponent();
 
     private MainViewModel? Main => this.FindAncestorOfType<Window>()?.DataContext as MainViewModel;
 
     protected override void OnAttachedToVisualTree(Avalonia.VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
-        if (this.Main is { } main) this.Root.Height = Math.Clamp(main.Settings.CommandLogHeight, 120, 800);
+        if (Main is { } main) Root.Height = Math.Clamp(main.Settings.CommandLogHeight, 120, 800);
     }
 
     private void OnResize(object? sender, VectorEventArgs e) =>
-        this.Root.Height = Math.Clamp(this.Root.Height - e.Vector.Y, 120, Math.Max(120, (this.Parent as Control)?.Bounds.Height * 0.8 ?? 800));
+        Root.Height = Math.Clamp(Root.Height - e.Vector.Y, 120, Math.Max(120, (Parent as Control)?.Bounds.Height * 0.8 ?? 800));
 
     private void OnResizeDone(object? sender, VectorEventArgs e)
     {
-        if (this.Main is not { } main) return;
-        main.Settings.CommandLogHeight = this.Root.Height;
+        if (Main is not { } main) return;
+        main.Settings.CommandLogHeight = Root.Height;
         main.Store.Save();
     }
 

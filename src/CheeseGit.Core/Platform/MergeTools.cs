@@ -52,28 +52,28 @@ public sealed class MergeToolRegistry
         ("x-terminal-emulator", ["-e"]),
     ];
 
-    private readonly Func<string, string?> findExecutable;
-    private readonly Action<ProcessStartInfo> start;
+    private readonly Func<string, string?> _findExecutable;
+    private readonly Action<ProcessStartInfo> _start;
 
     /// <param name="findExecutable">Looks a program up on PATH (tests pass their own).</param>
     /// <param name="start">Starts a process without waiting for it (tests record instead).</param>
     public MergeToolRegistry(IReadOnlyList<MergeTool>? tools = null, Func<string, string?>? findExecutable = null, Action<ProcessStartInfo>? start = null)
     {
-        this.All = tools ?? KnownTools;
-        this.findExecutable = findExecutable ?? FindOnPath;
-        this.start = start ?? (psi => Process.Start(psi)?.Dispose());
+        All = tools ?? KnownTools;
+        _findExecutable = findExecutable ?? FindOnPath;
+        _start = start ?? (psi => Process.Start(psi)?.Dispose());
     }
 
     public IReadOnlyList<MergeTool> All { get; }
 
     /// <summary>The tools whose program is on PATH (and, for terminal tools, a terminal to run them in).</summary>
     public IReadOnlyList<MergeTool> Available() =>
-        [.. this.All.Where(t => this.Resolve(t) is not null && (!t.InTerminal || this.TerminalPrefix() is not null))];
+        [.. All.Where(t => Resolve(t) is not null && (!t.InTerminal || TerminalPrefix() is not null))];
 
     /// <summary>The preferred tool when it is available, else the first available one.</summary>
     public MergeTool? Pick(string? preferredId)
     {
-        var available = this.Available();
+        var available = Available();
         return available.FirstOrDefault(t => t.Id == preferredId) ?? available.FirstOrDefault();
     }
 
@@ -84,7 +84,7 @@ public sealed class MergeToolRegistry
     /// </summary>
     public async Task<ProcessStartInfo> OpenAsync(MergeTool tool, GitRepository repo, GitPath path, CancellationToken ct = default)
     {
-        var program = this.Resolve(tool) ?? throw new GitOperationException(GitErrorCode.NotFound, $"{tool.DisplayName} is not installed (none of {string.Join(", ", tool.Executables)} is on PATH).");
+        var program = Resolve(tool) ?? throw new GitOperationException(GitErrorCode.NotFound, $"{tool.DisplayName} is not installed (none of {string.Join(", ", tool.Executables)} is on PATH).");
         var stages = await repo.ConflictStagesAsync(path, ct);
         var folder = Directory.CreateTempSubdirectory("cheesegit-merge-").FullName;
         var name = Path.GetFileNameWithoutExtension(path.Name);
@@ -101,7 +101,7 @@ public sealed class MergeToolRegistry
         ProcessStartInfo psi;
         if (tool.InTerminal)
         {
-            psi = this.TerminalStartInfo(program, tool.Arguments(files));
+            psi = TerminalStartInfo(program, tool.Arguments(files));
         }
         else
         {
@@ -112,7 +112,7 @@ public sealed class MergeToolRegistry
         psi.WorkingDirectory = repo.Root;
         try
         {
-            this.start(psi);
+            _start(psi);
         }
         catch (System.ComponentModel.Win32Exception e)
         {
@@ -121,14 +121,14 @@ public sealed class MergeToolRegistry
         return psi;
     }
 
-    private string? Resolve(MergeTool tool) => tool.Executables.Select(this.findExecutable).FirstOrDefault(p => p is not null);
+    private string? Resolve(MergeTool tool) => tool.Executables.Select(_findExecutable).FirstOrDefault(p => p is not null);
 
     private (string Program, string[] Prefix)? TerminalPrefix()
     {
         if (OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()) return ("", []);
         foreach (var (name, prefix) in LinuxTerminals)
         {
-            if (this.findExecutable(name) is { } program) return (program, prefix);
+            if (_findExecutable(name) is { } program) return (program, prefix);
         }
         return null;
     }
@@ -153,7 +153,7 @@ public sealed class MergeToolRegistry
             foreach (var a in (string[])["-a", "Terminal", script]) psi.ArgumentList.Add(a);
             return psi;
         }
-        var (terminal, prefix) = this.TerminalPrefix() ?? throw new GitOperationException(GitErrorCode.NotFound, "No terminal emulator found to run the merge tool in.");
+        var (terminal, prefix) = TerminalPrefix() ?? throw new GitOperationException(GitErrorCode.NotFound, "No terminal emulator found to run the merge tool in.");
         psi = new ProcessStartInfo(terminal);
         foreach (var a in (string[])[.. prefix, program, .. args]) psi.ArgumentList.Add(a);
         return psi;

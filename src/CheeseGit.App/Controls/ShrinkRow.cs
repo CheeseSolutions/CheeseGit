@@ -35,22 +35,22 @@ public sealed class ShrinkRow : Panel
     public static void SetPreferredWidth(Control control, double value) => control.SetValue(PreferredWidthProperty, value);
 
     /// <summary>The width each child got in the last measure pass, by index in <see cref="Panel.Children"/>.</summary>
-    private double[] widths = [];
+    private double[] _widths = [];
 
     protected override Size MeasureOverride(Size availableSize)
     {
-        var children = this.Children;
-        if (this.widths.Length != children.Count) this.widths = new double[children.Count];
+        var children = Children;
+        if (_widths.Length != children.Count) _widths = new double[children.Count];
         var unbounded = new Size(double.PositiveInfinity, availableSize.Height);
         var used = 0.0;
         var height = 0.0;
         for (var i = 0; i < children.Count; i++)
         {
             var child = children[i];
-            this.widths[i] = 0;
+            _widths[i] = 0;
             if (!child.IsVisible || GetShrink(child)) continue;
             child.Measure(unbounded);
-            this.widths[i] = child.DesiredSize.Width;
+            _widths[i] = child.DesiredSize.Width;
             used += child.DesiredSize.Width;
             height = Math.Max(height, child.DesiredSize.Height);
         }
@@ -71,7 +71,7 @@ public sealed class ShrinkRow : Panel
             // changed child with its last constraint, so a path that got longer stayed squeezed into the old
             // path's width ("…/manifest.yaml" beside an empty header) and its desired size never grew to tell us.
             child.Measure(new Size(left, availableSize.Height));
-            this.widths[i] = width;
+            _widths[i] = width;
             left -= width;
             used += width;
             height = Math.Max(height, child.DesiredSize.Height);
@@ -82,12 +82,12 @@ public sealed class ShrinkRow : Panel
     protected override Size ArrangeOverride(Size finalSize)
     {
         var x = 0.0;
-        for (var i = 0; i < this.Children.Count && i < this.widths.Length; i++)
+        for (var i = 0; i < Children.Count && i < _widths.Length; i++)
         {
-            var child = this.Children[i];
+            var child = Children[i];
             if (!child.IsVisible) continue;
-            child.Arrange(new Rect(x, 0, this.widths[i], finalSize.Height));
-            x += this.widths[i];
+            child.Arrange(new Rect(x, 0, _widths[i], finalSize.Height));
+            x += _widths[i];
         }
         return finalSize;
     }

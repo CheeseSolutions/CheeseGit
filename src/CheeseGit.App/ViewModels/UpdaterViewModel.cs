@@ -39,12 +39,12 @@ public sealed partial class UpdaterViewModel(MainViewModel owner, IUpdateService
     [ObservableProperty]
     public partial bool ReadyOnExit { get; private set; }
 
-    public bool ShowBanner => this.Available is not null;
+    public bool ShowBanner => Available is not null;
 
-    public bool CanAct => !this.IsDownloading;
+    public bool CanAct => !IsDownloading;
 
-    public string BannerText => this.Available is not { } update ? ""
-        : this.IsDownloading ? $"Downloading version {update.Version} ({this.Progress}%)…"
+    public string BannerText => Available is not { } update ? ""
+        : IsDownloading ? $"Downloading version {update.Version} ({Progress}%)…"
         : $"Version {update.Version} is available";
 
     /// <summary>On start: silent when offline, and a skipped version stays skipped.</summary>
@@ -53,7 +53,7 @@ public sealed partial class UpdaterViewModel(MainViewModel owner, IUpdateService
         if (service.Mode == UpdateMode.None || !owner.Settings.CheckForUpdates) return;
         try
         {
-            if (await service.CheckAsync() is { } update && update.Version != owner.Settings.SkippedVersion) this.Offer(update);
+            if (await service.CheckAsync() is { } update && update.Version != owner.Settings.SkippedVersion) Offer(update);
         }
         catch (Exception)
         {
@@ -64,10 +64,10 @@ public sealed partial class UpdaterViewModel(MainViewModel owner, IUpdateService
     [RelayCommand(CanExecute = nameof(CanCheckNow))]
     private async Task CheckNow()
     {
-        this.IsChecking = true;
+        IsChecking = true;
         try
         {
-            if (await service.CheckAsync() is { } update) this.Offer(update);
+            if (await service.CheckAsync() is { } update) Offer(update);
             else owner.ShowInfo("CheeseGit is up to date.");
         }
         catch (Exception e)
@@ -76,22 +76,22 @@ public sealed partial class UpdaterViewModel(MainViewModel owner, IUpdateService
         }
         finally
         {
-            this.IsChecking = false;
+            IsChecking = false;
         }
     }
 
-    private bool CanCheckNow() => !this.IsChecking && service.Mode != UpdateMode.None;
+    private bool CanCheckNow() => !IsChecking && service.Mode != UpdateMode.None;
 
     private void Offer(AvailableUpdate update)
     {
-        if (this.ReadyOnExit || this.IsDownloading) return;
-        this.Available = update;
+        if (ReadyOnExit || IsDownloading) return;
+        Available = update;
     }
 
     [RelayCommand]
     private async Task UpdateNow()
     {
-        if (!await this.DownloadAsync() || this.Available is not { } update) return;
+        if (!await DownloadAsync() || Available is not { } update) return;
         try
         {
             service.ApplyAndRestart(update);
@@ -105,12 +105,12 @@ public sealed partial class UpdaterViewModel(MainViewModel owner, IUpdateService
     [RelayCommand]
     private async Task UpdateOnExit()
     {
-        if (!await this.DownloadAsync() || this.Available is not { } update) return;
+        if (!await DownloadAsync() || Available is not { } update) return;
         try
         {
             service.ApplyOnExit(update);
-            this.ReadyOnExit = true;
-            this.Available = null;
+            ReadyOnExit = true;
+            Available = null;
             owner.ShowInfo($"Version {update.Version} will be installed when you close CheeseGit.");
         }
         catch (Exception e)
@@ -121,14 +121,14 @@ public sealed partial class UpdaterViewModel(MainViewModel owner, IUpdateService
 
     private async Task<bool> DownloadAsync()
     {
-        if (this.Available is not { } update || this.IsDownloading || service.Mode != UpdateMode.InApp) return false;
-        this.IsDownloading = true;
-        this.Progress = 0;
+        if (Available is not { } update || IsDownloading || service.Mode != UpdateMode.InApp) return false;
+        IsDownloading = true;
+        Progress = 0;
         try
         {
             // Velopack reports progress from its own threads.
-            await service.DownloadAsync(update, p => Avalonia.Threading.Dispatcher.UIThread.Post(() => this.Progress = Math.Clamp(p, 0, 100)));
-            this.Progress = 100;
+            await service.DownloadAsync(update, p => Avalonia.Threading.Dispatcher.UIThread.Post(() => Progress = Math.Clamp(p, 0, 100)));
+            Progress = 100;
             // The new version shows these once it runs (What's new).
             owner.Settings.PendingChangelog = update.NotesMarkdown;
             owner.Settings.PendingChangelogVersion = update.Version;
@@ -142,26 +142,26 @@ public sealed partial class UpdaterViewModel(MainViewModel owner, IUpdateService
         }
         finally
         {
-            this.IsDownloading = false;
+            IsDownloading = false;
         }
     }
 
     [RelayCommand]
     private void Skip()
     {
-        if (this.Available is not { } update) return;
+        if (Available is not { } update) return;
         owner.Settings.SkippedVersion = update.Version;
         owner.Store.Save();
-        this.Available = null;
+        Available = null;
     }
 
     /// <summary>Remind me later: the next start offers it again.</summary>
     [RelayCommand]
-    private void Dismiss() => this.Available = null;
+    private void Dismiss() => Available = null;
 
     [RelayCommand]
     private Task OpenReleasePage() =>
-        this.Available?.ReleaseUrl is { } url ? owner.OpenUrlAsync(url) : owner.OpenUrlAsync(ReleaseSource.RepositoryUrl + "/releases/latest");
+        Available?.ReleaseUrl is { } url ? owner.OpenUrlAsync(url) : owner.OpenUrlAsync(ReleaseSource.RepositoryUrl + "/releases/latest");
 
     /// <summary>The first start of a new version shows its notes once; stale notes (an update that never applied) are dropped.</summary>
     public void ShowWhatsNewIfUpdated(string currentVersion)

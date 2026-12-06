@@ -14,10 +14,10 @@ namespace CheeseGit.App.ViewModels;
 /// </summary>
 public sealed partial class DiffViewModel(RepoTabViewModel tab, DiffViewMode viewMode) : ObservableObject
 {
-    private int loadVersion;
+    private int _loadVersion;
 
     /// <summary>Where the shown diff comes from when it is neither the working tree nor the index (a commit's or a stash's file).</summary>
-    private Func<GitRepository, Task<FileDiff>>? loader;
+    private Func<GitRepository, Task<FileDiff>>? _loader;
 
     public GitPath? Path { get; private set; }
 
@@ -68,17 +68,17 @@ public sealed partial class DiffViewModel(RepoTabViewModel tab, DiffViewMode vie
     public partial string? LfsTrackPattern { get; private set; }
 
     /// <summary>The offered file's size, for the offer's text.</summary>
-    private long lfsTrackSize;
+    private long _lfsTrackSize;
 
-    public bool HasLfsTrackOffer => this.LfsTrackPattern is not null;
+    public bool HasLfsTrackOffer => LfsTrackPattern is not null;
 
     public string LfsTrackText =>
-        $"A {ImageDiff.FormatSize(this.lfsTrackSize)} binary file. Git LFS keeps large files like this out of the repository's history, so clones and fetches stay fast.";
+        $"A {ImageDiff.FormatSize(_lfsTrackSize)} binary file. Git LFS keeps large files like this out of the repository's history, so clones and fetches stay fast.";
 
-    public string LfsTrackButtonText => $"Track {this.LfsTrackPattern} with Git LFS";
+    public string LfsTrackButtonText => $"Track {LfsTrackPattern} with Git LFS";
 
     /// <summary>The shown LFS versions, for the Download button.</summary>
-    private (FileDiff Diff, DiffSides Sides)? lfsShown;
+    private (FileDiff Diff, DiffSides Sides)? _lfsShown;
 
     /// <summary>Added binary files from this size on get the offer; in a repository that uses LFS already, smaller ones too.</summary>
     internal const long LfsTrackThreshold = 1 << 20;
@@ -106,7 +106,7 @@ public sealed partial class DiffViewModel(RepoTabViewModel tab, DiffViewMode vie
     [ObservableProperty]
     public partial int FocusSearchRequest { get; private set; }
 
-    public bool HasFile => this.DisplayPath is not null;
+    public bool HasFile => DisplayPath is not null;
 
     /// <summary>"Copied!" beside the path for a moment after clicking it, like the hash in the history.</summary>
     [ObservableProperty]
@@ -119,46 +119,46 @@ public sealed partial class DiffViewModel(RepoTabViewModel tab, DiffViewMode vie
     [RelayCommand]
     private async Task CopyPath()
     {
-        if (this.Path is not { } path) return;
+        if (Path is not { } path) return;
         await tab.Shell.SetClipboardTextAsync(path.ToString());
-        this.PathCopied = true;
-        DispatcherTimer.RunOnce(() => this.PathCopied = false, TimeSpan.FromSeconds(1.5));
+        PathCopied = true;
+        DispatcherTimer.RunOnce(() => PathCopied = false, TimeSpan.FromSeconds(1.5));
     }
 
-    public bool ShowPlaceholder => this.DisplayPath is null;
+    public bool ShowPlaceholder => DisplayPath is null;
 
-    public bool HasDiff => this.Diff is not null;
+    public bool HasDiff => Diff is not null;
 
-    public bool HasMessage => this.Message is not null;
+    public bool HasMessage => Message is not null;
 
-    public bool HasImages => this.Images is not null;
+    public bool HasImages => Images is not null;
 
-    public bool ShowDiff => this.Diff is not null && this.Message is null && this.Images is null;
+    public bool ShowDiff => Diff is not null && Message is null && Images is null;
 
     /// <summary>Search and the unified/split toggle act on text: not on images, nor on an LFS pointer's lines behind a summary.</summary>
-    public bool CanSearch => this.ShowDiff && this.Diff is { Hunks.Count: > 0 };
+    public bool CanSearch => ShowDiff && Diff is { Hunks.Count: > 0 };
 
     /// <summary>
     /// A conflicted file's diff is against HEAD, not the index: its lines cannot be staged. Nor can an
     /// LFS file's, whose lines are a pointer's (the engine refuses those too).
     /// </summary>
-    public bool CanEditLines => this.Diff is not { IsConflicted: true } && !this.IsLfs;
+    public bool CanEditLines => Diff is not { IsConflicted: true } && !IsLfs;
 
-    public bool IsConflicted => this.Diff is { IsConflicted: true };
+    public bool IsConflicted => Diff is { IsConflicted: true };
 
     /// <summary>The bar over a conflicted file's diff: where to resolve it (a rebase has no conflict dialog).</summary>
     public string ConflictHint => tab.IsRebasing
         ? "Conflicted file: the working tree, with its conflict markers, against HEAD. Edit it to resolve the conflict, stage it, then continue the rebase."
         : "Conflicted file: the working tree, with its conflict markers, against the current branch. Lines cannot be staged; choose a version with Resolve conflicts.";
 
-    public bool IsUnified => this.ViewMode == DiffViewMode.Unified;
+    public bool IsUnified => ViewMode == DiffViewMode.Unified;
 
-    public bool IsSplit => this.ViewMode == DiffViewMode.Split;
+    public bool IsSplit => ViewMode == DiffViewMode.Split;
 
     /// <summary>Line actions are offered in the staging view: stage from unstaged, unstage from staged.</summary>
-    public bool IsStagedArea => this.Area == DiffArea.Staged;
+    public bool IsStagedArea => Area == DiffArea.Staged;
 
-    public string SearchStatus => this.SearchQuery.Length == 0 ? "" : this.MatchCount == 0 ? "No results" : $"{this.CurrentMatch + 1} of {this.MatchCount}";
+    public string SearchStatus => SearchQuery.Length == 0 ? "" : MatchCount == 0 ? "No results" : $"{CurrentMatch + 1} of {MatchCount}";
 
     partial void OnImagesChanged(ImageDiff? oldValue, ImageDiff? newValue) => oldValue?.Dispose();
 
@@ -176,91 +176,91 @@ public sealed partial class DiffViewModel(RepoTabViewModel tab, DiffViewMode vie
     [RelayCommand]
     private void NextMatch()
     {
-        if (this.MatchCount > 0) this.CurrentMatch = (this.CurrentMatch + 1) % this.MatchCount;
+        if (MatchCount > 0) CurrentMatch = (CurrentMatch + 1) % MatchCount;
     }
 
     [RelayCommand]
     private void PreviousMatch()
     {
-        if (this.MatchCount > 0) this.CurrentMatch = (this.CurrentMatch - 1 + this.MatchCount) % this.MatchCount;
+        if (MatchCount > 0) CurrentMatch = (CurrentMatch - 1 + MatchCount) % MatchCount;
     }
 
     [RelayCommand]
-    private void FocusSearch() => this.FocusSearchRequest++;
+    private void FocusSearch() => FocusSearchRequest++;
 
     [RelayCommand]
     private void SetViewMode(DiffViewMode mode)
     {
         if (tab.Shell is MainViewModel main) main.SetDiffViewMode(mode);
-        else this.ViewMode = mode;
+        else ViewMode = mode;
     }
 
-    public void Show(GitPath path, DiffArea area, string displayPath) => this.Show(path, area, null, displayPath);
+    public void Show(GitPath path, DiffArea area, string displayPath) => Show(path, area, null, displayPath);
 
-    public void ShowCommit(Oid commit, GitPath path, string displayPath) => this.Show(path, DiffArea.Staged, commit, displayPath);
+    public void ShowCommit(Oid commit, GitPath path, string displayPath) => Show(path, DiffArea.Staged, commit, displayPath);
 
     /// <summary>Shows a diff read by <paramref name="load"/> (a file of a commit or a stash entry); read-only.</summary>
     public void ShowLoaded(GitPath path, string displayPath, Func<GitRepository, Task<FileDiff>> load)
     {
-        this.loader = load;
-        this.Path = path;
-        this.Area = DiffArea.Staged;
-        this.Commit = null;
-        this.DisplayPath = displayPath;
-        this.OnPropertyChanged(nameof(this.IsStagedArea));
-        this.ResetContent();
-        this.Reload();
+        _loader = load;
+        Path = path;
+        Area = DiffArea.Staged;
+        Commit = null;
+        DisplayPath = displayPath;
+        OnPropertyChanged(nameof(IsStagedArea));
+        ResetContent();
+        Reload();
     }
 
     private void Show(GitPath path, DiffArea area, Oid? commit, string displayPath)
     {
-        var same = this.loader is null && this.Path is { } p && p == path && this.Area == area && this.Commit == commit;
-        this.loader = null;
-        this.Path = path;
-        this.Area = area;
-        this.Commit = commit;
-        this.DisplayPath = displayPath;
-        this.OnPropertyChanged(nameof(this.IsStagedArea));
-        if (!same) this.ResetContent();
-        this.Reload();
+        var same = _loader is null && Path is { } p && p == path && Area == area && Commit == commit;
+        _loader = null;
+        Path = path;
+        Area = area;
+        Commit = commit;
+        DisplayPath = displayPath;
+        OnPropertyChanged(nameof(IsStagedArea));
+        if (!same) ResetContent();
+        Reload();
     }
 
     public void Clear()
     {
-        this.loadVersion++;
-        this.loader = null;
-        this.Path = null;
-        this.Commit = null;
-        this.DisplayPath = null;
-        this.ResetContent();
+        _loadVersion++;
+        _loader = null;
+        Path = null;
+        Commit = null;
+        DisplayPath = null;
+        ResetContent();
     }
 
     private void ResetContent()
     {
-        this.Diff = null;
-        this.Context = null;
-        this.Message = null;
-        this.Images = null;
-        this.IsLfs = false;
-        this.LfsTrackPattern = null;
-        this.lfsShown = null;
-        this.SearchQuery = "";
+        Diff = null;
+        Context = null;
+        Message = null;
+        Images = null;
+        IsLfs = false;
+        LfsTrackPattern = null;
+        _lfsShown = null;
+        SearchQuery = "";
     }
 
     /// <summary>Re-reads the shown file's diff (after any refresh: the file may have changed without its status changing).</summary>
-    public async void Reload() => await this.LoadAsync(force: false);
+    public async void Reload() => await LoadAsync(force: false);
 
     private async Task LoadAsync(bool force)
     {
-        if (this.Path is not { } path) return;
-        var area = this.Area;
-        var commit = this.Commit;
-        var loader = this.loader;
-        var version = ++this.loadVersion;
+        if (Path is not { } path) return;
+        var area = Area;
+        var commit = Commit;
+        var loader = _loader;
+        var version = ++_loadVersion;
         var diff = await tab.ReadAsync("Show diff", repo => loader is not null ? loader(repo) : commit is { } c ? repo.DiffCommitFileAsync(c, path) : repo.DiffFileAsync(path, area));
-        if (version != this.loadVersion || diff is null) return;
-        if (!force && this.Diff is { } current && SameDiff(current, diff)) return; // Keep the view (and its scroll position) as it is.
-        if (this.Context is { } context && context.Blob != diff.OldBlob) this.Context = null;
+        if (version != _loadVersion || diff is null) return;
+        if (!force && Diff is { } current && SameDiff(current, diff)) return; // Keep the view (and its scroll position) as it is.
+        if (Context is { } context && context.Blob != diff.OldBlob) Context = null;
         var inStaging = loader is null && commit is null;
         // git diffs an LFS file's pointers: the panel shows the content they point to instead.
         var pointers = LfsPointer.IsPointerDiff(diff);
@@ -274,43 +274,43 @@ public sealed partial class DiffViewModel(RepoTabViewModel tab, DiffViewMode vie
             sides = await tab.ReadAsync(image ? "Read image" : "Read file versions", async repo => new DiffSides(
                 await repo.ReadDiffSideAsync(diff, DiffSide.Old, fromDisk, limit),
                 await repo.ReadDiffSideAsync(diff, DiffSide.New, fromDisk, limit)));
-            if (version != this.loadVersion) return;
+            if (version != _loadVersion) return;
             var lfs = pointers || sides?.Old?.Lfs is not null || sides?.New?.Lfs is not null;
-            this.lfsShown = lfs && sides is not null ? (diff, sides) : null;
+            _lfsShown = lfs && sides is not null ? (diff, sides) : null;
             if (image && sides is not null && (sides.Old is not null || sides.New is not null))
             {
-                await this.ShowImagesAsync(diff, sides, lfs, version);
+                await ShowImagesAsync(diff, sides, lfs, version);
                 return;
             }
             if (lfs)
             {
-                this.Diff = diff;
-                this.Images = null;
-                this.IsLfs = true;
-                this.LfsTrackPattern = null;
-                this.Message = LfsSummary(sides) + " There is no preview for this type of file.";
+                Diff = diff;
+                Images = null;
+                IsLfs = true;
+                LfsTrackPattern = null;
+                Message = LfsSummary(sides) + " There is no preview for this type of file.";
                 return;
             }
         }
-        this.Diff = diff;
-        this.Images = null;
-        this.IsLfs = false;
-        this.OfferLfsTracking(diff, sides, inStaging);
-        this.Message = Describe(diff, tab.IsRebasing
+        Diff = diff;
+        Images = null;
+        IsLfs = false;
+        OfferLfsTracking(diff, sides, inStaging);
+        Message = Describe(diff, tab.IsRebasing
             ? "Conflicted file. Keep the version you want, stage it, then continue the rebase in the banner above."
             : "Conflicted file. Choose a version with Resolve conflicts in the banner above.");
-        await this.LoadContextAsync(diff, version);
+        await LoadContextAsync(diff, version);
     }
 
     private async Task LoadContextAsync(FileDiff diff, int version)
     {
         // Saving the file changes the diff but not its old side (the index): keep what was read.
-        if (this.Context is { } current && current.Blob == diff.OldBlob) return;
-        this.Context = null;
+        if (Context is { } current && current.Blob == diff.OldBlob) return;
+        Context = null;
         if (diff.IsBinary || diff.Hunks.Count == 0 || diff.OldBlob is null) return;
         // Null (nothing to expand) comes back as a failed read would.
         var context = await tab.ReadAsync<ContextSource>("Read file for context", async repo => (await repo.ReadContextAsync(diff))!);
-        if (version == this.loadVersion && ReferenceEquals(this.Diff, diff)) this.Context = context;
+        if (version == _loadVersion && ReferenceEquals(Diff, diff)) Context = context;
     }
 
     /// <summary>
@@ -326,29 +326,29 @@ public sealed partial class DiffViewModel(RepoTabViewModel tab, DiffViewMode vie
         LfsDownloadState state = auto ? LfsDownloadState.Downloading.Instance
             : failure is not null ? new LfsDownloadState.Failed(failure)
             : LfsDownloadState.NotDownloaded.Instance;
-        var images = await Task.Run(() => ImageDiff.Decode(sides.Old, sides.New, state, this.DownloadLfsCommand));
-        if (version != this.loadVersion)
+        var images = await Task.Run(() => ImageDiff.Decode(sides.Old, sides.New, state, DownloadLfsCommand));
+        if (version != _loadVersion)
         {
             images.Dispose();
             return;
         }
-        this.Diff = diff;
-        this.Message = null;
-        this.IsLfs = lfs;
-        this.LfsTrackPattern = null;
-        this.Images = images;
-        if (!lfs) this.OfferLfsTracking(diff, sides, this.loader is null && this.Commit is null);
-        if (auto) await this.DownloadAsync(diff, sides, background: true);
+        Diff = diff;
+        Message = null;
+        IsLfs = lfs;
+        LfsTrackPattern = null;
+        Images = images;
+        if (!lfs) OfferLfsTracking(diff, sides, _loader is null && Commit is null);
+        if (auto) await DownloadAsync(diff, sides, background: true);
     }
 
     /// <summary>The cards' Download button: every missing version of the shown file, whatever its size.</summary>
     [RelayCommand]
     private async Task DownloadLfs()
     {
-        if (this.lfsShown is not var (diff, sides) || !ReferenceEquals(this.Diff, diff)) return;
+        if (_lfsShown is not var (diff, sides) || !ReferenceEquals(Diff, diff)) return;
         foreach (var m in sides.Missing) tab.ForgetLfsDownloadFailure(m.Lfs!.Oid);
-        this.Images = await Task.Run(() => ImageDiff.Decode(sides.Old, sides.New, LfsDownloadState.Downloading.Instance, this.DownloadLfsCommand));
-        await this.DownloadAsync(diff, sides, background: false);
+        Images = await Task.Run(() => ImageDiff.Decode(sides.Old, sides.New, LfsDownloadState.Downloading.Instance, DownloadLfsCommand));
+        await DownloadAsync(diff, sides, background: false);
     }
 
     private async Task DownloadAsync(FileDiff diff, DiffSides sides, bool background)
@@ -356,17 +356,17 @@ public sealed partial class DiffViewModel(RepoTabViewModel tab, DiffViewMode vie
         var old = sides.Old is { IsMissing: true } o ? await tab.DownloadLfsAsync(o.Lfs!, ImageDiff.MaxBytes, background) ?? o : sides.Old;
         var @new = sides.New is { IsMissing: true } n ? await tab.DownloadLfsAsync(n.Lfs!, ImageDiff.MaxBytes, background) ?? n : sides.New;
         // A refresh that found the same diff keeps this.Diff; anything else replaced it and shows its own versions.
-        if (!ReferenceEquals(this.Diff, diff)) return;
+        if (!ReferenceEquals(Diff, diff)) return;
         var downloaded = new DiffSides(old, @new);
         var failure = downloaded.Missing.Select(m => tab.LfsDownloadFailure(m.Lfs!.Oid)).FirstOrDefault(f => f is not null);
-        var images = await Task.Run(() => ImageDiff.Decode(old, @new, failure is null ? LfsDownloadState.NotDownloaded.Instance : new LfsDownloadState.Failed(failure), this.DownloadLfsCommand));
-        if (!ReferenceEquals(this.Diff, diff))
+        var images = await Task.Run(() => ImageDiff.Decode(old, @new, failure is null ? LfsDownloadState.NotDownloaded.Instance : new LfsDownloadState.Failed(failure), DownloadLfsCommand));
+        if (!ReferenceEquals(Diff, diff))
         {
             images.Dispose();
             return;
         }
-        this.lfsShown = (diff, downloaded);
-        this.Images = images;
+        _lfsShown = (diff, downloaded);
+        Images = images;
     }
 
     /// <summary>"Stored in Git LFS (12.3 KB → 14 KB)."</summary>
@@ -381,27 +381,31 @@ public sealed partial class DiffViewModel(RepoTabViewModel tab, DiffViewMode vie
     /// <summary>Offers <c>git lfs track *.ext</c> for a large binary file that is new in the working tree or index.</summary>
     private void OfferLfsTracking(FileDiff diff, DiffSides? sides, bool inStaging)
     {
-        this.LfsTrackPattern = null;
+        LfsTrackPattern = null;
         if (!inStaging || !diff.IsBinary || diff.Change != DiffChange.Added || sides?.New is not { Lfs: null } added || !tab.CanTrackWithLfs) return;
         if (added.Size < (tab.LfsSetup == LfsSetup.NotUsed ? LfsTrackThreshold : LfsTrackThresholdInLfsRepo)) return;
         var extension = System.IO.Path.GetExtension(DisplayText.Name(diff.Path));
         // A pattern git-lfs writes to .gitattributes as is: no spaces, no attribute syntax.
         if (extension.Length < 2 || extension.Any(c => char.IsWhiteSpace(c) || c is '#' or '!' or '"' or '\\' or '[' or '*' or '?')) return;
-        this.lfsTrackSize = added.Size;
-        this.LfsTrackPattern = "*" + extension;
+        _lfsTrackSize = added.Size;
+        LfsTrackPattern = "*" + extension;
     }
 
     [RelayCommand]
     private async Task TrackWithLfs()
     {
-        if (this.LfsTrackPattern is not { } pattern || this.Path is not { } path) return;
+        if (LfsTrackPattern is not { } pattern || Path is not { } path) return;
         if (!await tab.MainShell.ConfirmAsync(
             $"Store every {pattern} file in Git LFS from now on? This adds {pattern} to .gitattributes, which you commit like any other change. Files committed before stay as they are.",
-            "Track with Git LFS", destructive: false)) return;
-        IReadOnlyCollection<GitPath> staged = this.Area == DiffArea.Staged ? [path] : [];
+            "Track with Git LFS", destructive: false))
+        {
+            return;
+        }
+
+        IReadOnlyCollection<GitPath> staged = Area == DiffArea.Staged ? [path] : [];
         if (await tab.RunAsync($"Track {pattern} with Git LFS", (repo, ct) => repo.TrackWithLfsAsync(pattern, staged, ct), SnapshotParts.Status))
         {
-            this.LfsTrackPattern = null;
+            LfsTrackPattern = null;
             await tab.CheckLfsAsync();
         }
     }
@@ -439,9 +443,9 @@ public sealed partial class DiffViewModel(RepoTabViewModel tab, DiffViewMode vie
     /// <summary>A gutter click in the diff control: stage, unstage or (with Shift) discard these lines.</summary>
     public async Task ApplyLinesAsync(IReadOnlyList<LineSelection> selections, bool discard)
     {
-        if (this.Diff is not { } diff || selections.Count == 0 || this.Path is not { } path) return;
+        if (Diff is not { } diff || selections.Count == 0 || Path is not { } path) return;
         var name = DisplayText.Name(path);
-        var area = this.Area;
+        var area = Area;
         if (discard)
         {
             await tab.RunAsync($"Discard lines in {name}", (repo, ct) => repo.DiscardLinesAsync(diff, selections, area, ct), SnapshotParts.Status);
@@ -461,5 +465,5 @@ public sealed partial class DiffViewModel(RepoTabViewModel tab, DiffViewMode vie
 public sealed record DiffSides(FileContent? Old, FileContent? New)
 {
     /// <summary>The Git LFS versions that are not on this computer.</summary>
-    public IEnumerable<FileContent> Missing => new[] { this.Old, this.New }.OfType<FileContent>().Where(s => s.IsMissing);
+    public IEnumerable<FileContent> Missing => new[] { Old, New }.OfType<FileContent>().Where(s => s.IsMissing);
 }

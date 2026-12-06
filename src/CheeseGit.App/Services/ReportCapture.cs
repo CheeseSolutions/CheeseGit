@@ -24,17 +24,17 @@ namespace CheeseGit.App.Services;
 /// </remarks>
 internal sealed class ReportCapture : IDisposable
 {
-    private readonly Visual root;
-    private readonly Anonymizer anonymizer;
-    private readonly List<IDisposable> overrides = [];
-    private readonly List<DiffView> diffViews = [];
-    private readonly List<TextPresenter> covered = [];
-    private readonly HashSet<AvaloniaObject> handled = [];
+    private readonly Visual _root;
+    private readonly Anonymizer _anonymizer;
+    private readonly List<IDisposable> _overrides = [];
+    private readonly List<DiffView> _diffViews = [];
+    private readonly List<TextPresenter> _covered = [];
+    private readonly HashSet<AvaloniaObject> _handled = [];
 
     private ReportCapture(Visual root, Anonymizer anonymizer)
     {
-        this.root = root;
-        this.anonymizer = anonymizer;
+        _root = root;
+        _anonymizer = anonymizer;
     }
 
     /// <summary>Anonymizes everything under <paramref name="root"/> until the result is disposed.</summary>
@@ -56,7 +56,7 @@ internal sealed class ReportCapture : IDisposable
         Dispatcher.UIThread.VerifyAccess();
         var found = false;
         // A list first: covering a text box adds to the adorner layer, which is part of the tree.
-        foreach (var visual in this.root.GetSelfAndVisualDescendants().ToList()) found |= this.Override(visual);
+        foreach (var visual in _root.GetSelfAndVisualDescendants().ToList()) found |= Override(visual);
         return found;
     }
 
@@ -65,31 +65,31 @@ internal sealed class ReportCapture : IDisposable
         // In a text box only the presenter holds what the user wrote; its placeholder is the app's ("Summary (required)").
         string Shown(AvaloniaObject owner, string text) =>
             Anonymize.GetMode(owner) == AnonymizeMode.Scramble && !(owner is TextBlock { TemplatedParent: TextBox })
-                ? this.anonymizer.Text(text)
-                : this.anonymizer.Scrub(text);
+                ? _anonymizer.Text(text)
+                : _anonymizer.Scrub(text);
 
         switch (visual)
         {
             case TextBlock { Inlines.Count: > 0 } block:
                 var found = false;
-                foreach (var inline in block.Inlines) found |= this.OverrideInline(inline, block, Shown);
+                foreach (var inline in block.Inlines) found |= OverrideInline(inline, block, Shown);
                 return found;
-            case TextBlock { Text: { Length: > 0 } text } block when this.handled.Add(block):
-                this.Set(block, TextBlock.TextProperty, Shown(block, text));
+            case TextBlock { Text: { Length: > 0 } text } block when _handled.Add(block):
+                Set(block, TextBlock.TextProperty, Shown(block, text));
                 return true;
-            case TextPresenter { Text: { Length: > 0 } text } presenter when this.handled.Add(presenter):
-                this.Cover(presenter, Shown(presenter, text));
+            case TextPresenter { Text: { Length: > 0 } text } presenter when _handled.Add(presenter):
+                Cover(presenter, Shown(presenter, text));
                 return true;
-            case SmartPath { Text: { Length: > 0 } text } path when this.handled.Add(path):
-                this.Set(path, SmartPath.TextProperty, Shown(path, text));
+            case SmartPath { Text: { Length: > 0 } text } path when _handled.Add(path):
+                Set(path, SmartPath.TextProperty, Shown(path, text));
                 return true;
-            case DiffView diff when this.handled.Add(diff):
-                diff.Anonymizer = this.anonymizer;
-                this.diffViews.Add(diff);
+            case DiffView diff when _handled.Add(diff):
+                diff.Anonymizer = _anonymizer;
+                _diffViews.Add(diff);
                 return true;
-            case Image image when image.FindAncestorOfType<ImageDiffView>() is not null && this.handled.Add(image):
+            case Image image when image.FindAncestorOfType<ImageDiffView>() is not null && _handled.Add(image):
                 // Pictures cannot be scrambled; hidden, the checkerboard and the sizes stay.
-                this.Set(image, Visual.OpacityProperty, 0.0);
+                Set(image, Visual.OpacityProperty, 0.0);
                 return true;
             default:
                 return false;
@@ -118,22 +118,22 @@ internal sealed class ReportCapture : IDisposable
             LetterSpacing = presenter.LetterSpacing,
             IsHitTestVisible = false,
         };
-        this.handled.Add(cover);
-        this.Set(presenter, Visual.OpacityProperty, 0.0);
+        _handled.Add(cover);
+        Set(presenter, Visual.OpacityProperty, 0.0);
         presenter.SetValue(AdornerLayer.AdornerProperty, cover);
-        this.covered.Add(presenter);
+        _covered.Add(presenter);
     }
 
     private bool OverrideInline(Inline inline, TextBlock owner, Func<AvaloniaObject, string, string> shown)
     {
         switch (inline)
         {
-            case Run { Text: { Length: > 0 } text } run when this.handled.Add(run):
-                this.Set(run, Run.TextProperty, shown(owner, text));
+            case Run { Text: { Length: > 0 } text } run when _handled.Add(run):
+                Set(run, Run.TextProperty, shown(owner, text));
                 return true;
             case Span span:
                 var found = false;
-                foreach (var child in span.Inlines) found |= this.OverrideInline(child, owner, shown);
+                foreach (var child in span.Inlines) found |= OverrideInline(child, owner, shown);
                 return found;
             default:
                 return false;
@@ -142,17 +142,17 @@ internal sealed class ReportCapture : IDisposable
 
     private void Set<T>(AvaloniaObject target, StyledProperty<T> property, T value)
     {
-        if (target.SetValue(property, value, BindingPriority.Animation) is { } undo) this.overrides.Add(undo);
+        if (target.SetValue(property, value, BindingPriority.Animation) is { } undo) _overrides.Add(undo);
     }
 
     public void Dispose()
     {
-        foreach (var undo in this.overrides) undo.Dispose();
-        this.overrides.Clear();
-        foreach (var diff in this.diffViews) diff.Anonymizer = null;
-        this.diffViews.Clear();
-        foreach (var presenter in this.covered) presenter.ClearValue(AdornerLayer.AdornerProperty);
-        this.covered.Clear();
-        this.handled.Clear();
+        foreach (var undo in _overrides) undo.Dispose();
+        _overrides.Clear();
+        foreach (var diff in _diffViews) diff.Anonymizer = null;
+        _diffViews.Clear();
+        foreach (var presenter in _covered) presenter.ClearValue(AdornerLayer.AdornerProperty);
+        _covered.Clear();
+        _handled.Clear();
     }
 }

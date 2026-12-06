@@ -20,9 +20,9 @@ public sealed record ProblemReport(byte[]? Screenshot, string Log, string Enviro
         using var buffer = new MemoryStream();
         using (var zip = new ZipArchive(buffer, ZipArchiveMode.Create, leaveOpen: true))
         {
-            if (this.Screenshot is { } png) Add(zip, ScreenshotName, png);
-            Add(zip, LogName, Encoding.UTF8.GetBytes(this.Log));
-            Add(zip, EnvironmentName, Encoding.UTF8.GetBytes(this.Environment));
+            if (Screenshot is { } png) Add(zip, ScreenshotName, png);
+            Add(zip, LogName, Encoding.UTF8.GetBytes(Log));
+            Add(zip, EnvironmentName, Encoding.UTF8.GetBytes(Environment));
         }
         return buffer.ToArray();
     }

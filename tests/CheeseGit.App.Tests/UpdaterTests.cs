@@ -24,22 +24,22 @@ public sealed class UpdaterTests
 
         public Task<AvailableUpdate?> CheckAsync(CancellationToken ct = default)
         {
-            this.Calls.Add("check");
-            return this.CheckFails is { } e ? Task.FromException<AvailableUpdate?>(e) : Task.FromResult(this.Latest);
+            Calls.Add("check");
+            return CheckFails is { } e ? Task.FromException<AvailableUpdate?>(e) : Task.FromResult(Latest);
         }
 
         public Task DownloadAsync(AvailableUpdate update, Action<int> progress, CancellationToken ct = default)
         {
-            this.Calls.Add("download " + update.Version);
-            if (this.DownloadFails is { } e) return Task.FromException(e);
+            Calls.Add("download " + update.Version);
+            if (DownloadFails is { } e) return Task.FromException(e);
             progress(50);
             progress(100);
             return Task.CompletedTask;
         }
 
-        public void ApplyAndRestart(AvailableUpdate update) => this.Calls.Add("restart " + update.Version);
+        public void ApplyAndRestart(AvailableUpdate update) => Calls.Add("restart " + update.Version);
 
-        public void ApplyOnExit(AvailableUpdate update) => this.Calls.Add("on-exit " + update.Version);
+        public void ApplyOnExit(AvailableUpdate update) => Calls.Add("on-exit " + update.Version);
     }
 
     private static MainViewModel CreateMain(IUpdateService updates, AppSettings? settings = null) =>

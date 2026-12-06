@@ -18,7 +18,7 @@ public abstract partial class MergeableBranchRow(BranchListViewModel owner, stri
     /// <summary>The branch's eye toggle, when the loaded graph has it.</summary>
     public GraphBranch? Graph { get; } = graph;
 
-    public bool HasGraph => this.Graph is not null;
+    public bool HasGraph => Graph is not null;
 
     [ObservableProperty]
     public partial bool NameCopied { get; private set; }
@@ -26,9 +26,9 @@ public abstract partial class MergeableBranchRow(BranchListViewModel owner, stri
     [RelayCommand]
     private async Task CopyName()
     {
-        await owner.Tab.Shell.SetClipboardTextAsync(this.Name);
-        this.NameCopied = true;
-        DispatcherTimer.RunOnce(() => this.NameCopied = false, TimeSpan.FromSeconds(1.5));
+        await owner.Tab.Shell.SetClipboardTextAsync(Name);
+        NameCopied = true;
+        DispatcherTimer.RunOnce(() => NameCopied = false, TimeSpan.FromSeconds(1.5));
     }
 
     /// <summary>One line under the tooltip's first: "No conflicts expected", "Conflicts expected in 2 files: …".</summary>
@@ -36,22 +36,22 @@ public abstract partial class MergeableBranchRow(BranchListViewModel owner, stri
     [NotifyPropertyChangedFor(nameof(MergeToolTip))]
     public partial string? Prediction { get; private set; }
 
-    private bool predicting;
+    private bool _predicting;
 
     protected BranchListViewModel Owner => owner;
 
-    public string MergeToolTip => $"Merge {mergeSource} into the current branch" + (this.Prediction is { } p ? "\n" + p : "");
+    public string MergeToolTip => $"Merge {mergeSource} into the current branch" + (Prediction is { } p ? "\n" + p : "");
 
     [RelayCommand]
     private Task Merge() => owner.MergeAsync(mergeSource);
 
     public async Task PredictAsync()
     {
-        if (this.predicting || this.Prediction is not null) return;
-        this.predicting = true;
-        this.Prediction = "Checking for conflicts…";
+        if (_predicting || Prediction is not null) return;
+        _predicting = true;
+        Prediction = "Checking for conflicts…";
         var prediction = await owner.Tab.ReadAsync("Predict merge", repo => repo.PredictMergeAsync(mergeSource));
-        this.Prediction = Describe(prediction);
+        Prediction = Describe(prediction);
     }
 
     internal static string? Describe(MergePrediction? prediction) => prediction switch
@@ -69,19 +69,19 @@ public sealed partial class LocalBranchRow(BranchListViewModel owner, BranchInfo
 {
     public BranchInfo Info { get; } = info;
 
-    public override string Name => this.Info.Name;
+    public override string Name => Info.Name;
 
-    public bool IsCurrent => this.Info.IsCurrent;
+    public bool IsCurrent => Info.IsCurrent;
 
-    public bool IsNotCurrent => !this.Info.IsCurrent;
+    public bool IsNotCurrent => !Info.IsCurrent;
 
-    public string Date => CommitRow.RelativeDate(this.Info.LastCommitDate);
-
-    [RelayCommand]
-    private Task Switch() => this.Owner.SwitchAsync(this);
+    public string Date => CommitRow.RelativeDate(Info.LastCommitDate);
 
     [RelayCommand]
-    private Task Delete() => this.Owner.DeleteAsync(this);
+    private Task Switch() => Owner.SwitchAsync(this);
+
+    [RelayCommand]
+    private Task Delete() => Owner.DeleteAsync(this);
 }
 
 /// <summary>A remote branch with no local branch of its name; clicking it creates the local branch.</summary>
@@ -90,20 +90,20 @@ public sealed partial class RemoteBranchRow(BranchListViewModel owner, RemoteBra
 {
     public RemoteBranchInfo Info { get; } = info;
 
-    public override string Name => this.Info.Name;
+    public override string Name => Info.Name;
 
-    public string Remote => this.Info.Remote;
+    public string Remote => Info.Remote;
 
-    public string Date => CommitRow.RelativeDate(this.Info.LastCommitDate);
+    public string Date => CommitRow.RelativeDate(Info.LastCommitDate);
 
     [RelayCommand]
-    private Task Switch() => this.Owner.SwitchAsync(this);
+    private Task Switch() => Owner.SwitchAsync(this);
 }
 
 /// <summary>A start point for a new branch (#60).</summary>
 public sealed record BranchBase(string Label, string? StartPoint)
 {
-    public override string ToString() => this.Label;
+    public override string ToString() => Label;
 }
 
 /// <summary>
@@ -113,9 +113,9 @@ public sealed record BranchBase(string Label, string? StartPoint)
 /// </summary>
 public sealed partial class BranchListViewModel(RepoTabViewModel tab) : ObservableObject
 {
-    private IReadOnlyList<BranchInfo> locals = [];
-    private IReadOnlyList<RemoteBranchInfo> remotes = [];
-    private int loadVersion;
+    private IReadOnlyList<BranchInfo> _locals = [];
+    private IReadOnlyList<RemoteBranchInfo> _remotes = [];
+    private int _loadVersion;
 
     public RepoTabViewModel Tab { get; } = tab;
 
@@ -150,16 +150,16 @@ public sealed partial class BranchListViewModel(RepoTabViewModel tab) : Observab
     [ObservableProperty]
     public partial BranchBase? Base { get; set; }
 
-    public bool HasItems => this.Items.Count > 0;
+    public bool HasItems => Items.Count > 0;
 
     /// <summary>Only while there is nothing to show: a stale list stays up until the new one arrives, and the label drew over its first row.</summary>
-    public bool ShowLoading => !this.IsLoaded && !this.HasItems;
+    public bool ShowLoading => !IsLoaded && !HasItems;
 
-    public bool NoMatches => this.IsLoaded && this.Items.Count == 0 && this.Query.Trim().Length > 0;
+    public bool NoMatches => IsLoaded && Items.Count == 0 && Query.Trim().Length > 0;
 
-    public string NoMatchesText => $"No branch matching “{this.Query.Trim()}”";
+    public string NoMatchesText => $"No branch matching “{Query.Trim()}”";
 
-    public string CreateLabel => $"Create branch “{this.Query.Trim()}”";
+    public string CreateLabel => $"Create branch “{Query.Trim()}”";
 
     partial void OnIsOpenChanged(bool value)
     {
@@ -180,62 +180,62 @@ public sealed partial class BranchListViewModel(RepoTabViewModel tab) : Observab
     internal void OnSnapshot(SnapshotParts changed)
     {
         if ((changed & (SnapshotParts.Refs | SnapshotParts.Head)) == 0) return;
-        if (this.IsOpen)
+        if (IsOpen)
         {
-            this.UpdateBases();
-            _ = this.LoadAsync();
+            UpdateBases();
+            _ = LoadAsync();
         }
         else
         {
-            this.IsLoaded = false; // Stale: the next open shows the old list until the new one arrives.
+            IsLoaded = false; // Stale: the next open shows the old list until the new one arrives.
         }
     }
 
     /// <summary>The graph's branches changed (its eye toggles are new objects after each layout).</summary>
     internal void OnGraphBranchesChanged()
     {
-        if (this.IsOpen) this.Rebuild();
+        if (IsOpen) Rebuild();
     }
 
     public async Task LoadAsync()
     {
-        var version = ++this.loadVersion;
-        var lists = await this.Tab.ReadAsync("List branches", async repo =>
+        var version = ++_loadVersion;
+        var lists = await Tab.ReadAsync("List branches", async repo =>
             Tuple.Create(await repo.ListBranchesAsync(), await repo.ListRemoteBranchesAsync()));
-        if (lists is null || version != this.loadVersion) return;
-        (this.locals, this.remotes) = lists;
-        this.IsLoaded = true;
-        this.Rebuild();
+        if (lists is null || version != _loadVersion) return;
+        (_locals, _remotes) = lists;
+        IsLoaded = true;
+        Rebuild();
     }
 
     private void Rebuild()
     {
-        var query = this.Query.Trim();
+        var query = Query.Trim();
         bool Matches(string name) => name.Contains(query, StringComparison.OrdinalIgnoreCase);
-        var graph = this.Tab.History.Branches.ToDictionary(b => b.FullName, StringComparer.Ordinal);
+        var graph = Tab.History.Branches.ToDictionary(b => b.FullName, StringComparer.Ordinal);
         var items = new List<object>();
-        foreach (var b in this.locals.Where(b => Matches(b.Name)))
+        foreach (var b in _locals.Where(b => Matches(b.Name)))
         {
             items.Add(new LocalBranchRow(this, b, graph.GetValueOrDefault("refs/heads/" + b.Name)));
         }
-        var remoteRows = this.remotes.Where(b => Matches(b.Name)).ToList();
+        var remoteRows = _remotes.Where(b => Matches(b.Name)).ToList();
         if (remoteRows.Count > 0)
         {
             items.Add(BranchListHeader.Remote);
             foreach (var b in remoteRows) items.Add(new RemoteBranchRow(this, b, graph.GetValueOrDefault($"refs/remotes/{b.Remote}/{b.Name}")));
         }
-        this.Items = items;
+        Items = items;
         // Old app: offer creating unless a branch (local or remote) has exactly this name.
-        this.CanCreate = query.Length > 0
-            && !this.locals.Any(b => string.Equals(b.Name, query, StringComparison.OrdinalIgnoreCase))
-            && !this.remotes.Any(b => string.Equals(b.Name, query, StringComparison.OrdinalIgnoreCase));
-        this.OnPropertyChanged(nameof(this.NoMatches));
-        this.OnPropertyChanged(nameof(this.NoMatchesText));
+        CanCreate = query.Length > 0
+            && !_locals.Any(b => string.Equals(b.Name, query, StringComparison.OrdinalIgnoreCase))
+            && !_remotes.Any(b => string.Equals(b.Name, query, StringComparison.OrdinalIgnoreCase));
+        OnPropertyChanged(nameof(NoMatches));
+        OnPropertyChanged(nameof(NoMatchesText));
     }
 
     private void UpdateBases()
     {
-        var snapshot = this.Tab.Snapshot;
+        var snapshot = Tab.Snapshot;
         var head = snapshot?.Head;
         var current = head switch
         {
@@ -258,18 +258,18 @@ public sealed partial class BranchListViewModel(RepoTabViewModel tab) : Observab
                 .OrderBy(r => r.ShortName, StringComparer.OrdinalIgnoreCase)
                 .Select(r => new BranchBase(r.ShortName, r.FullName)));
         }
-        var previous = this.Base?.StartPoint;
-        this.Bases = bases;
-        this.Base = bases.FirstOrDefault(b => b.StartPoint == previous && previous is not null) ?? bases.FirstOrDefault();
+        var previous = Base?.StartPoint;
+        Bases = bases;
+        Base = bases.FirstOrDefault(b => b.StartPoint == previous && previous is not null) ?? bases.FirstOrDefault();
     }
 
     /// <summary>Enter in the search box: switch to the branch with exactly that name, else create it.</summary>
     [RelayCommand]
     private async Task Submit()
     {
-        var query = this.Query.Trim();
+        var query = Query.Trim();
         if (query.Length == 0) return;
-        var exact = this.Items.FirstOrDefault(i => i switch
+        var exact = Items.FirstOrDefault(i => i switch
         {
             LocalBranchRow l => string.Equals(l.Name, query, StringComparison.OrdinalIgnoreCase),
             RemoteBranchRow r => string.Equals(r.Name, query, StringComparison.OrdinalIgnoreCase),
@@ -277,54 +277,54 @@ public sealed partial class BranchListViewModel(RepoTabViewModel tab) : Observab
         });
         switch (exact)
         {
-            case LocalBranchRow l: await this.SwitchAsync(l); break;
-            case RemoteBranchRow r: await this.SwitchAsync(r); break;
-            default: if (this.CanCreate) await this.Create(); break;
+            case LocalBranchRow l: await SwitchAsync(l); break;
+            case RemoteBranchRow r: await SwitchAsync(r); break;
+            default: if (CanCreate) await Create(); break;
         }
     }
 
     [RelayCommand(CanExecute = nameof(CanCreate))]
     private async Task Create()
     {
-        var name = this.Query.Trim();
-        var start = this.Base?.StartPoint;
-        this.CloseRequested?.Invoke();
+        var name = Query.Trim();
+        var start = Base?.StartPoint;
+        CloseRequested?.Invoke();
         // From the current branch the changes are what the new branch is for: no question.
-        await this.Tab.SwitchAsync($"Create branch {name}", name, (repo, ct) => repo.CreateBranchAsync(name, start, ct), askAboutChanges: start is not null);
+        await Tab.SwitchAsync($"Create branch {name}", name, (repo, ct) => repo.CreateBranchAsync(name, start, ct), askAboutChanges: start is not null);
     }
 
     internal async Task SwitchAsync(LocalBranchRow row)
     {
-        this.CloseRequested?.Invoke();
+        CloseRequested?.Invoke();
         // No shortcut for the current branch: the row and the snapshot can both lag a switch that
         // just happened, and switching to the branch git is on is a no-op anyway.
-        await this.Tab.SwitchAsync($"Switch to {row.Name}", row.Name, (repo, ct) => repo.SwitchBranchAsync(row.Name, ct));
+        await Tab.SwitchAsync($"Switch to {row.Name}", row.Name, (repo, ct) => repo.SwitchBranchAsync(row.Name, ct));
     }
 
     internal async Task SwitchAsync(RemoteBranchRow row)
     {
-        this.CloseRequested?.Invoke();
-        await this.Tab.SwitchAsync($"Check out {row.Remote}/{row.Name}", row.Name, (repo, ct) => repo.CheckoutRemoteBranchAsync(row.Remote, row.Name, ct));
+        CloseRequested?.Invoke();
+        await Tab.SwitchAsync($"Check out {row.Remote}/{row.Name}", row.Name, (repo, ct) => repo.CheckoutRemoteBranchAsync(row.Remote, row.Name, ct));
     }
 
     internal async Task MergeAsync(string branch)
     {
-        this.CloseRequested?.Invoke();
-        if (this.Tab.BrowsingHistory)
+        CloseRequested?.Invoke();
+        if (Tab.BrowsingHistory)
         {
-            this.Tab.Shell.ShowError("Cannot merge while browsing history. Jump back to a branch first.");
+            Tab.Shell.ShowError("Cannot merge while browsing history. Jump back to a branch first.");
             return;
         }
-        await this.Tab.MergeAsync(branch);
+        await Tab.MergeAsync(branch);
     }
 
     internal async Task DeleteAsync(LocalBranchRow row)
     {
         if (row.IsCurrent) return;
-        this.CloseRequested?.Invoke();
-        var dialog = new DeleteBranchDialogViewModel(this.Tab, row.Name);
+        CloseRequested?.Invoke();
+        var dialog = new DeleteBranchDialogViewModel(Tab, row.Name);
         _ = dialog.LoadAsync();
-        await this.Tab.Shell.ShowDialogAsync(dialog);
+        await Tab.Shell.ShowDialogAsync(dialog);
     }
 }
 
@@ -333,7 +333,7 @@ public sealed partial class DeleteBranchDialogViewModel(RepoTabViewModel tab, st
 {
     public string Branch { get; } = branch;
 
-    public string Title => $"Delete branch “{this.Branch}”?";
+    public string Title => $"Delete branch “{Branch}”?";
 
     /// <summary>Asking the remote whether it has the branch (ls-remote); the checkbox appears after.</summary>
     [ObservableProperty]
@@ -343,9 +343,9 @@ public sealed partial class DeleteBranchDialogViewModel(RepoTabViewModel tab, st
     [NotifyPropertyChangedFor(nameof(CanDeleteRemote), nameof(DeleteRemoteLabel))]
     public partial BranchDeleteInfo? Info { get; private set; }
 
-    public bool CanDeleteRemote => this.Info is { ExistsOnRemote: true, RemoteName: not null };
+    public bool CanDeleteRemote => Info is { ExistsOnRemote: true, RemoteName: not null };
 
-    public string DeleteRemoteLabel => $"Also delete on remote ({this.Info?.RemoteName})";
+    public string DeleteRemoteLabel => $"Also delete on remote ({Info?.RemoteName})";
 
     [ObservableProperty]
     public partial bool DeleteRemote { get; set; }
@@ -355,45 +355,45 @@ public sealed partial class DeleteBranchDialogViewModel(RepoTabViewModel tab, st
     [NotifyCanExecuteChangedFor(nameof(DeleteCommand))]
     public partial bool Busy { get; private set; }
 
-    public string DeleteLabel => this.Busy ? "Deleting…" : "Delete";
+    public string DeleteLabel => Busy ? "Deleting…" : "Delete";
 
     /// <summary>Commits on no other branch: deleting (forced) loses them from every branch.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasUniqueCommits), nameof(UniqueCommitsWarning))]
     public partial int UniqueCommits { get; private set; }
 
-    public bool HasUniqueCommits => this.UniqueCommits > 0;
+    public bool HasUniqueCommits => UniqueCommits > 0;
 
-    public string UniqueCommitsWarning => this.UniqueCommits == 1
+    public string UniqueCommitsWarning => UniqueCommits == 1
         ? "1 commit on this branch is on no other branch. Deleting the branch loses it."
-        : $"{this.UniqueCommits} commits on this branch are on no other branch. Deleting the branch loses them.";
+        : $"{UniqueCommits} commits on this branch are on no other branch. Deleting the branch loses them.";
 
     internal async Task LoadAsync()
     {
-        var unique = tab.ReadAsync("Count unmerged commits", async repo => (object)await repo.UniqueCommitCountAsync(this.Branch));
+        var unique = tab.ReadAsync("Count unmerged commits", async repo => (object)await repo.UniqueCommitCountAsync(Branch));
         // A remote that cannot be reached leaves the checkbox out; deleting locally still works.
-        var info = tab.ReadAsync("Check remote branch", repo => repo.BranchDeleteInfoAsync(this.Branch));
-        if (await unique is int count) this.UniqueCommits = count;
-        this.Info = await info;
-        this.CheckingRemote = false;
+        var info = tab.ReadAsync("Check remote branch", repo => repo.BranchDeleteInfoAsync(Branch));
+        if (await unique is int count) UniqueCommits = count;
+        Info = await info;
+        CheckingRemote = false;
     }
 
-    private bool CanDelete() => !this.Busy;
+    private bool CanDelete() => !Busy;
 
     [RelayCommand(CanExecute = nameof(CanDelete))]
     private async Task Delete()
     {
-        this.Busy = true;
-        this.CanClose = false;
-        var info = this.DeleteRemote && this.CanDeleteRemote ? this.Info : null;
+        Busy = true;
+        CanClose = false;
+        var info = DeleteRemote && CanDeleteRemote ? Info : null;
         // Forced, as in the old app: the dialog is the confirmation.
-        var deleted = await tab.RunAsync($"Delete branch {this.Branch}", (repo, ct) => repo.DeleteBranchAsync(this.Branch, force: true, ct));
+        var deleted = await tab.RunAsync($"Delete branch {Branch}", (repo, ct) => repo.DeleteBranchAsync(Branch, force: true, ct));
         if (deleted && info is { RemoteName: { } remote, RemoteBranchName: { } remoteBranch })
         {
             await tab.RunAsync($"Delete {remote}/{remoteBranch}", (repo, ct) => repo.DeleteRemoteBranchAsync(remote, remoteBranch, ct));
         }
-        this.Busy = false;
-        this.CanClose = true;
-        this.Close(deleted);
+        Busy = false;
+        CanClose = true;
+        Close(deleted);
     }
 }

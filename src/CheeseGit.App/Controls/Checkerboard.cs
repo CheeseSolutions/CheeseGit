@@ -16,8 +16,8 @@ public sealed class Checkerboard : Decorator
 
     private const double Cell = 8;
 
-    private StreamGeometry? squares;
-    private Size squaresSize;
+    private StreamGeometry? _squares;
+    private Size _squaresSize;
 
     static Checkerboard()
     {
@@ -26,27 +26,27 @@ public sealed class Checkerboard : Decorator
 
     public IBrush? Light
     {
-        get => this.GetValue(LightProperty);
-        set => this.SetValue(LightProperty, value);
+        get => GetValue(LightProperty);
+        set => SetValue(LightProperty, value);
     }
 
     public IBrush? Dark
     {
-        get => this.GetValue(DarkProperty);
-        set => this.SetValue(DarkProperty, value);
+        get => GetValue(DarkProperty);
+        set => SetValue(DarkProperty, value);
     }
 
     public override void Render(DrawingContext context)
     {
-        var size = this.Bounds.Size;
+        var size = Bounds.Size;
         if (size.Width <= 0 || size.Height <= 0) return;
-        context.FillRectangle(this.Light ?? Brushes.White, new Rect(size));
-        if (this.Dark is not { } dark) return;
+        context.FillRectangle(Light ?? Brushes.White, new Rect(size));
+        if (Dark is not { } dark) return;
         // One geometry for all dark cells, rebuilt only when the size changes.
-        if (this.squares is null || this.squaresSize != size)
+        if (_squares is null || _squaresSize != size)
         {
-            this.squares = new StreamGeometry();
-            using (var g = this.squares.Open())
+            _squares = new StreamGeometry();
+            using (var g = _squares.Open())
             {
                 for (var row = 0; row * Cell < size.Height; row++)
                 {
@@ -64,8 +64,8 @@ public sealed class Checkerboard : Decorator
                     }
                 }
             }
-            this.squaresSize = size;
+            _squaresSize = size;
         }
-        context.DrawGeometry(dark, null, this.squares);
+        context.DrawGeometry(dark, null, _squares);
     }
 }

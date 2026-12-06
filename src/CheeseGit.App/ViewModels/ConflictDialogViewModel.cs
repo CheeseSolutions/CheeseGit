@@ -37,11 +37,11 @@ public sealed partial class ConflictFileRow(ConflictDialogViewModel owner, GitPa
     [NotifyPropertyChangedFor(nameof(CountText), nameof(CountToolTip))]
     public partial int Count { get; set; } = count;
 
-    public string CountText => this.Count > 0 ? this.Count.ToString() : "!";
+    public string CountText => Count > 0 ? Count.ToString() : "!";
 
-    public string CountToolTip => this.Count switch
+    public string CountToolTip => Count switch
     {
-        0 when this.IsLfs => "A Git LFS file: choose the version to keep",
+        0 when IsLfs => "A Git LFS file: choose the version to keep",
         0 => "No conflict markers in the file (binary, deleted on one side, or already edited): choose the version to keep",
         1 => "1 conflicting region",
         var n => $"{n} conflicting regions",
@@ -51,11 +51,11 @@ public sealed partial class ConflictFileRow(ConflictDialogViewModel owner, GitPa
     [NotifyPropertyChangedFor(nameof(IsCurrent), nameof(IsIncoming), nameof(IsBoth), nameof(IsHandled))]
     public partial ConflictResolution? Resolution { get; set; }
 
-    public bool IsCurrent => this.Resolution == ConflictResolution.AcceptCurrent;
+    public bool IsCurrent => Resolution == ConflictResolution.AcceptCurrent;
 
-    public bool IsIncoming => this.Resolution == ConflictResolution.AcceptIncoming;
+    public bool IsIncoming => Resolution == ConflictResolution.AcceptIncoming;
 
-    public bool IsBoth => this.Resolution == ConflictResolution.AcceptBoth;
+    public bool IsBoth => Resolution == ConflictResolution.AcceptBoth;
 
     /// <summary>The markers are gone from the working tree (edited or merged in a tool): completing stages the file as it is.</summary>
     [ObservableProperty]
@@ -67,11 +67,11 @@ public sealed partial class ConflictFileRow(ConflictDialogViewModel owner, GitPa
     [NotifyPropertyChangedFor(nameof(IsResolvedOutside), nameof(IsOpen), nameof(IsHandled))]
     public partial bool StagedOutside { get; set; }
 
-    public bool IsResolvedOutside => this.EditedOutside || this.StagedOutside;
+    public bool IsResolvedOutside => EditedOutside || StagedOutside;
 
-    public bool IsOpen => !this.IsResolvedOutside;
+    public bool IsOpen => !IsResolvedOutside;
 
-    public bool IsHandled => this.IsResolvedOutside || this.Resolution is not null;
+    public bool IsHandled => IsResolvedOutside || Resolution is not null;
 
     public ConflictDialogViewModel Owner => owner;
 
@@ -81,17 +81,17 @@ public sealed partial class ConflictFileRow(ConflictDialogViewModel owner, GitPa
 
     // A second click on the chosen side clears it (old app).
     [RelayCommand]
-    private void ChooseCurrent() => this.Choose(ConflictResolution.AcceptCurrent);
+    private void ChooseCurrent() => Choose(ConflictResolution.AcceptCurrent);
 
     [RelayCommand]
-    private void ChooseIncoming() => this.Choose(ConflictResolution.AcceptIncoming);
+    private void ChooseIncoming() => Choose(ConflictResolution.AcceptIncoming);
 
     [RelayCommand]
-    private void ChooseBoth() => this.Choose(ConflictResolution.AcceptBoth);
+    private void ChooseBoth() => Choose(ConflictResolution.AcceptBoth);
 
     private void Choose(ConflictResolution resolution)
     {
-        this.Resolution = this.Resolution == resolution ? null : resolution;
+        Resolution = Resolution == resolution ? null : resolution;
         owner.OnRowChanged();
     }
 
@@ -104,11 +104,11 @@ public sealed partial class MergeToolChoice(ConflictDialogViewModel owner, Merge
 {
     public MergeTool Tool { get; } = tool;
 
-    public string Name => this.Tool.DisplayName;
+    public string Name => Tool.DisplayName;
 
     public Avalonia.Media.Imaging.Bitmap? Icon { get; } = MergeToolIcons.For(tool);
 
-    public bool HasIcon => this.Icon is not null;
+    public bool HasIcon => Icon is not null;
 
     public bool IsSelected { get; } = isSelected;
 
@@ -116,7 +116,7 @@ public sealed partial class MergeToolChoice(ConflictDialogViewModel owner, Merge
     [RelayCommand]
     private async Task Select()
     {
-        owner.SelectTool(this.Tool);
+        owner.SelectTool(Tool);
         if (row is not null) await owner.OpenInToolAsync(row);
     }
 }
@@ -129,16 +129,16 @@ public sealed partial class MergeToolChoice(ConflictDialogViewModel owner, Merge
 /// </summary>
 public sealed partial class ConflictDialogViewModel : DialogViewModel
 {
-    private readonly RepoTabViewModel tab;
+    private readonly RepoTabViewModel _tab;
 
     public ConflictDialogViewModel(RepoTabViewModel tab, OperationState state)
     {
-        this.tab = tab;
-        this.Kind = state.Kind;
-        this.CanAbortOperation = state.CanAbort;
-        this.Incoming = state.Kind == OperationKind.StashApply ? StashViewModel.FormatMessage(state.Incoming).Title : state.Incoming;
-        this.Message = this.DefaultMessage;
-        this.UpdateTools();
+        _tab = tab;
+        Kind = state.Kind;
+        CanAbortOperation = state.CanAbort;
+        Incoming = state.Kind == OperationKind.StashApply ? StashViewModel.FormatMessage(state.Incoming).Title : state.Incoming;
+        Message = DefaultMessage;
+        UpdateTools();
     }
 
     public OperationKind Kind { get; }
@@ -150,7 +150,7 @@ public sealed partial class ConflictDialogViewModel : DialogViewModel
     [NotifyPropertyChangedFor(nameof(Subtitle))]
     public partial string Incoming { get; private set; }
 
-    private string Verb => this.Kind switch
+    private string Verb => Kind switch
     {
         OperationKind.Revert => "Revert",
         OperationKind.CherryPick => "Cherry-pick",
@@ -159,52 +159,52 @@ public sealed partial class ConflictDialogViewModel : DialogViewModel
         _ => "Merge",
     };
 
-    public string Title => this.Kind == OperationKind.StashApply ? "Stash conflicts" : $"{this.Verb} conflicts";
+    public string Title => Kind == OperationKind.StashApply ? "Stash conflicts" : $"{Verb} conflicts";
 
-    public string Subtitle => this.Kind switch
+    public string Subtitle => Kind switch
     {
-        OperationKind.Revert => $"Reverting {this.Incoming}",
-        OperationKind.CherryPick => $"Cherry-picking {this.Incoming}",
+        OperationKind.Revert => $"Reverting {Incoming}",
+        OperationKind.CherryPick => $"Cherry-picking {Incoming}",
         // git's stash pop: "current" is the new branch, "incoming" the changes brought.
-        OperationKind.Switch => $"Bringing your changes from {this.Incoming} to {this.tab.Snapshot?.Head.Branch ?? "the current branch"}",
-        OperationKind.StashApply => $"Applying \"{this.Incoming}\" to {this.tab.Snapshot?.Head.Branch ?? "the current branch"}",
-        _ => $"Merging {this.Incoming} into {this.tab.Snapshot?.Head.Branch ?? "the current branch"}",
+        OperationKind.Switch => $"Bringing your changes from {Incoming} to {_tab.Snapshot?.Head.Branch ?? "the current branch"}",
+        OperationKind.StashApply => $"Applying \"{Incoming}\" to {_tab.Snapshot?.Head.Branch ?? "the current branch"}",
+        _ => $"Merging {Incoming} into {_tab.Snapshot?.Head.Branch ?? "the current branch"}",
     };
 
-    public string AbortLabel => $"Abort {this.Verb.ToLowerInvariant()}";
+    public string AbortLabel => $"Abort {Verb.ToLowerInvariant()}";
 
-    public string AbortToolTip => this.Kind switch
+    public string AbortToolTip => Kind switch
     {
-        OperationKind.Switch => $"Go back to {this.Incoming} with your changes as they were before the switch",
+        OperationKind.Switch => $"Go back to {Incoming} with your changes as they were before the switch",
         OperationKind.StashApply => "Put the files back as they were before the stash was applied; the stash entry stays",
-        _ => $"Stop the {this.Verb.ToLowerInvariant()} and go back to where it started",
+        _ => $"Stop the {Verb.ToLowerInvariant()} and go back to where it started",
     };
 
     /// <summary>A switch or stash apply makes no commit: the changes stay uncommitted.</summary>
-    public bool NeedsMessage => this.Kind is not (OperationKind.Switch or OperationKind.StashApply);
+    public bool NeedsMessage => Kind is not (OperationKind.Switch or OperationKind.StashApply);
 
-    public string NoFilesText => this.Kind switch
+    public string NoFilesText => Kind switch
     {
         OperationKind.Switch => "No conflicts left. Complete to keep your changes on this branch.",
         OperationKind.StashApply => "No conflicts left. Complete to keep the applied changes.",
         _ => "No conflicts left. Complete to commit.",
     };
 
-    public string CompleteToolTip => this.Kind switch
+    public string CompleteToolTip => Kind switch
     {
         OperationKind.Switch => "Stage the chosen versions and drop the copy of your changes kept in the stash",
         OperationKind.StashApply => "Stage the chosen versions; a popped stash entry is then dropped",
         _ => "Stage the chosen versions and commit",
     };
 
-    public string CompleteLabel => this.Busy ? "Completing…" : $"Complete {this.Verb.ToLowerInvariant()}";
+    public string CompleteLabel => Busy ? "Completing…" : $"Complete {Verb.ToLowerInvariant()}";
 
-    private string DefaultMessage => this.Kind switch
+    private string DefaultMessage => Kind switch
     {
-        OperationKind.Revert => $"Revert \"{this.Incoming}\"",
-        OperationKind.CherryPick => $"Cherry-pick {this.Incoming}",
+        OperationKind.Revert => $"Revert \"{Incoming}\"",
+        OperationKind.CherryPick => $"Cherry-pick {Incoming}",
         OperationKind.Switch or OperationKind.StashApply => "",
-        _ => $"Merge branch '{this.Incoming}'",
+        _ => $"Merge branch '{Incoming}'",
     };
 
     public ObservableCollection<ConflictFileRow> Files { get; } = [];
@@ -214,7 +214,7 @@ public sealed partial class ConflictDialogViewModel : DialogViewModel
     public partial bool Loaded { get; private set; }
 
     /// <summary>Everything was resolved before the dialog opened (e.g. staged in a terminal): only the commit is left.</summary>
-    public bool NoFiles => this.Loaded && this.Files.Count == 0;
+    public bool NoFiles => Loaded && Files.Count == 0;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(CompleteCommand))]
@@ -229,7 +229,7 @@ public sealed partial class ConflictDialogViewModel : DialogViewModel
     [NotifyPropertyChangedFor(nameof(HasError))]
     public partial string? Error { get; private set; }
 
-    public bool HasError => this.Error is not null;
+    public bool HasError => Error is not null;
 
     // ── Merge tools ──────────────────────────────────────────────────
 
@@ -241,53 +241,53 @@ public sealed partial class ConflictDialogViewModel : DialogViewModel
     [NotifyPropertyChangedFor(nameof(HasManyTools), nameof(OpenCornerRadius))]
     public partial IReadOnlyList<MergeToolChoice> ToolChoices { get; private set; } = [];
 
-    public bool HasTool => this.Tool is not null;
+    public bool HasTool => Tool is not null;
 
-    public bool NoTool => this.Tool is null;
+    public bool NoTool => Tool is null;
 
-    public bool HasManyTools => this.ToolChoices.Count > 1;
+    public bool HasManyTools => ToolChoices.Count > 1;
 
     /// <summary>Square on the right when the menu arrow sits next to the Open button.</summary>
-    public Avalonia.CornerRadius OpenCornerRadius => this.HasManyTools ? new(4, 0, 0, 4) : new(4);
+    public Avalonia.CornerRadius OpenCornerRadius => HasManyTools ? new(4, 0, 0, 4) : new(4);
 
-    public string OpenLabel => this.Tool is { } t ? $"Open in {t.DisplayName}" : "No merge tool";
+    public string OpenLabel => Tool is { } t ? $"Open in {t.DisplayName}" : "No merge tool";
 
-    public string OpenToolTip => this.Tool is null ? this.NoToolTip : this.OpenLabel;
+    public string OpenToolTip => Tool is null ? NoToolTip : OpenLabel;
 
-    public Avalonia.Media.Imaging.Bitmap? ToolIcon => MergeToolIcons.For(this.Tool);
+    public Avalonia.Media.Imaging.Bitmap? ToolIcon => MergeToolIcons.For(Tool);
 
-    public bool HasToolIcon => this.ToolIcon is not null;
+    public bool HasToolIcon => ToolIcon is not null;
 
     public string NoToolTip => "No supported merge tool found (VS Code, Rider, IntelliJ, Meld, KDiff3, Beyond Compare, Vim)";
 
     private void UpdateTools()
     {
-        var registry = this.tab.MainShell.MergeTools;
-        var tool = registry.Pick(this.tab.MainShell.Settings.PreferredMergeTool);
-        this.Tool = tool;
-        this.ToolChoices = [.. registry.Available().Select(t => new MergeToolChoice(this, t, t.Id == tool?.Id))];
-        foreach (var row in this.Files) this.UpdateTools(row);
+        var registry = _tab.MainShell.MergeTools;
+        var tool = registry.Pick(_tab.MainShell.Settings.PreferredMergeTool);
+        Tool = tool;
+        ToolChoices = [.. registry.Available().Select(t => new MergeToolChoice(this, t, t.Id == tool?.Id))];
+        foreach (var row in Files) UpdateTools(row);
     }
 
     private void UpdateTools(ConflictFileRow row) =>
-        row.ToolChoices = [.. this.ToolChoices.Select(c => new MergeToolChoice(this, c.Tool, c.IsSelected, row))];
+        row.ToolChoices = [.. ToolChoices.Select(c => new MergeToolChoice(this, c.Tool, c.IsSelected, row))];
 
     internal void SelectTool(MergeTool tool)
     {
-        var shell = this.tab.MainShell;
+        var shell = _tab.MainShell;
         shell.Settings.PreferredMergeTool = tool.Id;
         shell.Store.Save();
-        this.UpdateTools();
+        UpdateTools();
     }
 
     internal async Task OpenInToolAsync(ConflictFileRow row)
     {
-        if (this.Tool is not { } tool) return;
-        this.Error = null;
+        if (Tool is not { } tool) return;
+        Error = null;
         // Reads the index stages and starts the tool; it does not wait for the tool to close.
-        var started = await this.tab.ReadAsync($"Open {row.DisplayPath} in {tool.DisplayName:public}", async repo =>
-            await this.tab.MainShell.MergeTools.OpenAsync(tool, repo, row.Path));
-        if (started is null) this.Error = $"Could not open {row.DisplayPath} in {tool.DisplayName}.";
+        var started = await _tab.ReadAsync($"Open {row.DisplayPath} in {tool.DisplayName:public}", async repo =>
+            await _tab.MainShell.MergeTools.OpenAsync(tool, repo, row.Path));
+        if (started is null) Error = $"Could not open {row.DisplayPath} in {tool.DisplayName}.";
     }
 
     // ── Loading and refreshing ───────────────────────────────────────
@@ -296,25 +296,25 @@ public sealed partial class ConflictDialogViewModel : DialogViewModel
     /// Set once git's prepared message is in: until then a refresh (a snapshot arriving) must not
     /// mark the dialog loaded, or Complete could commit the placeholder message.
     /// </summary>
-    private bool messageRead;
+    private bool _messageRead;
 
     public async Task LoadAsync()
     {
-        this.messageRead = false;
-        var prepared = await this.tab.ReadAsync("Read merge message", async repo => await repo.PreparedMessageAsync() ?? "");
-        if (prepared is { Length: > 0 } && this.Message == this.DefaultMessage) this.Message = prepared;
-        this.messageRead = true;
-        await this.RefreshAsync();
+        _messageRead = false;
+        var prepared = await _tab.ReadAsync("Read merge message", async repo => await repo.PreparedMessageAsync() ?? "");
+        if (prepared is { Length: > 0 } && Message == DefaultMessage) Message = prepared;
+        _messageRead = true;
+        await RefreshAsync();
     }
 
     /// <summary>Re-reads the conflicts: files resolved or staged elsewhere are marked, new ones added.</summary>
     public async Task RefreshAsync()
     {
-        if (this.Busy || !this.messageRead) return;
-        var counts = await this.tab.ReadAsync("List conflicts", repo => repo.ConflictCountsAsync());
-        if (counts is null || this.Busy) return;
+        if (Busy || !_messageRead) return;
+        var counts = await _tab.ReadAsync("List conflicts", repo => repo.ConflictCountsAsync());
+        if (counts is null || Busy) return;
         var byPath = counts.ToDictionary(c => c.Path);
-        foreach (var row in this.Files)
+        foreach (var row in Files)
         {
             if (byPath.Remove(row.Path, out var info))
             {
@@ -330,81 +330,81 @@ public sealed partial class ConflictDialogViewModel : DialogViewModel
         foreach (var info in counts.Where(c => byPath.ContainsKey(c.Path)))
         {
             var row = new ConflictFileRow(this, info.Path, info.ConflictCount, info.CanMergeLines, info.IsLfs);
-            this.UpdateTools(row);
-            this.Files.Add(row);
+            UpdateTools(row);
+            Files.Add(row);
         }
-        this.Loaded = true;
-        this.OnPropertyChanged(nameof(this.NoFiles));
-        this.OnRowChanged();
+        Loaded = true;
+        OnPropertyChanged(nameof(NoFiles));
+        OnRowChanged();
     }
 
-    internal void OnRowChanged() => this.CompleteCommand.NotifyCanExecuteChanged();
+    internal void OnRowChanged() => CompleteCommand.NotifyCanExecuteChanged();
 
     // ── Completing and aborting ──────────────────────────────────────
 
-    private bool CanComplete() => !this.Busy && this.Loaded && (!this.NeedsMessage || this.Message.Trim().Length > 0) && this.Files.All(f => f.IsHandled);
+    private bool CanComplete() => !Busy && Loaded && (!NeedsMessage || Message.Trim().Length > 0) && Files.All(f => f.IsHandled);
 
     [RelayCommand(CanExecute = nameof(CanComplete))]
     private async Task Complete()
     {
-        this.Busy = true;
-        this.CanClose = false;
-        this.Error = null;
-        var kind = this.Kind;
-        var message = this.Message.Trim();
-        var plan = this.Files
+        Busy = true;
+        CanClose = false;
+        Error = null;
+        var kind = Kind;
+        var message = Message.Trim();
+        var plan = Files
             .Where(f => !f.StagedOutside)
             .Select(f => (f.Path, Resolution: f.EditedOutside ? ConflictResolution.KeepWorkingTree : f.Resolution!.Value))
             .ToList();
         var finished = true;
-        var done = await this.tab.RunAsync($"Complete {this.Verb.ToLowerInvariant():public}", async (repo, ct) =>
+        var done = await _tab.RunAsync($"Complete {Verb.ToLowerInvariant():public}", async (repo, ct) =>
         {
             foreach (var (path, resolution) in plan) await repo.ResolveConflictAsync(path, resolution, ct);
             finished = await repo.ContinueOperationAsync(kind, message, ct);
         });
-        this.Busy = false;
-        this.CanClose = true;
+        Busy = false;
+        CanClose = true;
         if (!done)
         {
             // The resolutions that were applied stay applied; the refresh shows what is left.
-            await this.RefreshAsync();
+            await RefreshAsync();
             return;
         }
-        if (!finished && this.tab.Session?.Snapshot.Operation is { } next)
+        if (!finished && _tab.Session?.Snapshot.Operation is { } next)
         {
             // A later commit of the cherry-pick sequence conflicts too: the dialog moves on to it.
-            this.Incoming = next.Incoming;
-            this.Message = this.DefaultMessage;
-            this.Files.Clear();
-            this.Loaded = false;
-            await this.LoadAsync();
+            Incoming = next.Incoming;
+            Message = DefaultMessage;
+            Files.Clear();
+            Loaded = false;
+            await LoadAsync();
             return;
         }
-        this.tab.MainShell.ShowInfo(kind switch
+        _tab.MainShell.ShowInfo(kind switch
         {
-            OperationKind.Revert => $"Reverted {this.Incoming}",
-            OperationKind.CherryPick => $"Cherry-picked {this.Incoming}",
-            OperationKind.Switch => $"Your changes from {this.Incoming} are on {this.tab.Snapshot?.Head.Branch ?? "this branch"}",
-            OperationKind.StashApply => $"Applied stash \"{this.Incoming}\"",
-            _ => $"Merged {this.Incoming}",
+            OperationKind.Revert => $"Reverted {Incoming}",
+            OperationKind.CherryPick => $"Cherry-picked {Incoming}",
+            OperationKind.Switch => $"Your changes from {Incoming} are on {_tab.Snapshot?.Head.Branch ?? "this branch"}",
+            OperationKind.StashApply => $"Applied stash \"{Incoming}\"",
+            _ => $"Merged {Incoming}",
         });
-        this.Close(true);
+        Close(true);
     }
 
-    private bool CanAbort() => !this.Busy && this.CanAbortOperation;
+    private bool CanAbort() => !Busy && CanAbortOperation;
 
     [RelayCommand(CanExecute = nameof(CanAbort))]
     private async Task Abort()
     {
-        this.Busy = true;
-        this.CanClose = false;
-        var kind = this.Kind;
-        var done = await this.tab.RunAsync($"Abort {this.Verb.ToLowerInvariant():public}", (repo, ct) => repo.AbortOperationAsync(kind, ct));
-        this.Busy = false;
-        this.CanClose = true;
+        Busy = true;
+        CanClose = false;
+        var kind = Kind;
+        var done = await _tab.RunAsync($"Abort {Verb.ToLowerInvariant():public}", (repo, ct) => repo.AbortOperationAsync(kind, ct));
+        Busy = false;
+        CanClose = true;
         if (!done) return;
-        if (kind == OperationKind.Switch) this.tab.MainShell.ShowInfo($"Back on {this.Incoming} with your changes");
-        if (kind == OperationKind.StashApply) this.tab.MainShell.ShowInfo("The stash was not applied; its entry is still there");
-        this.Close(false);
+        if (kind == OperationKind.Switch) _tab.MainShell.ShowInfo($"Back on {Incoming} with your changes");
+        if (kind == OperationKind.StashApply) _tab.MainShell.ShowInfo("The stash was not applied; its entry is still there");
+        Close(false);
     }
 }

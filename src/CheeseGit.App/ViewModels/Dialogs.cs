@@ -16,13 +16,13 @@ public sealed partial class AlertViewModel(MainViewModel owner, string message, 
 
     public bool IsError { get; } = isError;
 
-    public bool IsInfo => !this.IsError;
+    public bool IsInfo => !IsError;
 
-    public string Icon => this.IsError ? "✕" : "ℹ";
+    public string Icon => IsError ? "✕" : "ℹ";
 
     public string? ActionLabel { get; } = actionLabel;
 
-    public bool HasAction => this.ActionLabel is not null;
+    public bool HasAction => ActionLabel is not null;
 
     /// <summary>Stays until dismissed instead of giving way to the next info alert.</summary>
     public bool Sticky { get; init; }
@@ -34,7 +34,7 @@ public sealed partial class AlertViewModel(MainViewModel owner, string message, 
     private void Dismiss()
     {
         owner.Alerts.Remove(this);
-        this.OnDismissed?.Invoke();
+        OnDismissed?.Invoke();
     }
 
     /// <summary>Shown for 1.5 s after copying (old app: a fading "Copied!" beside the button).</summary>
@@ -42,21 +42,21 @@ public sealed partial class AlertViewModel(MainViewModel owner, string message, 
     [NotifyPropertyChangedFor(nameof(NotCopied))]
     public partial bool Copied { get; private set; }
 
-    public bool NotCopied => !this.Copied;
+    public bool NotCopied => !Copied;
 
-    private IDisposable? copiedTimer;
+    private IDisposable? _copiedTimer;
 
     /// <summary>Snapshot mode: the copied state, without touching the clipboard.</summary>
-    internal void ShowCopiedSample() => this.Copied = true;
+    internal void ShowCopiedSample() => Copied = true;
 
     [RelayCommand]
     private async Task Copy()
     {
-        await owner.SetClipboardTextAsync(this.Message);
-        this.Copied = true;
+        await owner.SetClipboardTextAsync(Message);
+        Copied = true;
         // Copying again restarts the 1.5 s instead of hiding the first one's label early.
-        this.copiedTimer?.Dispose();
-        this.copiedTimer = DispatcherTimer.RunOnce(() => this.Copied = false, TimeSpan.FromSeconds(1.5));
+        _copiedTimer?.Dispose();
+        _copiedTimer = DispatcherTimer.RunOnce(() => Copied = false, TimeSpan.FromSeconds(1.5));
     }
 
     [RelayCommand]
@@ -70,24 +70,24 @@ public sealed partial class AlertViewModel(MainViewModel owner, string message, 
 /// <summary>Base for the in-window modal dialogs; the window shows <see cref="MainViewModel.Dialog"/> over a backdrop.</summary>
 public abstract partial class DialogViewModel : ObservableObject
 {
-    private readonly TaskCompletionSource<bool> result = new();
+    private readonly TaskCompletionSource<bool> _result = new();
 
     /// <summary>False while the dialog runs something that must not be interrupted.</summary>
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(CancelCommand))]
     public partial bool CanClose { get; protected set; } = true;
 
-    public Task<bool> Result => this.result.Task;
+    public Task<bool> Result => _result.Task;
 
     internal MainViewModel? Owner { get; set; }
 
     [RelayCommand(CanExecute = nameof(CanClose))]
-    public virtual void Cancel() => this.Close(false);
+    public virtual void Cancel() => Close(false);
 
     protected void Close(bool confirmed)
     {
-        this.Owner?.CloseDialog(this);
-        this.result.TrySetResult(confirmed);
+        Owner?.CloseDialog(this);
+        _result.TrySetResult(confirmed);
     }
 }
 
@@ -99,10 +99,10 @@ public sealed partial class ConfirmDialogViewModel(string message, string confir
 
     public bool Destructive { get; } = destructive;
 
-    public bool NotDestructive => !this.Destructive;
+    public bool NotDestructive => !Destructive;
 
     [RelayCommand]
-    private void Confirm() => this.Close(true);
+    private void Confirm() => Close(true);
 }
 
 /// <summary>Asks whether local changes go along to the new branch or stay on the old one (#52).</summary>
@@ -112,11 +112,11 @@ public sealed partial class SwitchChangesDialogViewModel(string from, string to)
 
     public string To { get; } = to;
 
-    public string Title => $"You have changes on {this.From}";
+    public string Title => $"You have changes on {From}";
 
-    public string LeaveLabel => $"Leave on {this.From}";
+    public string LeaveLabel => $"Leave on {From}";
 
-    public string BringLabel => $"Bring to {this.To}";
+    public string BringLabel => $"Bring to {To}";
 
     /// <summary>The answer, once the dialog closed with one.</summary>
     public SwitchChanges? Choice { get; private set; }
@@ -127,15 +127,15 @@ public sealed partial class SwitchChangesDialogViewModel(string from, string to)
     [RelayCommand]
     private void Leave()
     {
-        this.Choice = SwitchChanges.Leave;
-        this.Close(true);
+        Choice = SwitchChanges.Leave;
+        Close(true);
     }
 
     [RelayCommand]
     private void Bring()
     {
-        this.Choice = SwitchChanges.Bring;
-        this.Close(true);
+        Choice = SwitchChanges.Bring;
+        Close(true);
     }
 }
 
@@ -147,19 +147,19 @@ public sealed partial class AskpassDialogViewModel(AskpassRequest request) : Dia
     /// <summary>git's or ssh's own words: they name the host, the user or the key.</summary>
     public string Prompt { get; } = request.Prompt.Trim();
 
-    public bool IsText => this.Request.Kind == AskpassKind.Text;
+    public bool IsText => Request.Kind == AskpassKind.Text;
 
-    public bool IsSecret => this.Request.Kind == AskpassKind.Secret;
+    public bool IsSecret => Request.Kind == AskpassKind.Secret;
 
-    public bool IsConfirm => this.Request.Kind == AskpassKind.Confirm;
+    public bool IsConfirm => Request.Kind == AskpassKind.Confirm;
 
-    public bool HasField => !this.IsConfirm;
+    public bool HasField => !IsConfirm;
 
-    public string Title => this.IsConfirm
-        ? this.Prompt.Contains("authenticity of host", StringComparison.Ordinal) ? "Unknown host" : "Confirm"
+    public string Title => IsConfirm
+        ? Prompt.Contains("authenticity of host", StringComparison.Ordinal) ? "Unknown host" : "Confirm"
         : "Authentication required";
 
-    public string SubmitLabel => this.IsConfirm ? "Continue" : "OK";
+    public string SubmitLabel => IsConfirm ? "Continue" : "OK";
 
     [ObservableProperty]
     public partial string Answer { get; set; } = "";
@@ -169,10 +169,10 @@ public sealed partial class AskpassDialogViewModel(AskpassRequest request) : Dia
     public partial bool Remember { get; set; }
 
     [RelayCommand]
-    private void Submit() => this.Close(true);
+    private void Submit() => Close(true);
 
     /// <summary>git stopped waiting (the operation was cancelled): the question goes away unanswered.</summary>
-    internal void Withdraw() => this.Close(false);
+    internal void Withdraw() => Close(false);
 }
 
 /// <summary>
@@ -184,33 +184,33 @@ public sealed partial class ProblemReportDialogViewModel(ProblemReport anonymize
     /// <summary>A long log as one text block took seconds to lay out; the saved file has all of it.</summary>
     internal const int PreviewLines = 200;
 
-    private Bitmap? anonymizedImage;
-    private Bitmap? plainImage;
+    private Bitmap? _anonymizedImage;
+    private Bitmap? _plainImage;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Report), nameof(Screenshot), nameof(HasScreenshot), nameof(LogPreview), nameof(EnvironmentText))]
     public partial bool Anonymized { get; set; } = true;
 
-    public ProblemReport Report => this.Anonymized ? anonymized : plain;
+    public ProblemReport Report => Anonymized ? anonymized : plain;
 
-    public Bitmap? Screenshot => this.Anonymized
-        ? this.anonymizedImage ??= Decode(anonymized.Screenshot)
-        : this.plainImage ??= Decode(plain.Screenshot);
+    public Bitmap? Screenshot => Anonymized
+        ? _anonymizedImage ??= Decode(anonymized.Screenshot)
+        : _plainImage ??= Decode(plain.Screenshot);
 
-    public bool HasScreenshot => this.Report.Screenshot is not null;
+    public bool HasScreenshot => Report.Screenshot is not null;
 
     public string LogPreview
     {
         get
         {
-            var log = this.Report.Log;
+            var log = Report.Log;
             if (log.Length == 0) return "The command log is empty.";
             var lines = log.Split('\n');
             return lines.Length <= PreviewLines ? log : string.Join('\n', lines[..PreviewLines]) + $"\n… {lines.Length - PreviewLines} more lines in the saved report";
         }
     }
 
-    public string EnvironmentText => this.Report.Environment;
+    public string EnvironmentText => Report.Environment;
 
     public string SuggestedName { get; } = $"cheesegit-report-{DateTime.Now:yyyyMMdd-HHmmss}.zip";
 
@@ -218,7 +218,7 @@ public sealed partial class ProblemReportDialogViewModel(ProblemReport anonymize
     private async Task Save()
     {
         if (platform is null) return;
-        if (await platform.SaveFileAsync("Save problem report", this.SuggestedName, this.Report.ToZip())) this.Close(true);
+        if (await platform.SaveFileAsync("Save problem report", SuggestedName, Report.ToZip())) Close(true);
     }
 
     private static Bitmap? Decode(byte[]? png)
@@ -245,22 +245,22 @@ public sealed partial class AboutDialogViewModel(string version, string gitVersi
 /// <summary>Settings that are not a one-click toggle elsewhere (theme lives in the options menu too).</summary>
 public sealed partial class SettingsDialogViewModel : DialogViewModel
 {
-    private readonly SettingsStore store;
-    private readonly ThemeManager themes;
+    private readonly SettingsStore _store;
+    private readonly ThemeManager _themes;
 
     public SettingsDialogViewModel(SettingsStore store, ThemeManager themes, bool canUpdate = false)
     {
-        this.store = store;
-        this.themes = themes;
-        this.CanUpdate = canUpdate;
-        this.CheckForUpdates = store.Settings.CheckForUpdates;
-        this.Theme = themes.Choice;
-        this.NativeWayland = store.Settings.NativeWayland;
-        this.UiScale = UiScaleLabel(store.Settings.UiScale);
-        this.SplitDiff = store.Settings.DiffViewMode == DiffViewMode.Split;
-        this.SwitchChanges = SwitchChoices[(int)store.Settings.SwitchChanges];
+        _store = store;
+        _themes = themes;
+        CanUpdate = canUpdate;
+        CheckForUpdates = store.Settings.CheckForUpdates;
+        Theme = themes.Choice;
+        NativeWayland = store.Settings.NativeWayland;
+        UiScale = UiScaleLabel(store.Settings.UiScale);
+        SplitDiff = store.Settings.DiffViewMode == DiffViewMode.Split;
+        SwitchChanges = SwitchChoices[(int)store.Settings.SwitchChanges];
         var lfs = Array.IndexOf(LfsDownloadLimits, store.Settings.LfsAutoDownloadMegabytes);
-        this.LfsDownload = LfsDownloadLabels[lfs < 0 ? Array.IndexOf(LfsDownloadLimits, 10) : lfs];
+        LfsDownload = LfsDownloadLabels[lfs < 0 ? Array.IndexOf(LfsDownloadLimits, 10) : lfs];
     }
 
     /// <summary>Choices for <see cref="AppSettings.LfsAutoDownloadMegabytes"/>; 32 MB is the largest image previewed.</summary>
@@ -277,8 +277,8 @@ public sealed partial class SettingsDialogViewModel : DialogViewModel
     {
         var index = Array.IndexOf(LfsDownloadLabels, value);
         if (index < 0) return;
-        this.store.Settings.LfsAutoDownloadMegabytes = LfsDownloadLimits[index];
-        this.store.Save();
+        this._store.Settings.LfsAutoDownloadMegabytes = LfsDownloadLimits[index];
+        this._store.Save();
     }
 
     /// <summary>Labels for <see cref="Services.SwitchChanges"/>, in its order.</summary>
@@ -293,8 +293,8 @@ public sealed partial class SettingsDialogViewModel : DialogViewModel
     {
         var index = Array.IndexOf(SwitchChoices, value);
         if (index < 0) return;
-        this.store.Settings.SwitchChanges = (Services.SwitchChanges)index;
-        this.store.Save();
+        this._store.Settings.SwitchChanges = (Services.SwitchChanges)index;
+        this._store.Save();
     }
 
     public IReadOnlyList<string> Themes => ThemeManager.Choices;
@@ -306,20 +306,20 @@ public sealed partial class SettingsDialogViewModel : DialogViewModel
     [ObservableProperty]
     public partial string UiScale { get; set; }
 
-    private bool syncingUiScale;
+    private bool _syncingUiScale;
 
     partial void OnUiScaleChanged(string value)
     {
-        if (this.syncingUiScale || !int.TryParse(value.TrimEnd('%'), out var percent)) return;
+        if (this._syncingUiScale || !int.TryParse(value.TrimEnd('%'), out var percent)) return;
         this.Owner?.SetUiScale(percent);
     }
 
     /// <summary>Follows Ctrl+plus / Ctrl+minus pressed while the dialog is open.</summary>
     internal void SyncUiScale(int percent)
     {
-        this.syncingUiScale = true;
-        this.UiScale = UiScaleLabel(percent);
-        this.syncingUiScale = false;
+        _syncingUiScale = true;
+        UiScale = UiScaleLabel(percent);
+        _syncingUiScale = false;
     }
 
     public string ConfigFolder => SettingsStore.DefaultDirectory;
@@ -340,8 +340,8 @@ public sealed partial class SettingsDialogViewModel : DialogViewModel
 
     partial void OnCheckForUpdatesChanged(bool value)
     {
-        this.store.Settings.CheckForUpdates = value;
-        this.store.Save();
+        this._store.Settings.CheckForUpdates = value;
+        this._store.Save();
     }
 
     [ObservableProperty]
@@ -349,15 +349,15 @@ public sealed partial class SettingsDialogViewModel : DialogViewModel
 
     partial void OnThemeChanged(string value)
     {
-        this.themes.Select(value);
-        this.store.Settings.Theme = value;
-        this.store.Save();
+        this._themes.Select(value);
+        this._store.Settings.Theme = value;
+        this._store.Save();
     }
 
     partial void OnNativeWaylandChanged(bool value)
     {
-        this.store.Settings.NativeWayland = value;
-        this.store.Save();
+        this._store.Settings.NativeWayland = value;
+        this._store.Save();
     }
 
     partial void OnSplitDiffChanged(bool value)
@@ -369,7 +369,7 @@ public sealed partial class SettingsDialogViewModel : DialogViewModel
 /// <summary>Shared by the create and clone dialogs: a parent folder plus the new repository's folder name.</summary>
 public abstract partial class NewRepositoryDialogViewModel : DialogViewModel
 {
-    protected NewRepositoryDialogViewModel(string? parentFolder) => this.ParentFolder = parentFolder ?? "";
+    protected NewRepositoryDialogViewModel(string? parentFolder) => ParentFolder = parentFolder ?? "";
 
     [ObservableProperty]
     public partial string ParentFolder { get; set; }
@@ -385,13 +385,13 @@ public abstract partial class NewRepositoryDialogViewModel : DialogViewModel
     // report "already exists" for the folder being cloned into.
     partial void OnBusyChanged(bool value) => this.PathInputsChanged();
 
-    public bool HasError => this.Error is not null;
+    public bool HasError => Error is not null;
 
     /// <summary>The folder that will be created, or null while the inputs are incomplete.</summary>
     protected abstract string FolderName { get; }
 
-    public string? TargetPath => this.ParentFolder.Trim().Length > 0 && this.FolderName.Length > 0
-        ? Path.Combine(this.ParentFolder.Trim(), this.FolderName)
+    public string? TargetPath => ParentFolder.Trim().Length > 0 && FolderName.Length > 0
+        ? Path.Combine(ParentFolder.Trim(), FolderName)
         : null;
 
     /// <summary>Why the target cannot be used, or null when it can (or the inputs are incomplete).</summary>
@@ -399,9 +399,9 @@ public abstract partial class NewRepositoryDialogViewModel : DialogViewModel
     {
         get
         {
-            var parent = this.ParentFolder.Trim();
-            var name = this.FolderName;
-            if (parent.Length == 0 || name.Length == 0 || this.Busy) return null;
+            var parent = ParentFolder.Trim();
+            var name = FolderName;
+            if (parent.Length == 0 || name.Length == 0 || Busy) return null;
             if (name.IndexOfAny([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar]) >= 0 || name is "." or "..")
             {
                 return "The name cannot contain path separators.";
@@ -415,17 +415,17 @@ public abstract partial class NewRepositoryDialogViewModel : DialogViewModel
         }
     }
 
-    public bool PathOk => this.TargetPath is not null && this.PathError is null;
+    public bool PathOk => TargetPath is not null && PathError is null;
 
-    public string PathStatus => this.PathError ?? (this.PathOk ? this.TargetPath! : "");
+    public string PathStatus => PathError ?? (PathOk ? TargetPath! : "");
 
     protected void PathInputsChanged()
     {
-        this.OnPropertyChanged(nameof(this.TargetPath));
-        this.OnPropertyChanged(nameof(this.PathStatus));
-        this.OnPropertyChanged(nameof(this.PathOk));
-        this.OnPropertyChanged(nameof(this.PathError));
-        this.SubmitCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(TargetPath));
+        OnPropertyChanged(nameof(PathStatus));
+        OnPropertyChanged(nameof(PathOk));
+        OnPropertyChanged(nameof(PathError));
+        SubmitCommand.NotifyCanExecuteChanged();
     }
 
     partial void OnParentFolderChanged(string value)
@@ -438,30 +438,30 @@ public abstract partial class NewRepositoryDialogViewModel : DialogViewModel
     [RelayCommand]
     private async Task Browse()
     {
-        if (this.Owner is null) return;
-        if (await this.Owner.PickFolderAsync("Choose the parent folder") is { } folder) this.ParentFolder = folder;
+        if (Owner is null) return;
+        if (await Owner.PickFolderAsync("Choose the parent folder") is { } folder) ParentFolder = folder;
     }
 
-    private bool CanSubmit() => this.PathOk && !this.Busy;
+    private bool CanSubmit() => PathOk && !Busy;
 
     [RelayCommand(CanExecute = nameof(CanSubmit))]
     private async Task Submit()
     {
-        if (this.Owner is null || this.TargetPath is not { } target) return;
-        this.Error = null;
-        this.Busy = true;
-        this.CanClose = false;
+        if (Owner is null || TargetPath is not { } target) return;
+        Error = null;
+        Busy = true;
+        CanClose = false;
         try
         {
-            var path = await this.CreateAsync(target, this.Owner.Git);
-            this.Owner.RememberParentFolder(this.ParentFolder.Trim());
-            this.CanClose = true;
-            this.Close(true);
-            await this.Owner.OpenRepositoryAsync(path);
+            var path = await CreateAsync(target, Owner.Git);
+            Owner.RememberParentFolder(ParentFolder.Trim());
+            CanClose = true;
+            Close(true);
+            await Owner.OpenRepositoryAsync(path);
         }
         catch (Exception e) when (e is GitException or IOException or UnauthorizedAccessException)
         {
-            this.Error = e.Message;
+            Error = e.Message;
         }
         catch (OperationCanceledException)
         {
@@ -469,8 +469,8 @@ public abstract partial class NewRepositoryDialogViewModel : DialogViewModel
         }
         finally
         {
-            this.Busy = false;
-            this.CanClose = true;
+            Busy = false;
+            CanClose = true;
         }
     }
 
@@ -483,7 +483,7 @@ public sealed partial class CreateRepositoryDialogViewModel(string? parentFolder
     [ObservableProperty]
     public partial string Name { get; set; } = "";
 
-    protected override string FolderName => this.Name.Trim();
+    protected override string FolderName => Name.Trim();
 
     partial void OnNameChanged(string value)
     {
@@ -509,12 +509,12 @@ public sealed partial class CreateRepositoryDialogViewModel(string? parentFolder
 
 public sealed partial class CloneRepositoryDialogViewModel(string? parentFolder) : NewRepositoryDialogViewModel(parentFolder)
 {
-    private CancellationTokenSource? cancel;
+    private CancellationTokenSource? _cancel;
 
     [ObservableProperty]
     public partial string Url { get; set; } = "";
 
-    protected override string FolderName => this.Url.Trim().Length == 0 ? "" : GitRepository.DirectoryNameForUrl(this.Url.Trim());
+    protected override string FolderName => Url.Trim().Length == 0 ? "" : GitRepository.DirectoryNameForUrl(Url.Trim());
 
     partial void OnUrlChanged(string value)
     {
@@ -525,9 +525,9 @@ public sealed partial class CloneRepositoryDialogViewModel(string? parentFolder)
     /// <summary>Cancelling a running clone kills git; the dialog stays open so the user can retry.</summary>
     public override void Cancel()
     {
-        if (this.Busy)
+        if (Busy)
         {
-            this.cancel?.Cancel();
+            _cancel?.Cancel();
             return;
         }
         base.Cancel();
@@ -535,12 +535,12 @@ public sealed partial class CloneRepositoryDialogViewModel(string? parentFolder)
 
     protected override async Task<string> CreateAsync(string target, GitRunner git)
     {
-        this.CanClose = true; // Cancel stays available: it stops the clone.
-        using var cts = this.cancel = new CancellationTokenSource();
+        CanClose = true; // Cancel stays available: it stops the clone.
+        using var cts = _cancel = new CancellationTokenSource();
         using var scope = GitRunner.BeginOperation("Clone repository");
         try
         {
-            using var repo = await Task.Run(() => GitRepository.CloneAsync(this.Url.Trim(), Path.GetDirectoryName(target)!, git, cts.Token));
+            using var repo = await Task.Run(() => GitRepository.CloneAsync(Url.Trim(), Path.GetDirectoryName(target)!, git, cts.Token));
             return repo.Root;
         }
         catch (OperationCanceledException)
@@ -556,7 +556,7 @@ public sealed partial class CloneRepositoryDialogViewModel(string? parentFolder)
         }
         finally
         {
-            this.cancel = null;
+            _cancel = null;
         }
     }
 

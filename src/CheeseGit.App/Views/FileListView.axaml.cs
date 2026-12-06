@@ -8,35 +8,35 @@ namespace CheeseGit.App.Views;
 
 public partial class FileListView : UserControl
 {
-    private FileListViewModel? list;
+    private FileListViewModel? _list;
 
     public FileListView()
     {
-        this.InitializeComponent();
+        InitializeComponent();
         // Tunnel: the ListBox handles Up/Down itself (moving its own selection, which these lists bypass) before a bubbling handler would see them.
-        this.List.AddHandler(KeyDownEvent, this.OnListKeyDown, RoutingStrategies.Tunnel);
+        List.AddHandler(KeyDownEvent, OnListKeyDown, RoutingStrategies.Tunnel);
     }
 
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
-        if (this.list is not null) this.list.PropertyChanged -= this.OnListPropertyChanged;
-        this.list = this.DataContext as FileListViewModel;
-        if (this.list is not null) this.list.PropertyChanged += this.OnListPropertyChanged;
-        this.UpdateClasses();
+        if (_list is not null) _list.PropertyChanged -= OnListPropertyChanged;
+        _list = DataContext as FileListViewModel;
+        if (_list is not null) _list.PropertyChanged += OnListPropertyChanged;
+        UpdateClasses();
     }
 
     private void OnListPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(FileListViewModel.ShiftHeld)) this.UpdateClasses();
+        if (e.PropertyName == nameof(FileListViewModel.ShiftHeld)) UpdateClasses();
     }
 
     // The row icons switch with the list and with Shift through these classes, so rows need no bindings for it.
     private void UpdateClasses()
     {
-        this.Classes.Set("staged", this.list?.IsStaged == true);
-        this.Classes.Set("unstaged", this.list?.IsStaged == false);
-        this.Classes.Set("shift", this.list?.ShiftHeld == true);
+        Classes.Set("staged", _list?.IsStaged == true);
+        Classes.Set("unstaged", _list?.IsStaged == false);
+        Classes.Set("shift", _list?.ShiftHeld == true);
     }
 
     /// <summary>
@@ -46,23 +46,23 @@ public partial class FileListView : UserControl
     /// </summary>
     private void OnRowPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (sender is not Control { DataContext: FileRow row } control || this.list is null) return;
+        if (sender is not Control { DataContext: FileRow row } control || _list is null) return;
         if (!e.GetCurrentPoint(control).Properties.IsLeftButtonPressed) return;
         if (e.Source is Avalonia.Visual source && source.FindAncestorOfType<Button>(includeSelf: true) is not null) return;
         var ctrl = (e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0;
         var shift = (e.KeyModifiers & KeyModifiers.Shift) != 0;
-        this.list.Click(row, ctrl, shift);
-        this.List.Focus();
+        _list.Click(row, ctrl, shift);
+        List.Focus();
         e.Handled = true;
     }
 
     private void OnListKeyDown(object? sender, KeyEventArgs e)
     {
-        if (this.list is null) return;
+        if (_list is null) return;
         if (e.Key is Key.Up or Key.Down)
         {
-            this.list.Move(e.Key == Key.Up ? -1 : 1);
-            if (this.list.Rows.FirstOrDefault(r => r.IsCurrent) is { } current) this.List.ScrollIntoView(current);
+            _list.Move(e.Key == Key.Up ? -1 : 1);
+            if (_list.Rows.FirstOrDefault(r => r.IsCurrent) is { } current) List.ScrollIntoView(current);
             e.Handled = true;
         }
     }
@@ -70,11 +70,11 @@ public partial class FileListView : UserControl
     // The menu's items inherit the row's DataContext from the row the menu opened on.
     private void OnCopyPath(object? sender, RoutedEventArgs e)
     {
-        if (sender is MenuItem { DataContext: FileRow row }) this.list?.CopyPathCommand.Execute(row);
+        if (sender is MenuItem { DataContext: FileRow row }) _list?.CopyPathCommand.Execute(row);
     }
 
     private void OnCopyName(object? sender, RoutedEventArgs e)
     {
-        if (sender is MenuItem { DataContext: FileRow row }) this.list?.CopyNameCommand.Execute(row);
+        if (sender is MenuItem { DataContext: FileRow row }) _list?.CopyNameCommand.Execute(row);
     }
 }

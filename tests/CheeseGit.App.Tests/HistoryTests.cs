@@ -490,7 +490,10 @@ public class HistoryTests
                 var cmdline = File.ReadAllText(Path.Combine(dir, "cmdline")).Split('\0');
                 if (!cmdline.Contains("cat-file") || !cmdline.Contains("--batch")) continue;
                 if (new DirectoryInfo(Path.Combine(dir, "cwd")).ResolveLinkTarget(returnFinalTarget: true)?.FullName is { } cwd
-                    && TempRepo.RealPath(cwd) == root) found.Add(pid);
+                    && TempRepo.RealPath(cwd) == root)
+                {
+                    found.Add(pid);
+                }
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {

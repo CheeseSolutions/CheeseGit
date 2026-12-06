@@ -13,17 +13,17 @@ namespace CheeseGit.Core.Repository;
 /// </summary>
 public sealed partial class GitRepository : IDisposable
 {
-    private readonly ConcurrentDictionary<string, string> gitPaths = new(StringComparer.Ordinal);
-    private readonly Lazy<CatFileProcess> catFile;
+    private readonly ConcurrentDictionary<string, string> _gitPaths = new(StringComparer.Ordinal);
+    private readonly Lazy<CatFileProcess> _catFile;
 
     private GitRepository(GitRunner git, GitVersion version, string root, string gitDir, string commonDir)
     {
-        this.Git = git;
-        this.Version = version;
-        this.Root = root;
-        this.GitDir = gitDir;
-        this.CommonDir = commonDir;
-        this.catFile = new Lazy<CatFileProcess>(() => new CatFileProcess(git, root), LazyThreadSafetyMode.ExecutionAndPublication);
+        Git = git;
+        Version = version;
+        Root = root;
+        GitDir = gitDir;
+        CommonDir = commonDir;
+        _catFile = new Lazy<CatFileProcess>(() => new CatFileProcess(git, root), LazyThreadSafetyMode.ExecutionAndPublication);
     }
 
     public GitRunner Git { get; }
@@ -40,9 +40,9 @@ public sealed partial class GitRepository : IDisposable
     public string CommonDir { get; }
 
     /// <summary>The folder name, for display.</summary>
-    public string Name => Path.GetFileName(this.Root.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+    public string Name => Path.GetFileName(Root.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
 
-    internal CatFileProcess CatFile => this.catFile.Value;
+    internal CatFileProcess CatFile => _catFile.Value;
 
     /// <summary>
     /// Opens the repository containing <paramref name="path"/> (any directory
@@ -111,40 +111,40 @@ public sealed partial class GitRepository : IDisposable
     /// </summary>
     public async Task<string> GitPathAsync(string name, CancellationToken ct = default)
     {
-        if (this.gitPaths.TryGetValue(name, out var cached)) return cached;
-        var result = await this.ReadAsync("Resolve git path", ["rev-parse", "--path-format=absolute", "--git-path", name], ct: ct);
+        if (_gitPaths.TryGetValue(name, out var cached)) return cached;
+        var result = await ReadAsync("Resolve git path", ["rev-parse", "--path-format=absolute", "--git-path", name], ct: ct);
         var resolved = Path.GetFullPath(result.StdoutText.TrimEnd('\n'));
-        this.gitPaths[name] = resolved;
+        _gitPaths[name] = resolved;
         return resolved;
     }
 
     internal Task<GitResult> ReadAsync(string operation, IReadOnlyList<string> args, ReadOnlyMemory<byte> stdin = default, CancellationToken ct = default, bool literalPathspecs = true) =>
-        this.Git.RunCheckedAsync(operation, this.Root, args, GitAccess.Read, stdin, ct, literalPathspecs);
+        Git.RunCheckedAsync(operation, Root, args, GitAccess.Read, stdin, ct, literalPathspecs);
 
     internal Task<GitResult> WriteAsync(string operation, IReadOnlyList<string> args, ReadOnlyMemory<byte> stdin = default, CancellationToken ct = default, bool literalPathspecs = true, IProgress<GitProgress>? progress = null) =>
-        this.Git.RunCheckedAsync(operation, this.Root, args, GitAccess.Write, stdin, ct, literalPathspecs,
+        Git.RunCheckedAsync(operation, Root, args, GitAccess.Write, stdin, ct, literalPathspecs,
             progress is null ? null : line => progress.Report(GitProgress.Parse(line)));
 
     internal Task<GitResult> TryReadAsync(IReadOnlyList<string> args, ReadOnlyMemory<byte> stdin = default, CancellationToken ct = default) =>
-        this.Git.RunAsync(this.Root, args, GitAccess.Read, stdin, ct);
+        Git.RunAsync(Root, args, GitAccess.Read, stdin, ct);
 
     internal Task<GitResult> TryWriteAsync(IReadOnlyList<string> args, ReadOnlyMemory<byte> stdin = default, CancellationToken ct = default) =>
-        this.Git.RunAsync(this.Root, args, GitAccess.Write, stdin, ct);
+        Git.RunAsync(Root, args, GitAccess.Write, stdin, ct);
 
     /// <summary>Resolves a revision to a commit id, or null if it does not exist.</summary>
     public async Task<Oid?> ResolveAsync(string revision, CancellationToken ct = default)
     {
-        var result = await this.TryReadAsync(["rev-parse", "--verify", "--quiet", "--end-of-options", revision + "^{commit}"], ct: ct);
+        var result = await TryReadAsync(["rev-parse", "--verify", "--quiet", "--end-of-options", revision + "^{commit}"], ct: ct);
         return result.Success && Oid.TryParseHex(result.StdoutText.Trim(), out var oid) ? oid : null;
     }
 
     internal async Task<bool> RefExistsAsync(string fullName, CancellationToken ct) =>
-        (await this.TryReadAsync(["show-ref", "--verify", "--quiet", fullName], ct: ct)).Success;
+        (await TryReadAsync(["show-ref", "--verify", "--quiet", fullName], ct: ct)).Success;
 
     /// <summary>Throws <see cref="GitOperationException"/> unless <paramref name="name"/> is a valid branch name.</summary>
     internal async Task ValidateBranchNameAsync(string name, CancellationToken ct)
     {
-        if (name.StartsWith('-') || !(await this.TryReadAsync(["check-ref-format", "--branch", name], ct: ct)).Success)
+        if (name.StartsWith('-') || !(await TryReadAsync(["check-ref-format", "--branch", name], ct: ct)).Success)
         {
             throw new GitOperationException(GitErrorCode.InvalidName, $"'{name}' is not a valid branch name.");
         }
@@ -160,24 +160,24 @@ public sealed partial class GitRepository : IDisposable
 
     public void Dispose()
     {
-        if (this.catFile.IsValueCreated) this.catFile.Value.Dispose();
+        if (_catFile.IsValueCreated) _catFile.Value.Dispose();
     }
 
     /// <summary>Splits git output on a separator byte without allocating per record.</summary>
     internal ref struct Records(ReadOnlySpan<byte> text, byte separator)
     {
-        private ReadOnlySpan<byte> rest = text;
+        private ReadOnlySpan<byte> _rest = text;
 
         public bool Next(out ReadOnlySpan<byte> record)
         {
-            if (this.rest.IsEmpty)
+            if (_rest.IsEmpty)
             {
                 record = default;
                 return false;
             }
-            var at = this.rest.IndexOf(separator);
-            record = at < 0 ? this.rest : this.rest[..at];
-            this.rest = at < 0 ? [] : this.rest[(at + 1)..];
+            var at = _rest.IndexOf(separator);
+            record = at < 0 ? _rest : _rest[..at];
+            _rest = at < 0 ? [] : _rest[(at + 1)..];
             return true;
         }
     }

@@ -7,7 +7,7 @@ namespace CheeseGit.App.Views;
 
 public partial class ImageDiffView : UserControl
 {
-    public ImageDiffView() => this.InitializeComponent();
+    public ImageDiffView() => InitializeComponent();
 
     // Upscaled icons and pixel art keep hard pixel edges; scaled-down pictures are smoothed.
     private void OnImageDataContextChanged(object? sender, EventArgs e)

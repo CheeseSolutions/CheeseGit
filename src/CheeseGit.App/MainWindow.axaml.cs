@@ -1,12 +1,12 @@
 using Avalonia;
+using Avalonia.Animation;
 using Avalonia.Controls;
 using Avalonia.Controls.Chrome;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
-using Avalonia.Animation;
 using Avalonia.Interactivity;
-using Avalonia.Media.Transformation;
 using Avalonia.Media.Imaging;
+using Avalonia.Media.Transformation;
 using Avalonia.Platform.Storage;
 using Avalonia.Rendering.Composition;
 using Avalonia.Threading;
@@ -19,67 +19,67 @@ namespace CheeseGit.App;
 
 public partial class MainWindow : Window, IPlatformServices
 {
-    private (RepoTabViewModel Tab, Point Start, bool Dragging)? tabDrag;
+    private (RepoTabViewModel Tab, Point Start, bool Dragging)? _tabDrag;
 
     public MainWindow()
     {
-        this.InitializeComponent();
+        InitializeComponent();
         // A snapshot run opens on the desktop of someone who is working: activated, it took the keyboard
         // focus and their typing landed in its text boxes (and in the image).
-        if (Program.SnapshotPath is not null) this.ShowActivated = false;
-        this.AddHandler(KeyDownEvent, this.OnAnyKey, RoutingStrategies.Tunnel, handledEventsToo: true);
-        this.AddHandler(KeyUpEvent, this.OnAnyKey, RoutingStrategies.Tunnel, handledEventsToo: true);
-        this.Activated += (_, _) => this.ViewModel?.SelectedTab?.RefreshOnFocus();
-        this.Deactivated += (_, _) => this.SetShift(false);
+        if (Program.SnapshotPath is not null) ShowActivated = false;
+        AddHandler(KeyDownEvent, OnAnyKey, RoutingStrategies.Tunnel, handledEventsToo: true);
+        AddHandler(KeyUpEvent, OnAnyKey, RoutingStrategies.Tunnel, handledEventsToo: true);
+        Activated += (_, _) => ViewModel?.SelectedTab?.RefreshOnFocus();
+        Deactivated += (_, _) => SetShift(false);
         // A Shift released outside the window (Win+Shift+S, then the snipping tool) left discard mode
         // on. Pointer events carry the real modifier state, so the next move or click corrects it.
-        this.AddHandler(PointerMovedEvent, this.OnAnyPointer, RoutingStrategies.Tunnel, handledEventsToo: true);
-        this.AddHandler(PointerPressedEvent, this.OnAnyPointer, RoutingStrategies.Tunnel, handledEventsToo: true);
-        this.Opened += async (_, _) => await this.OnOpenedAsync();
+        AddHandler(PointerMovedEvent, OnAnyPointer, RoutingStrategies.Tunnel, handledEventsToo: true);
+        AddHandler(PointerPressedEvent, OnAnyPointer, RoutingStrategies.Tunnel, handledEventsToo: true);
+        Opened += async (_, _) => await OnOpenedAsync();
         // On Linux, X11 (_NET_WM_MOVERESIZE) and Wayland (xdg_toplevel.move) hand every press on a TitleBar-role
         // element to the window manager before the app sees it, so a double click never arrived. There the
         // title bar handles its presses itself. Windows (HTCAPTION) and macOS maximize on a double click natively.
         if (OperatingSystem.IsLinux() && this.FindControl<Border>("TitleBarDrag") is { } titleBar)
         {
             WindowDecorationProperties.SetElementRole(titleBar, WindowDecorationsElementRole.None);
-            titleBar.PointerPressed += this.OnTitleBarPressed;
+            titleBar.PointerPressed += OnTitleBarPressed;
         }
-        this.RestorePlacement();
+        RestorePlacement();
     }
 
     // Last normal bounds: maximizing reports the screen's size, which must not become the restored size.
-    private Size normalSize;
-    private PixelPoint? normalPosition;
+    private Size _normalSize;
+    private PixelPoint? _normalPosition;
 
     private void RestorePlacement()
     {
-        this.normalSize = new Size(this.Width, this.Height);
+        _normalSize = new Size(Width, Height);
         if (Program.Store.Settings.Window is { Width: > 0, Height: > 0 } saved)
         {
-            var screens = this.Screens.All.Select(s => (s.WorkingArea, s.Scaling)).ToList();
+            var screens = Screens.All.Select(s => (s.WorkingArea, s.Scaling)).ToList();
             var (size, position) = WindowPlacement.Fit(saved, screens);
-            this.Width = Math.Max(size.Width, this.MinWidth);
-            this.Height = Math.Max(size.Height, this.MinHeight);
-            this.normalSize = new Size(this.Width, this.Height);
+            Width = Math.Max(size.Width, MinWidth);
+            Height = Math.Max(size.Height, MinHeight);
+            _normalSize = new Size(Width, Height);
             if (position is { } p)
             {
-                this.WindowStartupLocation = WindowStartupLocation.Manual;
-                this.Position = p;
-                this.normalPosition = p;
+                WindowStartupLocation = WindowStartupLocation.Manual;
+                Position = p;
+                _normalPosition = p;
             }
             else
             {
-                this.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+                WindowStartupLocation = WindowStartupLocation.CenterScreen;
             }
-            if (saved.Maximized) this.WindowState = WindowState.Maximized;
+            if (saved.Maximized) WindowState = WindowState.Maximized;
         }
-        this.Resized += (_, e) =>
+        Resized += (_, e) =>
         {
-            if (this.WindowState == WindowState.Normal) this.normalSize = e.ClientSize;
+            if (WindowState == WindowState.Normal) _normalSize = e.ClientSize;
         };
-        this.PositionChanged += (_, e) =>
+        PositionChanged += (_, e) =>
         {
-            if (this.WindowState == WindowState.Normal) this.normalPosition = e.Point;
+            if (WindowState == WindowState.Normal) _normalPosition = e.Point;
         };
     }
 
@@ -88,50 +88,50 @@ public partial class MainWindow : Window, IPlatformServices
         base.OnClosing(e);
         if (e.Cancel || Program.SnapshotPath is not null) return;
         // Wayland does not tell clients where their windows are: Position stays (0, 0) there.
-        var knowsPosition = this.normalPosition is { } p && p != default;
+        var knowsPosition = _normalPosition is { } p && p != default;
         Program.Store.Settings.Window = new WindowPlacement
         {
-            Width = this.normalSize.Width,
-            Height = this.normalSize.Height,
-            X = knowsPosition ? this.normalPosition!.Value.X : null,
-            Y = knowsPosition ? this.normalPosition!.Value.Y : null,
-            Maximized = this.WindowState == WindowState.Maximized,
+            Width = _normalSize.Width,
+            Height = _normalSize.Height,
+            X = knowsPosition ? _normalPosition!.Value.X : null,
+            Y = knowsPosition ? _normalPosition!.Value.Y : null,
+            Maximized = WindowState == WindowState.Maximized,
         };
         Program.Store.Save();
     }
 
-    private MainViewModel? ViewModel => this.DataContext as MainViewModel;
+    private MainViewModel? ViewModel => DataContext as MainViewModel;
 
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
-        if (this.ViewModel is not { } vm) return;
+        if (ViewModel is not { } vm) return;
         vm.Platform = this;
-        this.BuildThemeMenu(vm);
-        this.ApplyUiScale(vm.UiScale);
+        BuildThemeMenu(vm);
+        ApplyUiScale(vm.UiScale);
         vm.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(MainViewModel.UiScale)) this.ApplyUiScale(vm.UiScale);
-            if (e.PropertyName == nameof(MainViewModel.Dialog) && vm.Dialog is not null) Dispatcher.UIThread.Post(this.FocusDialog, DispatcherPriority.Loaded);
+            if (e.PropertyName == nameof(MainViewModel.UiScale)) ApplyUiScale(vm.UiScale);
+            if (e.PropertyName == nameof(MainViewModel.Dialog) && vm.Dialog is not null) Dispatcher.UIThread.Post(FocusDialog, DispatcherPriority.Loaded);
         };
     }
 
     private void ApplyUiScale(int percent)
     {
         var scale = percent / 100.0;
-        this.ScaleRoot.LayoutTransform = new Avalonia.Media.ScaleTransform(scale, scale);
+        ScaleRoot.LayoutTransform = new Avalonia.Media.ScaleTransform(scale, scale);
     }
 
     /// <summary>A new dialog takes the keyboard: its first text box, else the dialog itself (so Escape and Enter reach it).</summary>
     private void FocusDialog()
     {
-        var first = this.DialogHost.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(t => t.IsEffectivelyVisible && t.IsEnabled);
+        var first = DialogHost.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(t => t.IsEffectivelyVisible && t.IsEnabled);
         if (first is not null) first.Focus();
     }
 
     private async Task OnOpenedAsync()
     {
-        if (this.ViewModel is not { } vm) return;
+        if (ViewModel is not { } vm) return;
         await vm.RestoreAsync(Program.RepoArgs);
         vm.Updater.ShowWhatsNewIfUpdated(vm.AppVersion);
         if (Program.SnapshotPath is not { } path)
@@ -276,9 +276,9 @@ public partial class MainWindow : Window, IPlatformServices
         // Let the diff load, layout and the theme animation catch up first.
         DispatcherTimer.RunOnce(async () =>
         {
-            if (Program.SnapshotAnonymize) await this.SaveAnonymizedSnapshotAsync(path, Services.ReportAnonymizer.Create(vm));
-            else await this.SaveSnapshotAsync(path);
-            this.Close();
+            if (Program.SnapshotAnonymize) await SaveAnonymizedSnapshotAsync(path, Services.ReportAnonymizer.Create(vm));
+            else await SaveSnapshotAsync(path);
+            Close();
         }, TimeSpan.FromMilliseconds(900));
     }
 
@@ -295,7 +295,7 @@ public partial class MainWindow : Window, IPlatformServices
     /// </summary>
     public async Task SaveSnapshotAsync(string path)
     {
-        using var bitmap = await this.RenderAsync(this.SnapshotRoot);
+        using var bitmap = await RenderAsync(SnapshotRoot);
         bitmap.Save(path, PngBitmapEncoderOptions.Default);
         Console.WriteLine($"snapshot {path}, first frame after {Program.SinceStart.ElapsedMilliseconds} ms");
     }
@@ -304,12 +304,12 @@ public partial class MainWindow : Window, IPlatformServices
     // decoration margin. The layer manager holds the content plus the
     // overlay layer, where snapshot mode puts popups (see Program), and the adorner layer.
     private Visual SnapshotRoot =>
-        this.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.VisualLayerManager>().FirstOrDefault() ?? (Visual)this.Content!;
+        this.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.VisualLayerManager>().FirstOrDefault() ?? (Visual)Content!;
 
     private Task<Avalonia.Media.Imaging.Bitmap> RenderAsync(Visual root)
     {
         var visual = ElementComposition.GetElementVisual(root)!;
-        return visual.Compositor.CreateCompositionVisualSnapshot(visual, this.RenderScaling);
+        return visual.Compositor.CreateCompositionVisualSnapshot(visual, RenderScaling);
     }
 
     /// <summary>
@@ -318,20 +318,20 @@ public partial class MainWindow : Window, IPlatformServices
     /// </summary>
     public async Task SaveAnonymizedSnapshotAsync(string path, Core.Diagnostics.Anonymizer anonymizer)
     {
-        await File.WriteAllBytesAsync(path, await this.CaptureWindowAsync(anonymizer) ?? throw new InvalidOperationException("No screenshot was taken."));
+        await File.WriteAllBytesAsync(path, await CaptureWindowAsync(anonymizer) ?? throw new InvalidOperationException("No screenshot was taken."));
         Console.WriteLine($"anonymized snapshot {path}");
     }
 
     public async Task<byte[]?> CaptureWindowAsync(Core.Diagnostics.Anonymizer? anonymizer)
     {
-        var root = this.SnapshotRoot;
-        if (anonymizer is null) return Png(await this.RenderAsync(root));
+        var root = SnapshotRoot;
+        if (anonymizer is null) return Png(await RenderAsync(root));
         using var capture = Services.ReportCapture.Apply(root, anonymizer);
         for (var attempt = 1; attempt <= 5; attempt++)
         {
-            this.UpdateLayout();
+            UpdateLayout();
             await ElementComposition.GetElementVisual(root)!.Compositor.RequestCommitAsync();
-            var bitmap = await this.RenderAsync(root);
+            var bitmap = await RenderAsync(root);
             // Whatever showed up while the frame was drawn may be in it as it is: cover it and draw again.
             if (!capture.Extend()) return Png(bitmap);
             bitmap.Dispose();
@@ -353,30 +353,30 @@ public partial class MainWindow : Window, IPlatformServices
 
     private void OnAnyKey(object? sender, KeyEventArgs e)
     {
-        this.SetShift((e.KeyModifiers & KeyModifiers.Shift) != 0 || (e.Key is Key.LeftShift or Key.RightShift && e.RoutedEvent == KeyDownEvent));
+        SetShift((e.KeyModifiers & KeyModifiers.Shift) != 0 || (e.Key is Key.LeftShift or Key.RightShift && e.RoutedEvent == KeyDownEvent));
         if (e.RoutedEvent != KeyDownEvent || e.Handled) return;
         var ctrl = (e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Meta)) != 0;
-        var blocked = this.ViewModel?.SelectedTab?.IsBlocked == true; // Mid-switch: the repository view takes no input.
+        var blocked = ViewModel?.SelectedTab?.IsBlocked == true; // Mid-switch: the repository view takes no input.
         if (blocked && ctrl && e.Key is Key.F or Key.Enter)
         {
             e.Handled = true;
         }
-        else if (ctrl && e.Key == Key.F && this.ViewModel?.SelectedTab?.ActiveDiff is { CanSearch: true } diff)
+        else if (ctrl && e.Key == Key.F && ViewModel?.SelectedTab?.ActiveDiff is { CanSearch: true } diff)
         {
             diff.FocusSearchCommand.Execute(null);
             e.Handled = true;
         }
-        else if (ctrl && e.Key == Key.Enter && this.ViewModel?.SelectedTab?.Staging is { } staging && staging.CommitCommand.CanExecute(null))
+        else if (ctrl && e.Key == Key.Enter && ViewModel?.SelectedTab?.Staging is { } staging && staging.CommitCommand.CanExecute(null))
         {
             staging.CommitCommand.Execute(null);
             e.Handled = true;
         }
-        else if (ctrl && UiScaleStep(e.Key) is { } step && this.ViewModel is { } zoomed)
+        else if (ctrl && UiScaleStep(e.Key) is { } step && ViewModel is { } zoomed)
         {
             zoomed.StepUiScale(step);
             e.Handled = true;
         }
-        else if (e.Key == Key.Escape && this.ViewModel?.Dialog is { CanClose: true } dialog)
+        else if (e.Key == Key.Escape && ViewModel?.Dialog is { CanClose: true } dialog)
         {
             dialog.Cancel();
             e.Handled = true;
@@ -391,11 +391,11 @@ public partial class MainWindow : Window, IPlatformServices
         _ => null,
     };
 
-    private void OnAnyPointer(object? sender, PointerEventArgs e) => this.SetShift((e.KeyModifiers & KeyModifiers.Shift) != 0);
+    private void OnAnyPointer(object? sender, PointerEventArgs e) => SetShift((e.KeyModifiers & KeyModifiers.Shift) != 0);
 
     private void SetShift(bool held)
     {
-        if (this.ViewModel?.SelectedTab is { } tab && tab.ShiftHeld != held) tab.ShiftHeld = held;
+        if (ViewModel?.SelectedTab is { } tab && tab.ShiftHeld != held) tab.ShiftHeld = held;
     }
 
     // ── Title bar ─────────────────────────────────────────────────────
@@ -429,16 +429,16 @@ public partial class MainWindow : Window, IPlatformServices
         if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
         e.Handled = true;
         // Presses are counted even when the window manager took the release of the first one (the move).
-        if (e.ClickCount == 2) this.OnMaximize(sender, e);
-        else this.BeginMoveDrag(e);
+        if (e.ClickCount == 2) OnMaximize(sender, e);
+        else BeginMoveDrag(e);
     }
 
-    private void OnMinimize(object? sender, RoutedEventArgs e) => this.WindowState = WindowState.Minimized;
+    private void OnMinimize(object? sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
 
     private void OnMaximize(object? sender, RoutedEventArgs e) =>
-        this.WindowState = this.WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
 
-    private void OnClose(object? sender, RoutedEventArgs e) => this.Close();
+    private void OnClose(object? sender, RoutedEventArgs e) => Close();
 
     // Tabs: click selects; dragging sideways reorders, like the old app's dnd-kit sortable
     // (5 px threshold): the dragged tab follows the pointer, the tabs it passes slide aside,
@@ -450,22 +450,22 @@ public partial class MainWindow : Window, IPlatformServices
     {
         if (sender is not Control { DataContext: RepoTabViewModel tab } control || !e.GetCurrentPoint(control).Properties.IsLeftButtonPressed) return;
         if (e.Source is Visual source && source.FindAncestorOfType<Button>(includeSelf: true) is not null) return;
-        this.ViewModel!.SelectedTab = tab;
-        this.tabDrag = (tab, e.GetPosition(this), false);
+        ViewModel!.SelectedTab = tab;
+        _tabDrag = (tab, e.GetPosition(this), false);
         e.Pointer.Capture(control);
     }
 
     private void OnTabMoved(object? sender, PointerEventArgs e)
     {
-        if (this.tabDrag is not { } drag || this.ViewModel is not { } vm) return;
+        if (_tabDrag is not { } drag || ViewModel is not { } vm) return;
         var p = e.GetPosition(this);
         if (!drag.Dragging && Math.Abs(p.X - drag.Start.X) < 5) return;
-        var strip = this.TabStrip;
+        var strip = TabStrip;
         var from = vm.Tabs.IndexOf(drag.Tab);
         if (from < 0) return;
         if (!drag.Dragging)
         {
-            this.tabDrag = drag with { Dragging = true };
+            _tabDrag = drag with { Dragging = true };
             for (var i = 0; i < vm.Tabs.Count; i++)
             {
                 if (strip.ContainerFromIndex(i) is not Control c) continue;
@@ -475,7 +475,7 @@ public partial class MainWindow : Window, IPlatformServices
             if (strip.ContainerFromIndex(from) is Control dragged) dragged.Opacity = 0.85;
         }
 
-        var (dx, target, width) = this.TabDragSlot(p.X - drag.Start.X, from);
+        var (dx, target, width) = TabDragSlot(p.X - drag.Start.X, from);
         for (var i = 0; i < vm.Tabs.Count; i++)
         {
             if (strip.ContainerFromIndex(i) is not Control c) continue;
@@ -489,14 +489,14 @@ public partial class MainWindow : Window, IPlatformServices
 
     private void OnTabReleased(object? sender, PointerReleasedEventArgs e)
     {
-        if (this.tabDrag is { Dragging: true } drag && this.ViewModel is { } vm && vm.Tabs.IndexOf(drag.Tab) is var from and >= 0)
+        if (_tabDrag is { Dragging: true } drag && ViewModel is { } vm && vm.Tabs.IndexOf(drag.Tab) is var from and >= 0)
         {
-            var (dx, target, width) = this.TabDragSlot(e.GetPosition(this).X - drag.Start.X, from);
-            this.ResetTabTransforms();
+            var (dx, target, width) = TabDragSlot(e.GetPosition(this).X - drag.Start.X, from);
+            ResetTabTransforms();
             vm.MoveTab(from, target);
             // Settle the dropped tab from where it was let go into its new slot.
-            this.TabStrip.UpdateLayout();
-            if (this.TabStrip.ContainerFromItem(drag.Tab) is Control dropped)
+            TabStrip.UpdateLayout();
+            if (TabStrip.ContainerFromItem(drag.Tab) is Control dropped)
             {
                 dropped.RenderTransform = Translate(dx - (target - from) * width);
                 dropped.ZIndex = 1;
@@ -505,22 +505,22 @@ public partial class MainWindow : Window, IPlatformServices
                 DispatcherTimer.RunOnce(() => dropped.ZIndex = 0, TabSlide);
             }
         }
-        this.tabDrag = null;
+        _tabDrag = null;
         e.Pointer.Capture(null);
     }
 
     private void OnTabCaptureLost(object? sender, PointerCaptureLostEventArgs e)
     {
-        if (this.tabDrag is not { Dragging: true }) return;
-        this.tabDrag = null;
-        this.ResetTabTransforms();
+        if (_tabDrag is not { Dragging: true }) return;
+        _tabDrag = null;
+        ResetTabTransforms();
     }
 
     /// <summary>The dragged tab's offset (kept inside the strip), the slot it is over and the tab width.</summary>
     private (double Dx, int Target, double Width) TabDragSlot(double dx, int from)
     {
-        var count = this.ViewModel!.Tabs.Count;
-        var width = (this.TabStrip.ItemsPanelRoot as Controls.TabStripPanel)?.ActualTabWidth ?? 176;
+        var count = ViewModel!.Tabs.Count;
+        var width = (TabStrip.ItemsPanelRoot as Controls.TabStripPanel)?.ActualTabWidth ?? 176;
         dx = Math.Clamp(dx, -from * width, (count - 1 - from) * width);
         var target = Math.Clamp((int)Math.Round(from + dx / width), 0, count - 1);
         return (dx, target, width);
@@ -528,9 +528,9 @@ public partial class MainWindow : Window, IPlatformServices
 
     private void ResetTabTransforms()
     {
-        for (var i = 0; i < this.TabStrip.ItemCount; i++)
+        for (var i = 0; i < TabStrip.ItemCount; i++)
         {
-            if (this.TabStrip.ContainerFromIndex(i) is not Control c) continue;
+            if (TabStrip.ContainerFromIndex(i) is not Control c) continue;
             c.Transitions = null;
             c.RenderTransform = null;
             c.ZIndex = 0;
@@ -558,12 +558,12 @@ public partial class MainWindow : Window, IPlatformServices
     private void OnBackdropPressed(object? sender, PointerPressedEventArgs e)
     {
         // Only a click on the backdrop itself, not inside the dialog.
-        if (e.Source == sender && this.ViewModel?.Dialog is { CanClose: true } dialog) dialog.Cancel();
+        if (e.Source == sender && ViewModel?.Dialog is { CanClose: true } dialog) dialog.Cancel();
     }
 
     protected override void OnClosed(EventArgs e)
     {
-        this.ViewModel?.Dispose();
+        ViewModel?.Dispose();
         base.OnClosed(e);
     }
 
@@ -571,23 +571,23 @@ public partial class MainWindow : Window, IPlatformServices
 
     public async Task<string?> PickFolderAsync(string title)
     {
-        var folders = await this.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = title, AllowMultiple = false });
+        var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = title, AllowMultiple = false });
         return folders.Count > 0 ? folders[0].TryGetLocalPath() : null;
     }
 
     public async Task SetClipboardTextAsync(string text)
     {
-        if (this.Clipboard is { } clipboard) await clipboard.SetTextAsync(text);
+        if (Clipboard is { } clipboard) await clipboard.SetTextAsync(text);
     }
 
     public async Task OpenUrlAsync(string url)
     {
-        if (Uri.TryCreate(url, UriKind.Absolute, out var uri)) await this.Launcher.LaunchUriAsync(uri);
+        if (Uri.TryCreate(url, UriKind.Absolute, out var uri)) await Launcher.LaunchUriAsync(uri);
     }
 
     public async Task<bool> SaveFileAsync(string title, string suggestedName, byte[] content)
     {
-        var file = await this.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions { Title = title, SuggestedFileName = suggestedName });
+        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions { Title = title, SuggestedFileName = suggestedName });
         if (file is null) return false;
         await using var stream = await file.OpenWriteAsync();
         await stream.WriteAsync(content);
@@ -596,7 +596,7 @@ public partial class MainWindow : Window, IPlatformServices
 
     public async Task SaveTextFileAsync(string title, string suggestedName, string text)
     {
-        var file = await this.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions { Title = title, SuggestedFileName = suggestedName });
+        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions { Title = title, SuggestedFileName = suggestedName });
         if (file is null) return;
         await using var stream = await file.OpenWriteAsync();
         await using var writer = new StreamWriter(stream);

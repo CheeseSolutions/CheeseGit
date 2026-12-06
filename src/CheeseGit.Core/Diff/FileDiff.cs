@@ -33,16 +33,16 @@ public sealed record DiffLine(DiffLineKind Kind, byte[] Content, int OldLine, in
     public IReadOnlyList<InlineHighlight> Highlights { get; init; } = [];
 
     /// <summary>Decoded for display, without a trailing '\r'.</summary>
-    public string Text => Encoding.UTF8.GetString(this.Content).TrimEnd('\r');
+    public string Text => Encoding.UTF8.GetString(Content).TrimEnd('\r');
 
-    public bool IsChange => this.Kind != DiffLineKind.Context;
+    public bool IsChange => Kind != DiffLineKind.Context;
 }
 
 /// <summary>A hunk; <see cref="OldStart"/>/<see cref="NewStart"/> are 1-based (0 for an empty side).</summary>
 public sealed record DiffHunk(int OldStart, int OldCount, int NewStart, int NewCount, string Heading, IReadOnlyList<DiffLine> Lines)
 {
     public string Header =>
-        $"@@ -{this.OldStart},{this.OldCount} +{this.NewStart},{this.NewCount} @@" + (this.Heading.Length > 0 ? " " + this.Heading : "");
+        $"@@ -{OldStart},{OldCount} +{NewStart},{NewCount} @@" + (Heading.Length > 0 ? " " + Heading : "");
 }
 
 /// <summary>The diff of one file. For additions <see cref="OldPath"/> equals <see cref="Path"/>.</summary>
@@ -72,9 +72,9 @@ public sealed record FileDiff(
     /// </summary>
     public Oid? NewBlob { get; init; }
 
-    public int Additions => this.Hunks.Sum(h => h.Lines.Count(l => l.Kind == DiffLineKind.Addition));
+    public int Additions => Hunks.Sum(h => h.Lines.Count(l => l.Kind == DiffLineKind.Addition));
 
-    public int Deletions => this.Hunks.Sum(h => h.Lines.Count(l => l.Kind == DiffLineKind.Deletion));
+    public int Deletions => Hunks.Sum(h => h.Lines.Count(l => l.Kind == DiffLineKind.Deletion));
 }
 
 /// <summary>Per-file line counts, as <c>--numstat</c> reports them. Binary files count 0/0.</summary>

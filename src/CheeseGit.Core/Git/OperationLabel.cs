@@ -17,33 +17,33 @@ public sealed class OperationLabel
 {
     private const string PublicFormat = "public";
 
-    private readonly StringBuilder? builder;
-    private List<string>? subjects;
-    private string? text;
+    private readonly StringBuilder? _builder;
+    private List<string>? _subjects;
+    private string? _text;
 
-    public OperationLabel(int literalLength, int formattedCount) => this.builder = new StringBuilder(literalLength + 16 * formattedCount);
+    public OperationLabel(int literalLength, int formattedCount) => _builder = new StringBuilder(literalLength + 16 * formattedCount);
 
-    private OperationLabel(string text) => this.text = text;
+    private OperationLabel(string text) => _text = text;
 
     public static implicit operator OperationLabel(string text) => new(text);
 
-    public string Text => this.text ??= this.builder?.ToString() ?? "";
+    public string Text => _text ??= _builder?.ToString() ?? "";
 
     /// <summary>The filled-in values that are private (see the class summary).</summary>
-    public IReadOnlyList<string> Subjects => this.subjects ?? [];
+    public IReadOnlyList<string> Subjects => _subjects ?? [];
 
-    public void AppendLiteral(string value) => this.builder!.Append(value);
+    public void AppendLiteral(string value) => _builder!.Append(value);
 
-    public void AppendFormatted<T>(T value) => this.AppendFormatted(value, null);
+    public void AppendFormatted<T>(T value) => AppendFormatted(value, null);
 
     public void AppendFormatted<T>(T value, string? format)
     {
         var isPublic = format == PublicFormat || typeof(T).IsPrimitive;
         if (format == PublicFormat) format = null;
         var s = value is IFormattable formattable ? formattable.ToString(format, CultureInfo.InvariantCulture) : value?.ToString() ?? "";
-        this.builder!.Append(s);
-        if (!isPublic && s.Length > 0) (this.subjects ??= []).Add(s);
+        _builder!.Append(s);
+        if (!isPublic && s.Length > 0) (_subjects ??= []).Add(s);
     }
 
-    public override string ToString() => this.Text;
+    public override string ToString() => Text;
 }

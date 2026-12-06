@@ -13,7 +13,7 @@ public sealed class TempRepo : IDisposable
 {
     private TempRepo(string path)
     {
-        this.Path = path;
+        Path = path;
     }
 
     public string Path { get; }
@@ -83,56 +83,56 @@ public sealed class TempRepo : IDisposable
     }
 
     /// <summary>Opens this repository through the code under test.</summary>
-    public Task<Repository.GitRepository> OpenAsync() => Repository.GitRepository.OpenAsync(this.Path, this.Git);
+    public Task<Repository.GitRepository> OpenAsync() => Repository.GitRepository.OpenAsync(Path, Git);
 
-    public string FullPath(string relativePath) => System.IO.Path.Combine(this.Path, relativePath);
+    public string FullPath(string relativePath) => System.IO.Path.Combine(Path, relativePath);
 
-    public void Write(string relativePath, string content) => this.Write(relativePath, Encoding.UTF8.GetBytes(content));
+    public void Write(string relativePath, string content) => Write(relativePath, Encoding.UTF8.GetBytes(content));
 
     public void Write(string relativePath, byte[] content)
     {
-        var full = this.FullPath(relativePath);
+        var full = FullPath(relativePath);
         Directory.CreateDirectory(System.IO.Path.GetDirectoryName(full)!);
         File.WriteAllBytes(full, content);
     }
 
-    public string Read(string relativePath) => File.ReadAllText(this.FullPath(relativePath));
+    public string Read(string relativePath) => File.ReadAllText(FullPath(relativePath));
 
     /// <summary>File content with CRLF folded to LF, for profiles that check out with core.autocrlf=true.</summary>
-    public string ReadNormalized(string relativePath) => this.Read(relativePath).Replace("\r\n", "\n");
+    public string ReadNormalized(string relativePath) => Read(relativePath).Replace("\r\n", "\n");
 
-    public bool Exists(string relativePath) => File.Exists(this.FullPath(relativePath));
+    public bool Exists(string relativePath) => File.Exists(FullPath(relativePath));
 
-    public void Delete(string relativePath) => File.Delete(this.FullPath(relativePath));
+    public void Delete(string relativePath) => File.Delete(FullPath(relativePath));
 
     /// <summary>Writes, stages and commits one file; returns the new HEAD.</summary>
     public string CommitFile(string relativePath, string content, string message)
     {
-        this.Write(relativePath, content);
-        this.Raw("add", "--", relativePath);
-        this.Raw("commit", "-q", "-m", message);
-        return this.Head();
+        Write(relativePath, content);
+        Raw("add", "--", relativePath);
+        Raw("commit", "-q", "-m", message);
+        return Head();
     }
 
     public void CommitAll(string message)
     {
-        this.Raw("add", "-A");
-        this.Raw("commit", "-q", "-m", message);
+        Raw("add", "-A");
+        Raw("commit", "-q", "-m", message);
     }
 
-    public string Head() => this.Raw("rev-parse", "HEAD").Trim();
+    public string Head() => Raw("rev-parse", "HEAD").Trim();
 
-    public string CurrentBranch() => this.Raw("rev-parse", "--abbrev-ref", "HEAD").Trim();
+    public string CurrentBranch() => Raw("rev-parse", "--abbrev-ref", "HEAD").Trim();
 
     /// <summary>Runs git without the runner's hardening (test setup only); throws on failure.</summary>
     public string Raw(params string[] args)
     {
-        var (exit, stdout, stderr) = this.TryRaw(args);
+        var (exit, stdout, stderr) = TryRaw(args);
         if (exit != 0) throw new InvalidOperationException($"git {string.Join(' ', args)} failed ({exit}): {stderr}");
         return stdout;
     }
 
-    public (int ExitCode, string Stdout, string Stderr) TryRaw(params string[] args) => this.TryRaw(null, args);
+    public (int ExitCode, string Stdout, string Stderr) TryRaw(params string[] args) => TryRaw(null, args);
 
     /// <summary>
     /// Variant with extra environment for this call only. Tests run in
@@ -141,7 +141,7 @@ public sealed class TempRepo : IDisposable
     /// <summary>Runs git and returns stdout as bytes (blob contents); throws on failure.</summary>
     public byte[] RawBytes(params string[] args)
     {
-        var psi = new ProcessStartInfo("git") { WorkingDirectory = this.Path, RedirectStandardOutput = true, RedirectStandardError = true };
+        var psi = new ProcessStartInfo("git") { WorkingDirectory = Path, RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (var a in args) psi.ArgumentList.Add(a);
         using var p = Process.Start(psi)!;
         var stderrTask = p.StandardError.ReadToEndAsync();
@@ -154,7 +154,7 @@ public sealed class TempRepo : IDisposable
 
     public string RawWithEnv(IReadOnlyDictionary<string, string> env, params string[] args)
     {
-        var (exit, stdout, stderr) = this.TryRaw(env, args);
+        var (exit, stdout, stderr) = TryRaw(env, args);
         if (exit != 0) throw new InvalidOperationException($"git {string.Join(' ', args)} failed ({exit}): {stderr}");
         return stdout;
     }
@@ -163,7 +163,7 @@ public sealed class TempRepo : IDisposable
     {
         var psi = new ProcessStartInfo("git")
         {
-            WorkingDirectory = this.Path,
+            WorkingDirectory = Path,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             RedirectStandardInput = true,
@@ -194,8 +194,8 @@ public sealed class TempRepo : IDisposable
     {
         try
         {
-            foreach (var f in Directory.EnumerateFiles(this.Path, "*", SearchOption.AllDirectories)) File.SetAttributes(f, FileAttributes.Normal);
-            Directory.Delete(this.Path, recursive: true);
+            foreach (var f in Directory.EnumerateFiles(Path, "*", SearchOption.AllDirectories)) File.SetAttributes(f, FileAttributes.Normal);
+            Directory.Delete(Path, recursive: true);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

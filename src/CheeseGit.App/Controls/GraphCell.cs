@@ -59,7 +59,7 @@ public sealed class GraphCell : Control
         .Select(b => (IPen)new ImmutablePen(b, 1.5, new ImmutableDashStyle([1.5, 1.5], 0)))
         .ToArray();
 
-    private bool overDot;
+    private bool _overDot;
 
     static GraphCell()
     {
@@ -69,74 +69,74 @@ public sealed class GraphCell : Control
 
     public CommitRow? Commit
     {
-        get => this.GetValue(CommitProperty);
-        set => this.SetValue(CommitProperty, value);
+        get => GetValue(CommitProperty);
+        set => SetValue(CommitProperty, value);
     }
 
     public int Lanes
     {
-        get => this.GetValue(LanesProperty);
-        set => this.SetValue(LanesProperty, value);
+        get => GetValue(LanesProperty);
+        set => SetValue(LanesProperty, value);
     }
 
     public bool IsHead
     {
-        get => this.GetValue(IsHeadProperty);
-        set => this.SetValue(IsHeadProperty, value);
+        get => GetValue(IsHeadProperty);
+        set => SetValue(IsHeadProperty, value);
     }
 
     public bool IsLocalOnly
     {
-        get => this.GetValue(IsLocalOnlyProperty);
-        set => this.SetValue(IsLocalOnlyProperty, value);
+        get => GetValue(IsLocalOnlyProperty);
+        set => SetValue(IsLocalOnlyProperty, value);
     }
 
     public IBrush? HeadBrush
     {
-        get => this.GetValue(HeadBrushProperty);
-        set => this.SetValue(HeadBrushProperty, value);
+        get => GetValue(HeadBrushProperty);
+        set => SetValue(HeadBrushProperty, value);
     }
 
     public IBrush? HollowBrush
     {
-        get => this.GetValue(HollowBrushProperty);
-        set => this.SetValue(HollowBrushProperty, value);
+        get => GetValue(HollowBrushProperty);
+        set => SetValue(HollowBrushProperty, value);
     }
 
     public int HighlightColor
     {
-        get => this.GetValue(HighlightColorProperty);
-        set => this.SetValue(HighlightColorProperty, value);
+        get => GetValue(HighlightColorProperty);
+        set => SetValue(HighlightColorProperty, value);
     }
 
     public double Fade
     {
-        get => this.GetValue(FadeProperty);
-        set => this.SetValue(FadeProperty, value);
+        get => GetValue(FadeProperty);
+        set => SetValue(FadeProperty, value);
     }
 
     /// <summary>Invoked with the row when its dot is clicked.</summary>
     public ICommand? Command
     {
-        get => this.GetValue(CommandProperty);
-        set => this.SetValue(CommandProperty, value);
+        get => GetValue(CommandProperty);
+        set => SetValue(CommandProperty, value);
     }
 
     public static double ColumnWidth(int lanes) => PadLeft + Math.Max(1, lanes) * LaneWidth;
 
     private static double X(int lane) => PadLeft + lane * LaneWidth + LaneWidth / 2;
 
-    protected override Size MeasureOverride(Size availableSize) => new(ColumnWidth(this.Lanes), 0);
+    protected override Size MeasureOverride(Size availableSize) => new(ColumnWidth(Lanes), 0);
 
     public override void Render(DrawingContext context)
     {
-        if (this.Commit is not { Owner.View: { } view } commit || commit.Row >= view.Count) return;
-        var ring = this.IsHead && this.HeadBrush is { } head ? new Pen(head, 2)
-            : this.overDot && this.HeadBrush is { } hover ? new Pen(hover, 1.5)
+        if (Commit is not { Owner.View: { } view } commit || commit.Row >= view.Count) return;
+        var ring = IsHead && HeadBrush is { } head ? new Pen(head, 2)
+            : _overDot && HeadBrush is { } hover ? new Pen(hover, 1.5)
             : null;
-        using (context.PushClip(new Rect(this.Bounds.Size)))
+        using (context.PushClip(new Rect(Bounds.Size)))
         {
-            DrawRow(context, view.Layout, commit.Row, this.Bounds.Height, this.IsLocalOnly, this.HollowBrush, ring, this.HighlightColor, this.Fade);
+            DrawRow(context, view.Layout, commit.Row, Bounds.Height, IsLocalOnly, HollowBrush, ring, HighlightColor, Fade);
         }
     }
 
@@ -224,41 +224,41 @@ public sealed class GraphCell : Control
 
     private bool HitsDot(Point p)
     {
-        if (this.Commit is not { Owner.View: { } view } commit || commit.Row >= view.Count) return false;
-        var center = new Point(X(view.Layout.NodeLane(commit.Row)), this.Bounds.Height / 2);
+        if (Commit is not { Owner.View: { } view } commit || commit.Row >= view.Count) return false;
+        var center = new Point(X(view.Layout.NodeLane(commit.Row)), Bounds.Height / 2);
         return Point.Distance(p, center) <= HitRadius;
     }
 
     protected override void OnPointerMoved(PointerEventArgs e)
     {
         base.OnPointerMoved(e);
-        this.SetOverDot(this.HitsDot(e.GetPosition(this)));
+        SetOverDot(HitsDot(e.GetPosition(this)));
     }
 
     protected override void OnPointerExited(PointerEventArgs e)
     {
         base.OnPointerExited(e);
-        this.SetOverDot(false);
+        SetOverDot(false);
     }
 
     private void SetOverDot(bool over)
     {
-        if (over == this.overDot) return;
-        this.overDot = over;
-        this.Commit?.Owner.HoverDot(over ? this.Commit : null);
-        this.Cursor = over && this.Command is not null ? new Cursor(StandardCursorType.Hand) : null;
+        if (over == _overDot) return;
+        _overDot = over;
+        Commit?.Owner.HoverDot(over ? Commit : null);
+        Cursor = over && Command is not null ? new Cursor(StandardCursorType.Hand) : null;
         // Classes "name": a branch name is one line, however long (see App.axaml).
-        ToolTip.SetTip(this, over && this.Commit is { } row && row.Owner.DotToolTip(row) is { } tip ? new ToolTip { Content = tip, Classes = { "name" } } : null);
-        this.InvalidateVisual();
+        ToolTip.SetTip(this, over && Commit is { } row && row.Owner.DotToolTip(row) is { } tip ? new ToolTip { Content = tip, Classes = { "name" } } : null);
+        InvalidateVisual();
     }
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
     {
         base.OnPointerPressed(e);
-        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed || !this.HitsDot(e.GetPosition(this))) return;
-        if (this.Command is { } command && command.CanExecute(this.Commit))
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed || !HitsDot(e.GetPosition(this))) return;
+        if (Command is { } command && command.CanExecute(Commit))
         {
-            command.Execute(this.Commit);
+            command.Execute(Commit);
             e.Handled = true;
         }
     }

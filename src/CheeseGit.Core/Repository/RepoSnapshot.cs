@@ -39,12 +39,12 @@ public sealed record RepoSnapshot(
     public SnapshotParts DifferencesFrom(RepoSnapshot other)
     {
         var parts = SnapshotParts.None;
-        if (!SameStatus(this.Status, other.Status)) parts |= SnapshotParts.Status;
-        if (this.Head != other.Head) parts |= SnapshotParts.Head;
-        if (!this.Refs.SequenceEqual(other.Refs)) parts |= SnapshotParts.Refs;
-        if (this.Operation != other.Operation) parts |= SnapshotParts.Operation;
-        if (!this.Stashes.SequenceEqual(other.Stashes)) parts |= SnapshotParts.Stashes;
-        if (!this.Remotes.SequenceEqual(other.Remotes)) parts |= SnapshotParts.Remotes;
+        if (!SameStatus(Status, other.Status)) parts |= SnapshotParts.Status;
+        if (Head != other.Head) parts |= SnapshotParts.Head;
+        if (!Refs.SequenceEqual(other.Refs)) parts |= SnapshotParts.Refs;
+        if (Operation != other.Operation) parts |= SnapshotParts.Operation;
+        if (!Stashes.SequenceEqual(other.Stashes)) parts |= SnapshotParts.Stashes;
+        if (!Remotes.SequenceEqual(other.Remotes)) parts |= SnapshotParts.Remotes;
         return parts;
     }
 

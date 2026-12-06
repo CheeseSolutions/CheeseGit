@@ -29,34 +29,34 @@ public readonly record struct Segment(short FromLane, short ToLane, short Color,
 /// </summary>
 public sealed class GraphLayout
 {
-    private readonly short[] nodeLane;
-    private readonly short[] nodeColor;
-    private readonly int[] segmentStart;
-    private readonly Segment[] segments;
+    private readonly short[] _nodeLane;
+    private readonly short[] _nodeColor;
+    private readonly int[] _segmentStart;
+    private readonly Segment[] _segments;
 
     private GraphLayout(short[] nodeLane, short[] nodeColor, int[] segmentStart, Segment[] segments, int laneCount)
     {
-        this.nodeLane = nodeLane;
-        this.nodeColor = nodeColor;
-        this.segmentStart = segmentStart;
-        this.segments = segments;
-        this.LaneCount = laneCount;
+        _nodeLane = nodeLane;
+        _nodeColor = nodeColor;
+        _segmentStart = segmentStart;
+        _segments = segments;
+        LaneCount = laneCount;
     }
 
-    public int RowCount => this.nodeLane.Length;
+    public int RowCount => _nodeLane.Length;
 
     /// <summary>Maximum number of lanes used by any row.</summary>
     public int LaneCount { get; }
 
-    public int NodeLane(int row) => this.nodeLane[row];
+    public int NodeLane(int row) => _nodeLane[row];
 
-    public int NodeColor(int row) => this.nodeColor[row];
+    public int NodeColor(int row) => _nodeColor[row];
 
     public ReadOnlySpan<Segment> SegmentsOf(int row) =>
-        this.segments.AsSpan(this.segmentStart[row], this.segmentStart[row + 1] - this.segmentStart[row]);
+        _segments.AsSpan(_segmentStart[row], _segmentStart[row + 1] - _segmentStart[row]);
 
     /// <summary>Total segment count; a proxy for memory use.</summary>
-    public int SegmentCount => this.segments.Length;
+    public int SegmentCount => _segments.Length;
 
     /// <summary>
     /// Lays out <paramref name="dag"/>. The first-parent chain starting at

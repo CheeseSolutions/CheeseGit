@@ -49,7 +49,7 @@ internal static class Program
     /// <summary>With <see cref="SnapshotHistory"/>, searches the history for this; with the branches dialog, types it into the branch search.</summary>
     public static string? SnapshotSearch { get; } = Env("CHEESEGIT_SNAPSHOT_SEARCH");
 
-    private static SettingsStore? store;
+    private static SettingsStore? _store;
 
     /// <summary>Loaded on first use, so tests can set an in-memory store before the app reads it.</summary>
     public static SettingsStore Store
@@ -57,9 +57,9 @@ internal static class Program
         // Snapshots must not restore the user's tabs or overwrite their settings.
         // An explicit CHEESEGIT_CONFIG_DIR is not the user's folder, so snapshots may keep settings there (the
         // update test carries What's new from one run to the next).
-        get => store ??= SnapshotPath is null ? SettingsStore.Load(SettingsStore.DefaultDirectory, legacyDirectory: SettingsStore.DefaultLegacyDirectory)
+        get => _store ??= SnapshotPath is null ? SettingsStore.Load(SettingsStore.DefaultDirectory, legacyDirectory: SettingsStore.DefaultLegacyDirectory)
             : Env("CHEESEGIT_CONFIG_DIR") is { } dir ? SettingsStore.Load(dir) : SettingsStore.InMemory();
-        set => store = value;
+        set => _store = value;
     }
 
     /// <summary>Native Wayland is experimental in Avalonia 12.1, so it is opt-in (environment or settings).</summary>

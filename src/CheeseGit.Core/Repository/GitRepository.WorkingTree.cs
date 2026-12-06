@@ -20,7 +20,7 @@ public sealed partial class GitRepository
     public async Task<FileDiff> DiffFileAsync(GitPath path, DiffArea area, CancellationToken ct = default)
     {
         var (spec, literal) = path.ToPathspec();
-        var result = await this.ReadAsync(
+        var result = await ReadAsync(
             "Diff file",
             area == DiffArea.Staged ? ["diff", .. DiffParser.PatchArgs, "--cached", "--", spec] : ["diff", .. DiffParser.PatchArgs, "--", spec],
             ct: ct,
@@ -30,17 +30,17 @@ public sealed partial class GitRepository
         // working tree against HEAD ("ours") shows them as added lines.
         if (area == DiffArea.Unstaged && IsUnmergedOutput(result.Stdout))
         {
-            var ours = await this.ReadAsync("Diff conflicted file", ["diff", .. DiffParser.PatchArgs, "HEAD", "--", spec], ct: ct, literalPathspecs: literal);
+            var ours = await ReadAsync("Diff conflicted file", ["diff", .. DiffParser.PatchArgs, "HEAD", "--", spec], ct: ct, literalPathspecs: literal);
             return (PickDiff(DiffParser.Parse(ours.Stdout), path) ?? FileDiff.Empty(path)) with { IsConflicted = true };
         }
 
         var diff = PickDiff(DiffParser.Parse(result.Stdout), path);
         if (diff is not null) return diff;
 
-        if (area == DiffArea.Unstaged && File.Exists(path.ToFullPath(this.Root)) && !await this.IsTrackedAsync(path, ct))
+        if (area == DiffArea.Unstaged && File.Exists(path.ToFullPath(Root)) && !await IsTrackedAsync(path, ct))
         {
             // --no-index exits with 1 when the files differ.
-            var untracked = await this.TryReadAsync(["diff", .. DiffParser.PatchArgs, "--no-index", "--", "/dev/null", path.ToString()], ct: ct);
+            var untracked = await TryReadAsync(["diff", .. DiffParser.PatchArgs, "--no-index", "--", "/dev/null", path.ToString()], ct: ct);
             if (untracked.ExitCode is 0 or 1) return DiffParser.Parse(untracked.Stdout).FirstOrDefault() ?? FileDiff.Empty(path);
             untracked.EnsureSuccess("Diff untracked file");
         }
@@ -50,27 +50,27 @@ public sealed partial class GitRepository
     /// <summary>All file diffs of a commit against its first parent (or the empty tree for a root commit).</summary>
     public async Task<IReadOnlyList<FileDiff>> DiffCommitAsync(Oid commit, CancellationToken ct = default)
     {
-        var result = await this.ReadAsync("Diff commit", [.. DiffTreeArgs(commit), .. DiffParser.PatchArgs, "-M"], ct: ct);
+        var result = await ReadAsync("Diff commit", [.. DiffTreeArgs(commit), .. DiffParser.PatchArgs, "-M"], ct: ct);
         return DiffParser.Parse(result.Stdout);
     }
 
     public async Task<FileDiff> DiffCommitFileAsync(Oid commit, GitPath path, CancellationToken ct = default)
     {
         var (spec, literal) = path.ToPathspec();
-        var result = await this.ReadAsync("Diff commit file", [.. DiffTreeArgs(commit), .. DiffParser.PatchArgs, "--", spec], ct: ct, literalPathspecs: literal);
+        var result = await ReadAsync("Diff commit file", [.. DiffTreeArgs(commit), .. DiffParser.PatchArgs, "--", spec], ct: ct, literalPathspecs: literal);
         return PickDiff(DiffParser.Parse(result.Stdout), path) ?? FileDiff.Empty(path);
     }
 
     /// <summary>Files changed by a commit against its first parent.</summary>
     public async Task<IReadOnlyList<FileChange>> ListCommitFilesAsync(Oid commit, CancellationToken ct = default)
     {
-        var result = await this.ReadAsync("List commit files", [.. DiffTreeArgs(commit), "--name-status", "-z", "-M"], ct: ct);
-        return await this.MarkLfsAsync(ParseNameStatus(result.Stdout), commit.ToHex(), ct);
+        var result = await ReadAsync("List commit files", [.. DiffTreeArgs(commit), "--name-status", "-z", "-M"], ct: ct);
+        return await MarkLfsAsync(ParseNameStatus(result.Stdout), commit.ToHex(), ct);
     }
 
     public async Task<IReadOnlyList<FileStats>> CommitFileStatsAsync(Oid commit, CancellationToken ct = default)
     {
-        var result = await this.ReadAsync("Read commit stats", [.. DiffTreeArgs(commit), "--numstat", "-z", "-M"], ct: ct);
+        var result = await ReadAsync("Read commit stats", [.. DiffTreeArgs(commit), "--numstat", "-z", "-M"], ct: ct);
         return ParseNumstat(result.Stdout);
     }
 
@@ -84,7 +84,7 @@ public sealed partial class GitRepository
         var stdin = Encoding.ASCII.GetBytes(string.Concat(commits.Select(c => c.ToHex() + "\n")));
         var stats = new Dictionary<Oid, CommitStats>();
         if (stdin.Length == 0) return stats;
-        var result = await this.ReadAsync(
+        var result = await ReadAsync(
             "Read commit stats",
             ["diff-tree", "--stdin", "-r", "--root", "--diff-merges=first-parent", "--no-renames", "--numstat", "-z"],
             stdin,
@@ -128,13 +128,13 @@ public sealed partial class GitRepository
         // one real entry per path.
         List<string> args = ["diff", "--numstat", "-z", "--no-renames", "--no-ext-diff", "--diff-filter=u"];
         if (area == DiffArea.Staged) args.Add("--cached");
-        var result = await this.ReadAsync("Read diff stats", args, ct: ct);
+        var result = await ReadAsync("Read diff stats", args, ct: ct);
         var stats = ParseNumstat(result.Stdout).ToList();
         if (area == DiffArea.Unstaged)
         {
-            untracked ??= (await this.StatusAsync(ct)).Entries.Where(e => e.Kind == EntryKind.Untracked).Select(e => e.Path);
+            untracked ??= (await StatusAsync(ct)).Entries.Where(e => e.Kind == EntryKind.Untracked).Select(e => e.Path);
             var paths = untracked.ToList();
-            stats.AddRange(await Task.Run(() => paths.Select(this.CountUntracked).ToList(), ct));
+            stats.AddRange(await Task.Run(() => paths.Select(CountUntracked).ToList(), ct));
         }
         return stats;
     }
@@ -147,7 +147,7 @@ public sealed partial class GitRepository
     {
         // cat-file --batch -z needs git 2.36; the minimum is 2.34.
         if (path.Bytes.Contains((byte)'\n')) throw new GitOperationException(GitErrorCode.Unsupported, "Paths containing a newline cannot be read from history.");
-        return Task.Run(() => this.CatFile.Read(revision, path) is { Type: "blob" } blob ? blob.Content : null, ct);
+        return Task.Run(() => CatFile.Read(revision, path) is { Type: "blob" } blob ? blob.Content : null, ct);
     }
 
     /// <summary>
@@ -168,7 +168,7 @@ public sealed partial class GitRepository
             if (side == DiffSide.New && newFromWorkingTree)
             {
                 if (diff.Change == DiffChange.Deleted) return null;
-                var file = new FileInfo(diff.Path.ToFullPath(this.Root));
+                var file = new FileInfo(diff.Path.ToFullPath(Root));
                 if (!file.Exists) return null;
                 // Usually the real file (LFS checks it out); a pointer when git-lfs is missing or skipped the checkout.
                 content = new FileContent(file.Length, file.Length <= limit ? await File.ReadAllBytesAsync(file.FullName, ct) : null);
@@ -176,10 +176,10 @@ public sealed partial class GitRepository
             else
             {
                 if ((side == DiffSide.Old ? diff.OldBlob : diff.NewBlob) is not { } blob) return null;
-                if (this.CatFile.Read(blob, limit) is not ({ Type: "blob" } obj, var size)) return null;
+                if (CatFile.Read(blob, limit) is not ({ Type: "blob" } obj, var size)) return null;
                 content = new FileContent(size, size <= limit ? obj.Content : null);
             }
-            if (content.Bytes is { } bytes && LfsPointer.TryParse(bytes) is { } pointer) return await this.ReadLfsObjectAsync(pointer, maxBytes, ct);
+            if (content.Bytes is { } bytes && LfsPointer.TryParse(bytes) is { } pointer) return await ReadLfsObjectAsync(pointer, maxBytes, ct);
             return content.Size > maxBytes ? content with { Bytes = null } : content;
         }, ct);
 
@@ -196,7 +196,7 @@ public sealed partial class GitRepository
         {
             if (diff.IsBinary || diff.Hunks.Count == 0 || diff.OldBlob is not { } blob) return null;
             if (diff.OldMode == "160000" || diff.NewMode == "160000" || LfsPointer.IsPointerDiff(diff)) return null;
-            if (this.CatFile.Read(blob, MaxContextBytes) is not ({ Type: "blob" } obj, var size) || size > MaxContextBytes) return null;
+            if (CatFile.Read(blob, MaxContextBytes) is not ({ Type: "blob" } obj, var size) || size > MaxContextBytes) return null;
             return ContextSource.Parse(blob, obj.Content);
         }, ct);
 
@@ -204,9 +204,9 @@ public sealed partial class GitRepository
     {
         var list = paths.ToList();
         if (list.Count == 0) return;
-        if (list.Count > PathspecCover.Threshold) list = Cover(list, await this.StatusAsync(ct));
+        if (list.Count > PathspecCover.Threshold) list = Cover(list, await StatusAsync(ct));
         // "add <path>" also stages deletions of tracked files.
-        await this.WriteAsync("Stage files", ["add", .. PathspecStdin], GitPath.ToNulSeparated(list), ct);
+        await WriteAsync("Stage files", ["add", .. PathspecStdin], GitPath.ToNulSeparated(list), ct);
     }
 
     /// <summary>See <see cref="PathspecCover"/>.</summary>
@@ -218,7 +218,7 @@ public sealed partial class GitRepository
         var list = paths.ToList();
         if (list.Count == 0) return;
         // A staged rename must be unstaged together with its source path.
-        var status = await this.StatusAsync(ct);
+        var status = await StatusAsync(ct);
         var set = list.ToHashSet();
         foreach (var e in status.Entries)
         {
@@ -229,10 +229,10 @@ public sealed partial class GitRepository
         if (status.Branch.IsUnborn)
         {
             // No HEAD to reset to: unstaging means removing from the index.
-            await this.WriteAsync("Unstage files", ["rm", "-q", "--cached", "-r", "--ignore-unmatch", .. PathspecStdin], stdin, ct);
+            await WriteAsync("Unstage files", ["rm", "-q", "--cached", "-r", "--ignore-unmatch", .. PathspecStdin], stdin, ct);
             return;
         }
-        await this.WriteAsync("Unstage files", ["reset", "-q", .. PathspecStdin], stdin, ct);
+        await WriteAsync("Unstage files", ["reset", "-q", .. PathspecStdin], stdin, ct);
     }
 
     /// <summary>
@@ -243,17 +243,17 @@ public sealed partial class GitRepository
     {
         var list = paths.ToList();
         if (list.Count == 0) return;
-        var status = await this.StatusAsync(ct);
+        var status = await StatusAsync(ct);
         var untracked = status.Entries.Where(e => e.Kind == EntryKind.Untracked).Select(e => e.Path).ToHashSet();
         var tracked = list.Where(p => !untracked.Contains(p)).ToList();
         if (tracked.Count > PathspecCover.Threshold) tracked = Cover(tracked, status);
         if (tracked.Count > 0)
         {
-            await this.WriteAsync("Discard changes", ["checkout", "-q", .. PathspecStdin], GitPath.ToNulSeparated(tracked), ct);
+            await WriteAsync("Discard changes", ["checkout", "-q", .. PathspecStdin], GitPath.ToNulSeparated(tracked), ct);
         }
         foreach (var path in list.Where(untracked.Contains))
         {
-            var full = path.ToFullPath(this.Root);
+            var full = path.ToFullPath(Root);
             if (File.Exists(full)) File.Delete(full);
         }
     }
@@ -262,17 +262,17 @@ public sealed partial class GitRepository
     public async Task DiscardStagedAsync(IEnumerable<GitPath> paths, CancellationToken ct = default)
     {
         var list = paths.ToList();
-        await this.UnstageAsync(list, ct);
-        await this.DiscardUnstagedAsync(list, ct);
+        await UnstageAsync(list, ct);
+        await DiscardUnstagedAsync(list, ct);
     }
 
     /// <summary>Stages the selected lines of <paramref name="diff"/> (an unstaged diff from <see cref="DiffFileAsync"/>).</summary>
     public Task StageLinesAsync(FileDiff diff, IEnumerable<LineSelection> selections, CancellationToken ct = default) =>
-        this.ApplyAsync("Stage lines", LinePatch(diff, selections, PatchBase.OldSide), ["--cached"], ct);
+        ApplyAsync("Stage lines", LinePatch(diff, selections, PatchBase.OldSide), ["--cached"], ct);
 
     /// <summary>Unstages the selected lines of <paramref name="diff"/> (a staged diff).</summary>
     public Task UnstageLinesAsync(FileDiff diff, IEnumerable<LineSelection> selections, CancellationToken ct = default) =>
-        this.ApplyAsync("Unstage lines", LinePatch(diff, selections, PatchBase.NewSide), ["--cached", "--reverse"], ct);
+        ApplyAsync("Unstage lines", LinePatch(diff, selections, PatchBase.NewSide), ["--cached", "--reverse"], ct);
 
     /// <summary>
     /// Discards the selected lines. For an unstaged diff the working tree
@@ -284,11 +284,11 @@ public sealed partial class GitRepository
         if (area == DiffArea.Staged)
         {
             // Check both targets first so a failure leaves nothing half-applied.
-            await this.ApplyAsync("Discard lines", patch, ["--cached", "--reverse", "--check"], ct);
-            await this.ApplyAsync("Discard lines", patch, ["--reverse", "--check"], ct);
-            await this.ApplyAsync("Discard lines", patch, ["--cached", "--reverse"], ct);
+            await ApplyAsync("Discard lines", patch, ["--cached", "--reverse", "--check"], ct);
+            await ApplyAsync("Discard lines", patch, ["--reverse", "--check"], ct);
+            await ApplyAsync("Discard lines", patch, ["--cached", "--reverse"], ct);
         }
-        await this.ApplyAsync("Discard lines", patch, ["--reverse"], ct);
+        await ApplyAsync("Discard lines", patch, ["--reverse"], ct);
     }
 
     /// <summary>
@@ -310,7 +310,7 @@ public sealed partial class GitRepository
         if (patch is null) throw new GitOperationException(GitErrorCode.NothingSelected, "No changed lines are selected.");
         // --whitespace=nowarn: apply.whitespace=error in the user's config
         // must not reject their own lines. --unidiff-zero: diff.context=0.
-        await this.WriteAsync(operation, ["apply", "--whitespace=nowarn", "--unidiff-zero", .. args], patch, ct);
+        await WriteAsync(operation, ["apply", "--whitespace=nowarn", "--unidiff-zero", .. args], patch, ct);
     }
 
     /// <summary>Commits the index. Returns the new commit.</summary>
@@ -320,8 +320,8 @@ public sealed partial class GitRepository
         // The message goes through stdin: no quoting, no option injection.
         List<string> args = ["commit", "-q", "-F", "-"];
         if (allowEmpty) args.Add("--allow-empty");
-        await this.WriteAsync("Commit", args, Encoding.UTF8.GetBytes(message), ct);
-        return await this.ResolveAsync("HEAD", ct) ?? throw new GitOperationException(GitErrorCode.NotFound, "HEAD does not exist after committing.");
+        await WriteAsync("Commit", args, Encoding.UTF8.GetBytes(message), ct);
+        return await ResolveAsync("HEAD", ct) ?? throw new GitOperationException(GitErrorCode.NotFound, "HEAD does not exist after committing.");
     }
 
     /// <summary>
@@ -332,26 +332,26 @@ public sealed partial class GitRepository
     /// </summary>
     public async Task<RestoredCommitMessage> UndoLastCommitAsync(CancellationToken ct = default)
     {
-        if (await this.CurrentBranchAsync(ct) is null)
+        if (await CurrentBranchAsync(ct) is null)
         {
             throw new GitOperationException(GitErrorCode.DetachedHead, "Cannot undo a commit while browsing history.");
         }
-        var head = await this.ResolveAsync("HEAD", ct) ?? throw new GitOperationException(GitErrorCode.InitialCommit, "There is no commit to undo.");
-        var commit = this.GetCommit(head) ?? throw new GitOperationException(GitErrorCode.NotFound, "Cannot read HEAD.");
+        var head = await ResolveAsync("HEAD", ct) ?? throw new GitOperationException(GitErrorCode.InitialCommit, "There is no commit to undo.");
+        var commit = GetCommit(head) ?? throw new GitOperationException(GitErrorCode.NotFound, "Cannot read HEAD.");
         if (commit.Parents.Count == 0) throw new GitOperationException(GitErrorCode.InitialCommit, "Cannot undo the initial commit.");
 
         // Only configured remotes count: refs of removed remotes may linger.
-        var remotes = await this.ListRemotesAsync(ct);
+        var remotes = await ListRemotesAsync(ct);
         if (remotes.Count > 0)
         {
-            var pushed = await this.ReadAsync(
+            var pushed = await ReadAsync(
                 "Check whether the commit is pushed",
                 ["for-each-ref", "--contains", "HEAD", "--count=1", "--format=%(refname)", .. remotes.Select(r => $"refs/remotes/{r.Name}/")],
                 ct: ct);
             if (pushed.Stdout.Length > 0) throw new GitOperationException(GitErrorCode.AlreadyPushed, "Cannot undo because the latest commit is already pushed.");
         }
 
-        await this.WriteAsync("Undo commit", ["reset", "-q", "--soft", commit.Parents[0].ToHex()], ct: ct);
+        await WriteAsync("Undo commit", ["reset", "-q", "--soft", commit.Parents[0].ToHex()], ct: ct);
         var message = commit.Message.TrimEnd('\n');
         var newline = message.IndexOf('\n');
         return newline < 0
@@ -361,18 +361,18 @@ public sealed partial class GitRepository
 
     /// <summary>Reads one commit's metadata (through the persistent cat-file process), or null.</summary>
     public CommitInfo? GetCommit(Oid oid) =>
-        this.CatFile.Read(oid) is { Type: "commit" } obj ? CommitParser.Parse(oid, obj.Content) : null;
+        CatFile.Read(oid) is { Type: "commit" } obj ? CommitParser.Parse(oid, obj.Content) : null;
 
     /// <summary>The current branch's latest commits, newest first. Empty for an unborn branch.</summary>
     public async Task<IReadOnlyList<CommitInfo>> CommitLogAsync(int limit, CancellationToken ct = default)
     {
-        if (await this.ResolveAsync("HEAD", ct) is null) return [];
-        var result = await this.ReadAsync("Read log", ["rev-list", $"--max-count={limit}", "HEAD", "--"], ct: ct);
+        if (await ResolveAsync("HEAD", ct) is null) return [];
+        var result = await ReadAsync("Read log", ["rev-list", $"--max-count={limit}", "HEAD", "--"], ct: ct);
         var commits = new List<CommitInfo>();
         var lines = new Records(result.Stdout, (byte)'\n');
         while (lines.Next(out var line))
         {
-            if (Oid.TryParseHex(line, out var oid) && this.GetCommit(oid) is { } commit) commits.Add(commit);
+            if (Oid.TryParseHex(line, out var oid) && GetCommit(oid) is { } commit) commits.Add(commit);
         }
         return commits;
     }
@@ -381,7 +381,7 @@ public sealed partial class GitRepository
     {
         // ls-files has no --pathspec-from-file; one path on the command line is safe.
         var (spec, literal) = path.ToPathspec();
-        var result = await this.ReadAsync("Check tracked", ["ls-files", "-z", "--cached", "--", spec], ct: ct, literalPathspecs: literal);
+        var result = await ReadAsync("Check tracked", ["ls-files", "-z", "--cached", "--", spec], ct: ct, literalPathspecs: literal);
         var records = new Records(result.Stdout, 0);
         while (records.Next(out var record))
         {
@@ -401,7 +401,7 @@ public sealed partial class GitRepository
     {
         try
         {
-            var info = new FileInfo(path.ToFullPath(this.Root));
+            var info = new FileInfo(path.ToFullPath(Root));
             if (!info.Exists || info.Length > MaxUntrackedLineCountBytes) return new FileStats(path, 0, 0);
             var bytes = File.ReadAllBytes(info.FullName);
             // git's binary heuristic: a NUL in the first 8000 bytes.
@@ -492,7 +492,7 @@ public sealed partial class GitRepository
         // would be parsed as magic. Such names are never reported as ignored.
         var query = paths.Where(p => p.Bytes is not [(byte)':', ..]).ToList();
         if (query.Count == 0) return ignored;
-        var result = await this.TryReadAsync(["check-ignore", "-z", "--stdin"], GitPath.ToNulSeparated(query), ct);
+        var result = await TryReadAsync(["check-ignore", "-z", "--stdin"], GitPath.ToNulSeparated(query), ct);
         // Exit 1 means "nothing is ignored"; anything else but 0 is an error.
         if (result.ExitCode == 1) return ignored;
         result.EnsureSuccess("Check ignored paths");

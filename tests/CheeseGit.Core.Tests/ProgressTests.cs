@@ -8,18 +8,18 @@ public class ProgressTests
     /// <summary>Collects reports in order, on the reporting thread (<see cref="Progress{T}"/> would reorder them).</summary>
     private sealed class Recorder : IProgress<GitProgress>
     {
-        private readonly List<GitProgress> reports = [];
+        private readonly List<GitProgress> _reports = [];
 
         public void Report(GitProgress value)
         {
-            lock (this.reports) this.reports.Add(value);
+            lock (_reports) _reports.Add(value);
         }
 
         public List<GitProgress> Reports
         {
             get
             {
-                lock (this.reports) return [.. this.reports];
+                lock (_reports) return [.. _reports];
             }
         }
     }

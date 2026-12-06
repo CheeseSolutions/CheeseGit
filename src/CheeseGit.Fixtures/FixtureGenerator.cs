@@ -502,11 +502,11 @@ public static class FixtureGenerator
     /// </summary>
     internal sealed class FixtureGit
     {
-        private readonly GitRunner runner = new();
+        private readonly GitRunner _runner = new();
 
         public FixtureGit(string emptyConfig)
         {
-            var env = this.runner.Environment;
+            var env = _runner.Environment;
             env["GIT_CONFIG_NOSYSTEM"] = "1";
             env["GIT_CONFIG_GLOBAL"] = emptyConfig;
             env["GIT_AUTHOR_NAME"] = env["GIT_COMMITTER_NAME"] = "Fixture";
@@ -515,13 +515,13 @@ public static class FixtureGenerator
         }
 
         public Task<GitResult> TryRunAsync(string cwd, IReadOnlyList<string> args, CancellationToken ct, byte[]? stdin = null, bool literalPathspecs = true) =>
-            this.runner.RunAsync(cwd, args, GitAccess.Write, stdin, ct, literalPathspecs);
+            _runner.RunAsync(cwd, args, GitAccess.Write, stdin, ct, literalPathspecs);
 
         public async Task RunAsync(string cwd, IReadOnlyList<string> args, CancellationToken ct, byte[]? stdin = null, bool literalPathspecs = true) =>
-            (await this.TryRunAsync(cwd, args, ct, stdin, literalPathspecs)).EnsureSuccess("Fixture setup: git " + args[0]);
+            (await TryRunAsync(cwd, args, ct, stdin, literalPathspecs)).EnsureSuccess("Fixture setup: git " + args[0]);
 
         public Task StageAsync(string repo, IEnumerable<byte[]> paths, CancellationToken ct) =>
-            this.RunAsync(repo, ["add", "--pathspec-from-file=-", "--pathspec-file-nul"], ct, GitPath.ToNulSeparated(paths.Select(p => GitPath.FromBytes(p))));
+            RunAsync(repo, ["add", "--pathspec-from-file=-", "--pathspec-file-nul"], ct, GitPath.ToNulSeparated(paths.Select(p => GitPath.FromBytes(p))));
 
         /// <summary>
         /// Changes a tracked file in the working tree using only git and byte
@@ -531,15 +531,15 @@ public static class FixtureGenerator
         public async Task ModifyInWorktreeAsync(string repo, byte[] path, byte[] newContent, CancellationToken ct)
         {
             // "<mode> <oid> <stage>\t<path>\0" for every index entry.
-            var listing = (await this.TryRunAsync(repo, ["ls-files", "-s", "-z"], ct)).EnsureSuccess("ls-files").Stdout;
+            var listing = (await TryRunAsync(repo, ["ls-files", "-s", "-z"], ct)).EnsureSuccess("ls-files").Stdout;
             var entry = SplitNul(listing).First(e => e.AsSpan(e.AsSpan().IndexOf((byte)'\t') + 1).SequenceEqual(path));
             var oldBlob = Encoding.ASCII.GetString(entry, 0, entry.AsSpan().IndexOf((byte)'\t')).Split(' ')[1];
-            var newBlob = (await this.TryRunAsync(repo, ["hash-object", "-w", "--stdin"], ct, newContent)).EnsureSuccess("hash-object").StdoutText.Trim();
+            var newBlob = (await TryRunAsync(repo, ["hash-object", "-w", "--stdin"], ct, newContent)).EnsureSuccess("hash-object").StdoutText.Trim();
             byte[] Entry(string blob) => [.. Encoding.ASCII.GetBytes($"100644 {blob}\t"), .. path, 0];
 
-            await this.RunAsync(repo, ["update-index", "-z", "--index-info"], ct, Entry(newBlob));
-            await this.RunAsync(repo, ["checkout-index", "-f", "-z", "--stdin"], ct, [.. path, 0]);
-            await this.RunAsync(repo, ["update-index", "-z", "--index-info"], ct, Entry(oldBlob));
+            await RunAsync(repo, ["update-index", "-z", "--index-info"], ct, Entry(newBlob));
+            await RunAsync(repo, ["checkout-index", "-f", "-z", "--stdin"], ct, [.. path, 0]);
+            await RunAsync(repo, ["update-index", "-z", "--index-info"], ct, Entry(oldBlob));
         }
 
         private static List<byte[]> SplitNul(byte[] data)
@@ -561,14 +561,14 @@ public static class FixtureGenerator
         public async Task ImportAsync(string repo, FastImportWriter writer, CancellationToken ct, bool deleteMergedBranches = false)
         {
             Directory.CreateDirectory(repo);
-            await this.RunAsync(repo, ["init", "-q", "-b", "main"], ct);
-            await this.RunAsync(repo, ["fast-import", "--quiet", "--date-format=raw"], ct, writer.ToBytes());
+            await RunAsync(repo, ["init", "-q", "-b", "main"], ct);
+            await RunAsync(repo, ["fast-import", "--quiet", "--date-format=raw"], ct, writer.ToBytes());
             if (deleteMergedBranches)
             {
-                var merged = await this.TryRunAsync(repo, ["for-each-ref", "--merged", Main, "--format=delete %(refname)", "refs/heads/feature/"], ct);
-                await this.RunAsync(repo, ["update-ref", "--stdin"], ct, merged.EnsureSuccess("List merged branches").Stdout);
+                var merged = await TryRunAsync(repo, ["for-each-ref", "--merged", Main, "--format=delete %(refname)", "refs/heads/feature/"], ct);
+                await RunAsync(repo, ["update-ref", "--stdin"], ct, merged.EnsureSuccess("List merged branches").Stdout);
             }
-            await this.RunAsync(repo, ["reset", "-q", "--hard"], ct);
+            await RunAsync(repo, ["reset", "-q", "--hard"], ct);
         }
     }
 }

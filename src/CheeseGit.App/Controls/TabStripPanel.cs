@@ -28,20 +28,20 @@ public sealed class TabStripPanel : Panel
 
     public double TabWidth
     {
-        get => this.GetValue(TabWidthProperty);
-        set => this.SetValue(TabWidthProperty, value);
+        get => GetValue(TabWidthProperty);
+        set => SetValue(TabWidthProperty, value);
     }
 
     public double MinTabWidth
     {
-        get => this.GetValue(MinTabWidthProperty);
-        set => this.SetValue(MinTabWidthProperty, value);
+        get => GetValue(MinTabWidthProperty);
+        set => SetValue(MinTabWidthProperty, value);
     }
 
     public double ReservedWidth
     {
-        get => this.GetValue(ReservedWidthProperty);
-        set => this.SetValue(ReservedWidthProperty, value);
+        get => GetValue(ReservedWidthProperty);
+        set => SetValue(ReservedWidthProperty, value);
     }
 
     /// <summary>The width each tab got in the last layout pass (dragging maps the pointer to a slot with it).</summary>
@@ -49,14 +49,14 @@ public sealed class TabStripPanel : Panel
 
     protected override Size MeasureOverride(Size availableSize)
     {
-        var count = this.Children.Count(c => c.IsVisible);
-        var width = this.TabWidth;
+        var count = Children.Count(c => c.IsVisible);
+        var width = TabWidth;
         if (count > 0 && double.IsFinite(availableSize.Width))
-            width = Math.Clamp((availableSize.Width - this.ReservedWidth) / count, this.MinTabWidth, this.TabWidth);
-        this.ActualTabWidth = width;
+            width = Math.Clamp((availableSize.Width - ReservedWidth) / count, MinTabWidth, TabWidth);
+        ActualTabWidth = width;
 
         var height = 0.0;
-        foreach (var child in this.Children)
+        foreach (var child in Children)
         {
             child.Measure(new Size(width, availableSize.Height));
             if (child.IsVisible) height = Math.Max(height, child.DesiredSize.Height);
@@ -67,11 +67,11 @@ public sealed class TabStripPanel : Panel
     protected override Size ArrangeOverride(Size finalSize)
     {
         var x = 0.0;
-        foreach (var child in this.Children)
+        foreach (var child in Children)
         {
             if (!child.IsVisible) continue;
-            child.Arrange(new Rect(x, 0, this.ActualTabWidth, finalSize.Height));
-            x += this.ActualTabWidth;
+            child.Arrange(new Rect(x, 0, ActualTabWidth, finalSize.Height));
+            x += ActualTabWidth;
         }
         return finalSize;
     }

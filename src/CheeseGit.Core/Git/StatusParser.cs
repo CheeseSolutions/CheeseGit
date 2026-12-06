@@ -41,18 +41,18 @@ public sealed record StatusEntry(EntryKind Kind, char IndexState, char WorktreeS
     public bool IsLfs { get; init; }
 
     /// <summary>The change in the index relative to HEAD, or null.</summary>
-    public FileChange? Staged => this.Kind switch
+    public FileChange? Staged => Kind switch
     {
-        EntryKind.Changed or EntryKind.Renamed when this.IndexState != '.' => new FileChange(this.Path, ToStatus(this.IndexState), this.OriginalPath) { IsLfs = this.IsLfs },
+        EntryKind.Changed or EntryKind.Renamed when IndexState != '.' => new FileChange(Path, ToStatus(IndexState), OriginalPath) { IsLfs = IsLfs },
         _ => null,
     };
 
     /// <summary>The change in the working tree relative to the index, or null.</summary>
-    public FileChange? Unstaged => this.Kind switch
+    public FileChange? Unstaged => Kind switch
     {
-        EntryKind.Untracked => new FileChange(this.Path, FileStatus.Untracked) { IsLfs = this.IsLfs },
-        EntryKind.Unmerged => new FileChange(this.Path, FileStatus.Conflicted) { IsLfs = this.IsLfs },
-        EntryKind.Changed or EntryKind.Renamed when this.WorktreeState != '.' => new FileChange(this.Path, ToStatus(this.WorktreeState)) { IsLfs = this.IsLfs },
+        EntryKind.Untracked => new FileChange(Path, FileStatus.Untracked) { IsLfs = IsLfs },
+        EntryKind.Unmerged => new FileChange(Path, FileStatus.Conflicted) { IsLfs = IsLfs },
+        EntryKind.Changed or EntryKind.Renamed when WorktreeState != '.' => new FileChange(Path, ToStatus(WorktreeState)) { IsLfs = IsLfs },
         _ => null,
     };
 
@@ -70,19 +70,19 @@ public sealed record StatusEntry(EntryKind Kind, char IndexState, char WorktreeS
 /// <summary>Branch header of <c>git status --branch</c>.</summary>
 public sealed record BranchStatus(Oid? Head, string? Branch, string? Upstream, int? Ahead, int? Behind)
 {
-    public bool IsDetached => this.Branch is null;
+    public bool IsDetached => Branch is null;
 
     /// <summary>No commit yet on the current branch.</summary>
-    public bool IsUnborn => this.Head is null && this.Branch is not null;
+    public bool IsUnborn => Head is null && Branch is not null;
 }
 
 public sealed record RepoStatus(BranchStatus Branch, int StashCount, IReadOnlyList<StatusEntry> Entries)
 {
-    public IEnumerable<FileChange> Staged => this.Entries.Select(e => e.Staged).OfType<FileChange>();
+    public IEnumerable<FileChange> Staged => Entries.Select(e => e.Staged).OfType<FileChange>();
 
-    public IEnumerable<FileChange> Unstaged => this.Entries.Select(e => e.Unstaged).OfType<FileChange>();
+    public IEnumerable<FileChange> Unstaged => Entries.Select(e => e.Unstaged).OfType<FileChange>();
 
-    public bool HasConflicts => this.Entries.Any(e => e.Kind == EntryKind.Unmerged);
+    public bool HasConflicts => Entries.Any(e => e.Kind == EntryKind.Unmerged);
 }
 
 /// <summary>Parses <c>git status --porcelain=v2 -z --branch --show-stash</c>.</summary>

@@ -44,7 +44,7 @@ public sealed class SyntaxHighlighter
     // A pathological regex on one line must not stall the whole diff; the rest of that line stays plain.
     private static readonly TimeSpan DefaultLineTimeout = TimeSpan.FromMilliseconds(50);
 
-    private readonly TimeSpan lineTimeout = DefaultLineTimeout;
+    private readonly TimeSpan _lineTimeout = DefaultLineTimeout;
 
     // Ordered most specific first, matched against a token's scopes from innermost out (the old app's table).
     // Null skips to the enclosing scope: quotes and comment markers take their string's or comment's colour.
@@ -80,34 +80,55 @@ public sealed class SyntaxHighlighter
     // Extensions the grammar set does not claim (#46: project files are XML).
     private static readonly Dictionary<string, string> ExtensionAliases = new(StringComparer.OrdinalIgnoreCase)
     {
-        [".slnx"] = ".xml", [".resx"] = ".xml", [".config"] = ".xml", [".manifest"] = ".xml", [".plist"] = ".xml",
-        [".ui"] = ".xml", [".xsl"] = ".xml", [".xslt"] = ".xml", [".rdl"] = ".xml", [".rdlc"] = ".xml", [".vsixmanifest"] = ".xml",
-        [".mts"] = ".ts", [".cts"] = ".ts", [".json5"] = ".jsonc", [".fish"] = ".sh",
-        [".svelte"] = ".html", [".vue"] = ".html",
+        [".slnx"] = ".xml",
+        [".resx"] = ".xml",
+        [".config"] = ".xml",
+        [".manifest"] = ".xml",
+        [".plist"] = ".xml",
+        [".ui"] = ".xml",
+        [".xsl"] = ".xml",
+        [".xslt"] = ".xml",
+        [".rdl"] = ".xml",
+        [".rdlc"] = ".xml",
+        [".vsixmanifest"] = ".xml",
+        [".mts"] = ".ts",
+        [".cts"] = ".ts",
+        [".json5"] = ".jsonc",
+        [".fish"] = ".sh",
+        [".svelte"] = ".html",
+        [".vue"] = ".html",
     };
 
     private static readonly Dictionary<string, string> FileNameAliases = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["Dockerfile"] = ".dockerfile", ["Containerfile"] = ".dockerfile", ["Makefile"] = ".mk", ["GNUmakefile"] = ".mk",
-        [".gitignore"] = ".gitignore", [".gitattributes"] = ".gitattributes", [".gitmodules"] = ".gitmodules",
-        [".gitconfig"] = ".gitconfig", [".editorconfig"] = ".editorconfig", [".bashrc"] = ".bashrc", [".zshrc"] = ".zshrc",
+        ["Dockerfile"] = ".dockerfile",
+        ["Containerfile"] = ".dockerfile",
+        ["Makefile"] = ".mk",
+        ["GNUmakefile"] = ".mk",
+        [".gitignore"] = ".gitignore",
+        [".gitattributes"] = ".gitattributes",
+        [".gitmodules"] = ".gitmodules",
+        [".gitconfig"] = ".gitconfig",
+        [".editorconfig"] = ".editorconfig",
+        [".bashrc"] = ".bashrc",
+        [".zshrc"] = ".zshrc",
     };
 
-    private readonly RegistryOptions options;
-    private readonly Registry registry;
-    private readonly Dictionary<string, IGrammar?> grammars = [];
-    private readonly Lock gate = new();
+    private readonly RegistryOptions _options;
+    private readonly Registry _registry;
+    private readonly Dictionary<string, IGrammar?> _grammars = [];
+    private readonly Lock _gate = new();
 
     public SyntaxHighlighter()
     {
-        this.options = new RegistryOptions(ThemeName.DarkPlus);
-        this.registry = new Registry(new PatchedGrammars(this.options));
+        _options = new RegistryOptions(ThemeName.DarkPlus);
+        _registry = new Registry(new PatchedGrammars(_options));
     }
 
     /// <summary>For tests: a per-line budget lines can run out of.</summary>
     internal SyntaxHighlighter(TimeSpan lineTimeout) : this()
     {
-        this.lineTimeout = lineTimeout;
+        _lineTimeout = lineTimeout;
     }
 
     public static SyntaxHighlighter Shared => field ??= new SyntaxHighlighter();
@@ -119,7 +140,7 @@ public sealed class SyntaxHighlighter
     public SyntaxSpan[][] Tokenize(string fileName, IReadOnlyList<string> lines)
     {
         var result = new SyntaxSpan[lines.Count][];
-        if (!this.Tokenize(fileName, lines, result, CancellationToken.None))
+        if (!Tokenize(fileName, lines, result, CancellationToken.None))
         {
             for (var i = 0; i < lines.Count; i++) result[i] = Plain(lines[i]);
         }
@@ -133,13 +154,13 @@ public sealed class SyntaxHighlighter
     /// </summary>
     public bool Tokenize(string fileName, IReadOnlyList<string> lines, SyntaxSpan[]?[] into, CancellationToken ct)
     {
-        var grammar = lines.Count <= MaxLines ? this.GrammarFor(fileName) : null;
+        var grammar = lines.Count <= MaxLines ? GrammarFor(fileName) : null;
         if (grammar is null) return false;
         IStateStack? state = null;
         for (var i = 0; i < lines.Count; i++)
         {
             ct.ThrowIfCancellationRequested();
-            into[i] = this.Line(grammar, lines[i], ref state);
+            into[i] = Line(grammar, lines[i], ref state);
         }
         return true;
     }
@@ -148,7 +169,7 @@ public sealed class SyntaxHighlighter
     public SyntaxSpan[][][] TokenizeDiff(FileDiff diff, CancellationToken ct = default)
     {
         var result = AllocateDiff(diff);
-        if (!this.TokenizeDiff(diff, result, ct))
+        if (!TokenizeDiff(diff, result, ct))
         {
             for (var h = 0; h < diff.Hunks.Count; h++)
             {
@@ -178,7 +199,7 @@ public sealed class SyntaxHighlighter
     public bool TokenizeDiff(FileDiff diff, SyntaxSpan[][][] into, CancellationToken ct)
     {
         var total = diff.Hunks.Sum(h => h.Lines.Count);
-        var grammar = total <= MaxLines && !diff.IsBinary ? this.GrammarFor(DisplayText.Name(diff.Path)) : null;
+        var grammar = total <= MaxLines && !diff.IsBinary ? GrammarFor(DisplayText.Name(diff.Path)) : null;
         if (grammar is null) return false;
         for (var h = 0; h < diff.Hunks.Count; h++)
         {
@@ -213,20 +234,20 @@ public sealed class SyntaxHighlighter
         var key = FileNameAliases.TryGetValue(fileName, out var alias) ? alias : Path.GetExtension(fileName);
         if (ExtensionAliases.TryGetValue(key, out var ext)) key = ext;
         if (key.Length == 0) return null;
-        lock (this.gate)
+        lock (_gate)
         {
-            if (this.grammars.TryGetValue(key, out var cached)) return cached;
+            if (_grammars.TryGetValue(key, out var cached)) return cached;
             IGrammar? grammar = null;
             try
             {
-                var scope = this.options.GetScopeByExtension(key);
-                if (scope is not null) grammar = this.registry.LoadGrammar(scope);
+                var scope = _options.GetScopeByExtension(key);
+                if (scope is not null) grammar = _registry.LoadGrammar(scope);
             }
             catch (Exception)
             {
                 // A grammar that fails to load means no colours for that type, not a broken diff.
             }
-            this.grammars[key] = grammar;
+            _grammars[key] = grammar;
             return grammar;
         }
     }
@@ -236,7 +257,7 @@ public sealed class SyntaxHighlighter
         ITokenizeLineResult result;
         try
         {
-            result = grammar.TokenizeLine(text, state, this.lineTimeout);
+            result = grammar.TokenizeLine(text, state, _lineTimeout);
         }
         catch (Exception)
         {

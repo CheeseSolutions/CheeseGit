@@ -17,8 +17,8 @@ namespace CheeseGit.App.ViewModels;
 /// </summary>
 public sealed partial class CommitRow(HistoryViewModel owner, int row, Oid oid) : ObservableObject
 {
-    private CommitInfo? info;
-    private bool requested;
+    private CommitInfo? _info;
+    private bool _requested;
 
     public HistoryViewModel Owner { get; } = owner;
 
@@ -28,42 +28,42 @@ public sealed partial class CommitRow(HistoryViewModel owner, int row, Oid oid) 
 
     public string ShortHash { get; } = oid.ToShortHex();
 
-    public bool IsHead => this.Owner.HeadOid == this.Oid;
+    public bool IsHead => Owner.HeadOid == Oid;
 
-    public bool IsLocalOnly => this.Owner.IsLocalOnly(this.Oid);
+    public bool IsLocalOnly => Owner.IsLocalOnly(Oid);
 
     private static readonly System.ComponentModel.PropertyChangedEventArgs IsLocalOnlyChanged = new(nameof(IsLocalOnly));
 
-    internal void NotifyLocalOnly() => this.OnPropertyChanged(IsLocalOnlyChanged);
+    internal void NotifyLocalOnly() => OnPropertyChanged(IsLocalOnlyChanged);
 
     /// <summary>Undo is offered on the commit HEAD's branch points to (not while browsing history).</summary>
-    public bool CanUndo => this.IsHead && !this.Owner.BrowsingHistory;
+    public bool CanUndo => IsHead && !Owner.BrowsingHistory;
 
-    public string Summary => this.Info?.Summary ?? "";
+    public string Summary => Info?.Summary ?? "";
 
     private static readonly System.ComponentModel.PropertyChangedEventArgs TextOpacityChanged = new(nameof(TextOpacity));
 
     /// <summary>While a dot is hovered, rows outside its lane chain fade (old app: to 30%).</summary>
     public double TextOpacity =>
-        this.Owner.GraphFade > 0 && this.Owner.View is { } view && this.Row < view.Count && view.Layout.NodeColor(this.Row) != this.Owner.HighlightColor ? 0.3 : 1;
+        Owner.GraphFade > 0 && Owner.View is { } view && Row < view.Count && view.Layout.NodeColor(Row) != Owner.HighlightColor ? 0.3 : 1;
 
-    internal void NotifyTextOpacity() => this.OnPropertyChanged(TextOpacityChanged);
+    internal void NotifyTextOpacity() => OnPropertyChanged(TextOpacityChanged);
 
-    public string Author => this.Info?.Author.Name ?? "";
+    public string Author => Info?.Author.Name ?? "";
 
-    public string Date => this.Info is { } i ? RelativeDate(i.Author.When) : "";
+    public string Date => Info is { } i ? RelativeDate(i.Author.When) : "";
 
-    public string ToolTip => this.Info is { } i ? $"{i.Summary}\n{i.Author.Name} <{i.Author.Email}>\n{i.Author.When.LocalDateTime:yyyy-MM-dd HH:mm}" : "";
+    public string ToolTip => Info is { } i ? $"{i.Summary}\n{i.Author.Name} <{i.Author.Email}>\n{i.Author.When.LocalDateTime:yyyy-MM-dd HH:mm}" : "";
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(AdditionsText), nameof(DeletionsText), nameof(HasStats))]
     public partial CommitStats? Stats { get; private set; }
 
-    public string AdditionsText => this.Stats is { Insertions: > 0 } s ? "+" + DisplayText.Count(s.Insertions) : "";
+    public string AdditionsText => Stats is { Insertions: > 0 } s ? "+" + DisplayText.Count(s.Insertions) : "";
 
-    public string DeletionsText => this.Stats is { Deletions: > 0 } s ? "−" + DisplayText.Count(s.Deletions) : "";
+    public string DeletionsText => Stats is { Deletions: > 0 } s ? "−" + DisplayText.Count(s.Deletions) : "";
 
-    public bool HasStats => this.Stats is { } s && (s.Insertions > 0 || s.Deletions > 0);
+    public bool HasStats => Stats is { } s && (s.Insertions > 0 || s.Deletions > 0);
 
     [ObservableProperty]
     public partial bool IsSelected { get; set; }
@@ -75,48 +75,48 @@ public sealed partial class CommitRow(HistoryViewModel owner, int row, Oid oid) 
     {
         get
         {
-            if (this.info is null && this.MarkRequested()) this.Owner.Request(this);
-            return this.info;
+            if (_info is null && MarkRequested()) Owner.Request(this);
+            return _info;
         }
     }
 
     /// <summary>True the first time: the row's metadata has not been asked for yet.</summary>
     internal bool MarkRequested()
     {
-        if (this.info is not null || this.requested) return false;
-        this.requested = true;
+        if (_info is not null || _requested) return false;
+        _requested = true;
         return true;
     }
 
     /// <summary>The read failed: the row asks again the next time it is drawn. UI thread only.</summary>
-    internal void RequestFailed() => this.requested = false;
+    internal void RequestFailed() => _requested = false;
 
-    internal bool IsRequested => this.requested;
+    internal bool IsRequested => _requested;
 
     internal void Deliver(CommitInfo info, CommitStats? stats)
     {
-        this.info = info;
-        this.Stats = stats;
-        this.OnPropertyChanged(nameof(this.Summary));
-        this.OnPropertyChanged(nameof(this.Author));
-        this.OnPropertyChanged(nameof(this.Date));
-        this.OnPropertyChanged(nameof(this.ToolTip));
+        _info = info;
+        Stats = stats;
+        OnPropertyChanged(nameof(Summary));
+        OnPropertyChanged(nameof(Author));
+        OnPropertyChanged(nameof(Date));
+        OnPropertyChanged(nameof(ToolTip));
     }
 
-    internal void DeliverStats(CommitStats stats) => this.Stats = stats;
+    internal void DeliverStats(CommitStats stats) => Stats = stats;
 
     internal void RefreshHead()
     {
-        this.OnPropertyChanged(nameof(this.IsHead));
-        this.OnPropertyChanged(nameof(this.CanUndo));
+        OnPropertyChanged(nameof(IsHead));
+        OnPropertyChanged(nameof(CanUndo));
     }
 
     [RelayCommand]
     private async Task CopyHash()
     {
-        await this.Owner.Tab.Shell.SetClipboardTextAsync(this.Oid.ToHex());
-        this.HashCopied = true;
-        DispatcherTimer.RunOnce(() => this.HashCopied = false, TimeSpan.FromSeconds(1.5));
+        await Owner.Tab.Shell.SetClipboardTextAsync(Oid.ToHex());
+        HashCopied = true;
+        DispatcherTimer.RunOnce(() => HashCopied = false, TimeSpan.FromSeconds(1.5));
     }
 
     /// <summary>The old app's <c>formatRelativeDate</c>.</summary>
@@ -178,14 +178,14 @@ public sealed partial class GraphBranch(HistoryViewModel owner, string fullName,
     [ObservableProperty]
     public partial bool IsVisible { get; set; }
 
-    public string ToolTip => this.IsRequired ? "Required branch (always visible)" : this.IsVisible ? "Hide from graph" : "Show in graph";
+    public string ToolTip => IsRequired ? "Required branch (always visible)" : IsVisible ? "Hide from graph" : "Show in graph";
 
     partial void OnIsVisibleChanged(bool value) => this.OnPropertyChanged(nameof(this.ToolTip));
 
     [RelayCommand]
     private void Toggle()
     {
-        if (!this.IsRequired) owner.SetVisible(this, !this.IsVisible);
+        if (!IsRequired) owner.SetVisible(this, !IsVisible);
     }
 }
 
@@ -200,27 +200,27 @@ public sealed partial class HistoryViewModel : ObservableObject, IDisposable
     /// <summary>Commits whose metadata is read ahead of a requested row, so scrolling finds them ready.</summary>
     private const int Prefetch = 32;
 
-    private readonly ConcurrentDictionary<Oid, CommitInfo> infoCache = new();
-    private readonly ConcurrentDictionary<Oid, CommitStats> statsCache = new();
+    private readonly ConcurrentDictionary<Oid, CommitInfo> _infoCache = new();
+    private readonly ConcurrentDictionary<Oid, CommitStats> _statsCache = new();
     // Most recent request first: while scrolling fast, what is on screen now
     // matters more than rows that have already scrolled past.
-    private readonly ConcurrentStack<CommitRow> requests = new();
-    private readonly SemaphoreSlim pending = new(0);
-    private readonly CancellationTokenSource stop = new();
-    private readonly HashSet<string> userVisible = new(StringComparer.Ordinal);
-    private Thread? reader;
-    private HistoryGraph? graph;
-    private bool loadQueued;
-    private bool loading;
-    private bool userChoseVisibility;
-    private bool commitGraphChecked;
-    private Oid? selectedOid;
+    private readonly ConcurrentStack<CommitRow> _requests = new();
+    private readonly SemaphoreSlim _pending = new(0);
+    private readonly CancellationTokenSource _stop = new();
+    private readonly HashSet<string> _userVisible = new(StringComparer.Ordinal);
+    private Thread? _reader;
+    private HistoryGraph? _graph;
+    private bool _loadQueued;
+    private bool _loading;
+    private bool _userChoseVisibility;
+    private bool _commitGraphChecked;
+    private Oid? _selectedOid;
 
     public HistoryViewModel(RepoTabViewModel tab, Services.DiffViewMode viewMode)
     {
-        this.Tab = tab;
-        this.Diff = new DiffViewModel(tab, viewMode);
-        this.Details = new ChangeDetailsViewModel(tab, this.Diff, "Select a commit to view its changes.");
+        Tab = tab;
+        Diff = new DiffViewModel(tab, viewMode);
+        Details = new ChangeDetailsViewModel(tab, Diff, "Select a commit to view its changes.");
     }
 
     public RepoTabViewModel Tab { get; }
@@ -257,13 +257,13 @@ public sealed partial class HistoryViewModel : ObservableObject, IDisposable
     public partial bool SearchPending { get; private set; }
 
     /// <summary>While searching, rows are not adjacent, so the graph is hidden (old app).</summary>
-    public bool IsSearching => this.SearchQuery.Trim().Length > 0;
+    public bool IsSearching => SearchQuery.Trim().Length > 0;
 
-    public bool NoMatches => this.IsSearching && !this.SearchPending && this.DisplayRows.Count == 0;
+    public bool NoMatches => IsSearching && !SearchPending && DisplayRows.Count == 0;
 
     /// <summary>The text column's margin: the graph's column provides the left gap, except while searching.</summary>
     // 6 px after the graph: the HEAD ring (radius 7) on the last lane touched the summary.
-    public Avalonia.Thickness TextMargin => this.IsSearching ? new(12, 0, 12, 0) : new(6, 0, 12, 0);
+    public Avalonia.Thickness TextMargin => IsSearching ? new(12, 0, 12, 0) : new(6, 0, 12, 0);
 
     [ObservableProperty]
     public partial bool IsLoading { get; private set; }
@@ -283,22 +283,22 @@ public sealed partial class HistoryViewModel : ObservableObject, IDisposable
     public IReadOnlyList<object> BranchItems { get; private set; } = [];
 
     /// <summary>Remote branches left out of <see cref="Branches"/> because a local branch has their name.</summary>
-    private IReadOnlyList<string> trackedRemotes = [];
+    private IReadOnlyList<string> _trackedRemotes = [];
 
-    public bool AllBranchesVisible => this.Branches.All(b => b.IsVisible);
+    public bool AllBranchesVisible => Branches.All(b => b.IsVisible);
 
-    public string ToggleAllText => this.AllBranchesVisible ? "Hide all" : "Show all";
+    public string ToggleAllText => AllBranchesVisible ? "Hide all" : "Show all";
 
-    public bool IsEmpty => this.View is not null && this.Rows.Count == 0;
+    public bool IsEmpty => View is not null && Rows.Count == 0;
 
-    public bool HasRows => this.Rows.Count > 0;
+    public bool HasRows => Rows.Count > 0;
 
-    public Oid? HeadOid => this.Tab.Snapshot?.Head.Commit;
+    public Oid? HeadOid => Tab.Snapshot?.Head.Commit;
 
-    public bool BrowsingHistory => this.Tab.BrowsingHistory;
+    public bool BrowsingHistory => Tab.BrowsingHistory;
 
     // A rebase detaches HEAD, so it looks like browsing history; switching back would leave the rebase stranded.
-    public bool ShowJumpToPresent => this.BrowsingHistory && !this.Tab.IsRebasing;
+    public bool ShowJumpToPresent => BrowsingHistory && !Tab.IsRebasing;
 
     /// <summary>
     /// The branch whose history is being browsed: the one that was current when
@@ -309,7 +309,7 @@ public sealed partial class HistoryViewModel : ObservableObject, IDisposable
 
     /// <summary>The branch that keeps lane 0 and cannot be hidden.</summary>
     public string? MainBranch =>
-        this.Tab.Snapshot?.Head is { } head && (head.BrowsingHistory ? this.Anchor ?? head.Branch : head.Branch) is { } name ? "refs/heads/" + name : null;
+        Tab.Snapshot?.Head is { } head && (head.BrowsingHistory ? Anchor ?? head.Branch : head.Branch) is { } name ? "refs/heads/" + name : null;
 
     // ── Selected commit ───────────────────────────────────────────────
 
@@ -317,92 +317,92 @@ public sealed partial class HistoryViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(HasSelection), nameof(ContextLabel))]
     public partial CommitRow? Selected { get; private set; }
 
-    public bool HasSelection => this.Selected is not null;
+    public bool HasSelection => Selected is not null;
 
     /// <summary>"abc1234 - summary" above the diff, as in the old app.</summary>
-    public string? ContextLabel => this.Selected is { } row ? $"{row.ShortHash} - {row.Summary}" : null;
+    public string? ContextLabel => Selected is { } row ? $"{row.ShortHash} - {row.Summary}" : null;
 
     // ── Loading ───────────────────────────────────────────────────────
 
     /// <summary>Loads the history the first time the tab is shown.</summary>
     public void EnsureLoaded()
     {
-        if (this.graph is null && !this.loading) this.Reload();
+        if (_graph is null && !_loading) Reload();
     }
 
     /// <summary>Called with every published snapshot; reloads when refs, HEAD or remotes changed.</summary>
     /// <summary>Another remote was chosen: local-only markers and the remote's default branch change.</summary>
     internal void OnRemoteChanged()
     {
-        if (this.graph is not null || this.loading) this.Reload();
+        if (_graph is not null || _loading) Reload();
     }
 
     internal void OnSnapshot(SnapshotParts changed)
     {
-        this.OnPropertyChanged(nameof(this.BrowsingHistory));
-        this.OnPropertyChanged(nameof(this.ShowJumpToPresent));
+        OnPropertyChanged(nameof(BrowsingHistory));
+        OnPropertyChanged(nameof(ShowJumpToPresent));
         if ((changed & SnapshotParts.Head) != 0)
         {
-            if (this.Tab.Snapshot?.Head.BrowsingHistory == false) this.Anchor = null;
-            foreach (var row in this.Rows) row.RefreshHead();
+            if (Tab.Snapshot?.Head.BrowsingHistory == false) Anchor = null;
+            foreach (var row in Rows) row.RefreshHead();
         }
-        if (this.graph is null && !this.loading) return; // Never shown: load on demand.
-        if ((changed & (SnapshotParts.Refs | SnapshotParts.Head | SnapshotParts.Remotes)) != 0) this.Reload();
+        if (_graph is null && !_loading) return; // Never shown: load on demand.
+        if ((changed & (SnapshotParts.Refs | SnapshotParts.Head | SnapshotParts.Remotes)) != 0) Reload();
     }
 
     /// <summary>Completes when no load is running (or queued): the rows, the branch list and the local-only markers match the snapshot.</summary>
     internal async Task WhenIdleAsync()
     {
-        while (this.idle?.Task is { } load || !this.localOnlyTask.IsCompleted)
+        while (_idle?.Task is { } load || !_localOnlyTask.IsCompleted)
         {
-            await (this.idle?.Task ?? this.localOnlyTask);
+            await (_idle?.Task ?? _localOnlyTask);
         }
     }
 
-    private TaskCompletionSource? idle;
+    private TaskCompletionSource? _idle;
 
-    /// <summary>Commits not on <see cref="localOnlyRemote"/>, drawn hollow; the previous load's set until the new one arrives.</summary>
-    private IReadOnlySet<Oid> localOnly = new HashSet<Oid>();
-    private string? localOnlyRemote;
-    private CancellationTokenSource? localOnlyCancel;
-    private Task localOnlyTask = Task.CompletedTask;
+    /// <summary>Commits not on <see cref="_localOnlyRemote"/>, drawn hollow; the previous load's set until the new one arrives.</summary>
+    private IReadOnlySet<Oid> _localOnly = new HashSet<Oid>();
+    private string? _localOnlyRemote;
+    private CancellationTokenSource? _localOnlyCancel;
+    private Task _localOnlyTask = Task.CompletedTask;
 
-    internal bool IsLocalOnly(Oid oid) => this.localOnly.Contains(oid);
+    internal bool IsLocalOnly(Oid oid) => _localOnly.Contains(oid);
 
     private async void Reload()
     {
-        if (this.loading)
+        if (_loading)
         {
-            this.loadQueued = true;
+            _loadQueued = true;
             return;
         }
-        this.loading = true;
-        this.idle = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        this.IsLoading = this.graph is null;
+        _loading = true;
+        _idle = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        IsLoading = _graph is null;
         try
         {
             do
             {
-                this.loadQueued = false;
-                var remote = this.Tab.Remote.Active;
+                _loadQueued = false;
+                var remote = Tab.Remote.Active;
                 // The local-only walk runs after the graph is shown (FindLocalOnly), not inside the load.
-                var graph = await this.Tab.ReadAsync("Load history", repo => repo.LoadHistoryAsync(new HistoryRequest(Remote: remote, LocalOnly: false)));
-                if (graph is null || this.stop.IsCancellationRequested) return;
-                this.graph = graph;
+                var graph = await Tab.ReadAsync("Load history", repo => repo.LoadHistoryAsync(new HistoryRequest(Remote: remote, LocalOnly: false)));
+                if (graph is null || _stop.IsCancellationRequested) return;
+                _graph = graph;
                 // Another remote's markers would be wrong, not just stale.
-                if (remote != this.localOnlyRemote) this.SetLocalOnly(new HashSet<Oid>(), remote);
-                await this.LayoutAsync();
-                this.FindLocalOnly(graph, remote);
-                _ = this.OfferCommitGraphAsync(graph.Dag.Count);
+                if (remote != _localOnlyRemote) SetLocalOnly(new HashSet<Oid>(), remote);
+                await LayoutAsync();
+                FindLocalOnly(graph, remote);
+                _ = OfferCommitGraphAsync(graph.Dag.Count);
             }
-            while (this.loadQueued && !this.stop.IsCancellationRequested);
+            while (_loadQueued && !_stop.IsCancellationRequested);
         }
         finally
         {
-            this.loading = false;
-            this.IsLoading = false;
-            this.idle?.TrySetResult();
-            this.idle = null;
+            _loading = false;
+            IsLoading = false;
+            _idle?.TrySetResult();
+            _idle = null;
         }
     }
 
@@ -413,23 +413,23 @@ public sealed partial class HistoryViewModel : ObservableObject, IDisposable
     /// </summary>
     private void FindLocalOnly(HistoryGraph graph, string? remote)
     {
-        this.localOnlyCancel?.Cancel();
-        this.localOnlyCancel = null;
+        _localOnlyCancel?.Cancel();
+        _localOnlyCancel = null;
         if (remote is null)
         {
-            this.SetLocalOnly(new HashSet<Oid>(), null);
+            SetLocalOnly(new HashSet<Oid>(), null);
             return;
         }
-        var cancel = CancellationTokenSource.CreateLinkedTokenSource(this.stop.Token);
-        this.localOnlyCancel = cancel;
-        this.localOnlyTask = Run();
+        var cancel = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
+        _localOnlyCancel = cancel;
+        _localOnlyTask = Run();
 
         async Task Run()
         {
             HashSet<Oid>? found;
             try
             {
-                found = await this.Tab.ReadAsync("Find local-only commits", repo => repo.LocalOnlyCommitsAsync(graph, remote, cancel.Token));
+                found = await Tab.ReadAsync("Find local-only commits", repo => repo.LocalOnlyCommitsAsync(graph, remote, cancel.Token));
             }
             catch (OperationCanceledException)
             {
@@ -437,21 +437,21 @@ public sealed partial class HistoryViewModel : ObservableObject, IDisposable
             }
             finally
             {
-                if (this.localOnlyCancel == cancel) this.localOnlyCancel = null;
+                if (_localOnlyCancel == cancel) _localOnlyCancel = null;
                 cancel.Dispose();
             }
-            if (found is null || !ReferenceEquals(graph, this.graph)) return;
-            this.SetLocalOnly(found, remote);
+            if (found is null || !ReferenceEquals(graph, _graph)) return;
+            SetLocalOnly(found, remote);
         }
     }
 
     private void SetLocalOnly(IReadOnlySet<Oid> commits, string? remote)
     {
-        this.localOnlyRemote = remote;
-        if (commits.Count == 0 && this.localOnly.Count == 0) return;
-        this.localOnly = commits;
+        _localOnlyRemote = remote;
+        if (commits.Count == 0 && _localOnly.Count == 0) return;
+        _localOnly = commits;
         // Every row, not just those on screen: a realized row off screen would keep its old dot.
-        foreach (var row in this.Rows) row.NotifyLocalOnly();
+        foreach (var row in Rows) row.NotifyLocalOnly();
     }
 
     /// <summary>
@@ -463,23 +463,23 @@ public sealed partial class HistoryViewModel : ObservableObject, IDisposable
     /// <summary>Offers to write a commit-graph (docs/architecture.md, Git engine) once per repository, ever, if it would help.</summary>
     private async Task OfferCommitGraphAsync(int commits)
     {
-        if (this.commitGraphChecked || commits < CommitGraphOfferCommits) return;
-        this.commitGraphChecked = true;
+        if (_commitGraphChecked || commits < CommitGraphOfferCommits) return;
+        _commitGraphChecked = true;
         // ReadAsync returns null on failure, so the answer travels boxed.
-        var missing = await this.Tab.ReadAsync("Check commit-graph", async repo => (object)await repo.CommitGraphMissingAsync()) is true;
-        if (!missing || this.stop.IsCancellationRequested || !this.Tab.MarkCommitGraphOffered()) return;
-        this.Tab.Shell.ShowInfo(
+        var missing = await Tab.ReadAsync("Check commit-graph", async repo => (object)await repo.CommitGraphMissingAsync()) is true;
+        if (!missing || _stop.IsCancellationRequested || !Tab.MarkCommitGraphOffered()) return;
+        Tab.Shell.ShowInfo(
             $"This repository has {DisplayText.Count(commits)} commits and no commit-graph file. Writing one (git commit-graph write) makes loading the history about 4× faster.",
             "Write commit-graph",
-            this.WriteCommitGraphAsync,
+            WriteCommitGraphAsync,
             sticky: true);
     }
 
     internal async Task WriteCommitGraphAsync()
     {
-        if (await this.Tab.RunAsync("Write commit-graph", (repo, ct) => repo.WriteCommitGraphAsync(ct), SnapshotParts.None))
+        if (await Tab.RunAsync("Write commit-graph", (repo, ct) => repo.WriteCommitGraphAsync(ct), SnapshotParts.None))
         {
-            this.Tab.Shell.ShowInfo("Commit-graph written: the history now loads faster.");
+            Tab.Shell.ShowInfo("Commit-graph written: the history now loads faster.");
         }
     }
 
@@ -490,14 +490,14 @@ public sealed partial class HistoryViewModel : ObservableObject, IDisposable
     /// <summary>Filters and lays out the loaded DAG for the visible branches, off the UI thread.</summary>
     private async Task LayoutAsync()
     {
-        if (this.graph is not { } graph) return;
-        var main = this.MainBranch;
-        var head = this.HeadOid;
+        if (_graph is not { } graph) return;
+        var main = MainBranch;
+        var head = HeadOid;
         var required = HistoryView.RequiredBranches(graph, main);
         // First load shows only the required branches (old app); later loads keep the user's choices.
-        var visible = this.userChoseVisibility ? required.Concat(this.userVisible.Where(graph.Tips.ContainsKey)).ToList() : [.. required];
+        var visible = _userChoseVisibility ? required.Concat(_userVisible.Where(graph.Tips.ContainsKey)).ToList() : [.. required];
         var view = await Task.Run(() => HistoryView.Create(graph, visible, main, head));
-        if (this.stop.IsCancellationRequested || !ReferenceEquals(graph, this.graph)) return;
+        if (_stop.IsCancellationRequested || !ReferenceEquals(graph, _graph)) return;
 
         var shown = view.VisibleBranches.ToHashSet(StringComparer.Ordinal);
         var all = graph.Branches.Select(b => new GraphBranch(this, b, required.Contains(b)) { IsVisible = shown.Contains(b) }).ToList();
@@ -510,89 +510,89 @@ public sealed partial class HistoryViewModel : ObservableObject, IDisposable
             .OrderBy(b => b.Name, StringComparer.OrdinalIgnoreCase)
             .ThenBy(b => b.Remote, StringComparer.OrdinalIgnoreCase)
             .ToList();
-        this.Branches = [.. locals, .. remotes];
-        this.trackedRemotes = [.. tracked.Select(b => b.FullName)];
-        this.BranchItems = remotes.Count == 0 ? [.. this.Branches] : [.. locals, BranchListHeader.Remote, .. remotes];
-        this.OnPropertyChanged(nameof(this.Branches));
-        this.OnPropertyChanged(nameof(this.BranchItems));
-        this.OnPropertyChanged(nameof(this.AllBranchesVisible));
-        this.OnPropertyChanged(nameof(this.ToggleAllText));
-        this.Apply(view);
+        Branches = [.. locals, .. remotes];
+        _trackedRemotes = [.. tracked.Select(b => b.FullName)];
+        BranchItems = remotes.Count == 0 ? [.. Branches] : [.. locals, BranchListHeader.Remote, .. remotes];
+        OnPropertyChanged(nameof(Branches));
+        OnPropertyChanged(nameof(BranchItems));
+        OnPropertyChanged(nameof(AllBranchesVisible));
+        OnPropertyChanged(nameof(ToggleAllText));
+        Apply(view);
     }
 
     private void Apply(HistoryView view)
     {
-        this.requests.Clear();
+        _requests.Clear();
         var rows = new CommitRow[view.Count];
         for (var i = 0; i < rows.Length; i++)
         {
             var oid = view.Dag.OidAt(i);
             var row = new CommitRow(this, i, oid);
-            if (this.infoCache.TryGetValue(oid, out var info)) row.Deliver(info, this.statsCache.TryGetValue(oid, out var s) ? s : null);
+            if (_infoCache.TryGetValue(oid, out var info)) row.Deliver(info, _statsCache.TryGetValue(oid, out var s) ? s : null);
             rows[i] = row;
         }
-        this.GraphFade = 0; // The hovered chain's colour means nothing in the new layout.
-        this.View = view;
-        this.HighlightHoveredBranch();
-        this.Rows = rows;
-        if (this.IsSearching)
+        GraphFade = 0; // The hovered chain's colour means nothing in the new layout.
+        View = view;
+        HighlightHoveredBranch();
+        Rows = rows;
+        if (IsSearching)
         {
-            _ = this.SearchAsync(debounce: false);
+            _ = SearchAsync(debounce: false);
         }
         else
         {
-            this.ShownQuery = "";
-            this.DisplayRows = rows;
+            ShownQuery = "";
+            DisplayRows = rows;
         }
-        this.GraphLanes = Math.Max(1, Math.Min(view.Layout.LaneCount, 4));
+        GraphLanes = Math.Max(1, Math.Min(view.Layout.LaneCount, 4));
 
         // Keep the selected commits selected when they are still shown.
-        this.picked.RemoveWhere(oid => view.Dag.IndexOf(oid) < 0);
-        foreach (var oid in this.picked) rows[view.Dag.IndexOf(oid)].IsSelected = true;
-        this.OnPropertyChanged(nameof(this.PickedCount));
-        this.OnPropertyChanged(nameof(this.HasPicked));
-        this.OnPropertyChanged(nameof(this.CherryPickLabel));
-        var selected = this.selectedOid is { } oid2 && view.Dag.IndexOf(oid2) is var index and >= 0 ? rows[index] : null;
+        _picked.RemoveWhere(oid => view.Dag.IndexOf(oid) < 0);
+        foreach (var oid in _picked) rows[view.Dag.IndexOf(oid)].IsSelected = true;
+        OnPropertyChanged(nameof(PickedCount));
+        OnPropertyChanged(nameof(HasPicked));
+        OnPropertyChanged(nameof(CherryPickLabel));
+        var selected = _selectedOid is { } oid2 && view.Dag.IndexOf(oid2) is var index and >= 0 ? rows[index] : null;
         if (selected is not null)
         {
             selected.IsSelected = true;
-            this.Selected = selected;
+            Selected = selected;
         }
-        else if (this.Selected is not null)
+        else if (Selected is not null)
         {
-            this.ClearSelection();
+            ClearSelection();
         }
     }
 
     internal void SetVisible(GraphBranch branch, bool visible)
     {
-        this.userChoseVisibility = true;
-        this.CaptureVisible();
-        if (visible) this.userVisible.Add(branch.FullName);
-        else this.userVisible.Remove(branch.FullName);
+        _userChoseVisibility = true;
+        CaptureVisible();
+        if (visible) _userVisible.Add(branch.FullName);
+        else _userVisible.Remove(branch.FullName);
         branch.IsVisible = visible;
-        _ = this.LayoutAsync();
+        _ = LayoutAsync();
     }
 
     [RelayCommand]
     private void ToggleAll()
     {
-        this.userChoseVisibility = true;
-        var showAll = !this.AllBranchesVisible;
-        this.userVisible.Clear();
+        _userChoseVisibility = true;
+        var showAll = !AllBranchesVisible;
+        _userVisible.Clear();
         if (showAll)
         {
-            foreach (var b in this.Branches) this.userVisible.Add(b.FullName);
-            foreach (var name in this.trackedRemotes) this.userVisible.Add(name);
+            foreach (var b in Branches) _userVisible.Add(b.FullName);
+            foreach (var name in _trackedRemotes) _userVisible.Add(name);
         }
-        _ = this.LayoutAsync();
+        _ = LayoutAsync();
     }
 
     private void CaptureVisible()
     {
-        if (this.userVisible.Count > 0) return;
-        foreach (var b in this.Branches.Where(b => b.IsVisible && !b.IsRequired)) this.userVisible.Add(b.FullName);
-        if (this.View is { } view) foreach (var name in this.trackedRemotes.Where(view.VisibleBranches.Contains)) this.userVisible.Add(name);
+        if (_userVisible.Count > 0) return;
+        foreach (var b in Branches.Where(b => b.IsVisible && !b.IsRequired)) _userVisible.Add(b.FullName);
+        if (View is { } view) foreach (var name in _trackedRemotes.Where(view.VisibleBranches.Contains)) _userVisible.Add(name);
     }
 
     // ── Hover highlighting ────────────────────────────────────────────
@@ -613,23 +613,23 @@ public sealed partial class HistoryViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     public partial double GraphFade { get; private set; }
 
-    private string? hoveredBranch;
-    private int visibleFirst;
-    private int visibleLast = -1;
+    private string? _hoveredBranch;
+    private int _visibleFirst;
+    private int _visibleLast = -1;
 
     /// <summary>The graph reports the dot under the pointer, or null when it leaves.</summary>
     public void HoverDot(CommitRow? row)
     {
-        if (row is not null && !this.IsSearching && this.View is { } view && row.Row < view.Count)
+        if (row is not null && !IsSearching && View is { } view && row.Row < view.Count)
         {
-            this.HighlightColor = view.Layout.NodeColor(row.Row);
-            this.GraphFade = 1;
+            HighlightColor = view.Layout.NodeColor(row.Row);
+            GraphFade = 1;
         }
         else
         {
-            this.GraphFade = 0;
+            GraphFade = 0;
         }
-        this.NotifyTextOpacity();
+        NotifyTextOpacity();
     }
 
     /// <summary>
@@ -639,25 +639,25 @@ public sealed partial class HistoryViewModel : ObservableObject, IDisposable
     /// </summary>
     public void HoverBranch(string? fullName)
     {
-        if (fullName == this.hoveredBranch) return;
-        this.hoveredBranch = fullName;
-        this.HighlightHoveredBranch();
+        if (fullName == _hoveredBranch) return;
+        _hoveredBranch = fullName;
+        HighlightHoveredBranch();
     }
 
     // Also after each layout: the eye toggle lays out again under the pointer, which enters nothing new.
     private void HighlightHoveredBranch()
     {
-        if (this.hoveredBranch is { } branch && !this.IsSearching && this.View is { } view
+        if (_hoveredBranch is { } branch && !IsSearching && View is { } view
             && view.Graph.Tips.TryGetValue(branch, out var tip) && view.Dag.IndexOf(tip) is var row and >= 0)
         {
-            this.HighlightColor = view.Layout.NodeColor(row);
-            this.GraphFade = 1;
+            HighlightColor = view.Layout.NodeColor(row);
+            GraphFade = 1;
         }
         else
         {
-            this.GraphFade = 0;
+            GraphFade = 0;
         }
-        this.NotifyTextOpacity();
+        NotifyTextOpacity();
     }
 
     /// <summary>
@@ -666,7 +666,7 @@ public sealed partial class HistoryViewModel : ObservableObject, IDisposable
     /// </summary>
     public string? DotToolTip(CommitRow row)
     {
-        if (this.View is not { } view || row.Row >= view.Count) return null;
+        if (View is not { } view || row.Row >= view.Count) return null;
         var (branches, merged) = view.BranchesOnLine(row.Row);
         const int MaxNames = 3;
         var line = branches.Count == 0 ? null
@@ -680,15 +680,15 @@ public sealed partial class HistoryViewModel : ObservableObject, IDisposable
     /// <summary>Rows off screen read the opacity when they are realized, so only those on screen are told.</summary>
     private void NotifyTextOpacity()
     {
-        var rows = this.DisplayRows;
-        for (var i = Math.Max(0, this.visibleFirst - 4); i <= Math.Min(rows.Count - 1, this.visibleLast + 4); i++) rows[i].NotifyTextOpacity();
+        var rows = DisplayRows;
+        for (var i = Math.Max(0, _visibleFirst - 4); i <= Math.Min(rows.Count - 1, _visibleLast + 4); i++) rows[i].NotifyTextOpacity();
     }
 
     /// <summary>The view reports which rows are on screen; the graph column follows their widest lane.</summary>
     public void SetVisibleRange(int first, int last)
     {
-        (this.visibleFirst, this.visibleLast) = (first, last);
-        if (this.View is not { } view || view.Count == 0) return;
+        (_visibleFirst, _visibleLast) = (first, last);
+        if (View is not { } view || view.Count == 0) return;
         first = Math.Clamp(first, 0, view.Count - 1);
         last = Math.Clamp(last, first, view.Count - 1);
         var lanes = 1;
@@ -697,7 +697,7 @@ public sealed partial class HistoryViewModel : ObservableObject, IDisposable
             lanes = Math.Max(lanes, view.Layout.NodeLane(row) + 1);
             foreach (var s in view.Layout.SegmentsOf(row)) lanes = Math.Max(lanes, Math.Max(s.FromLane, s.ToLane) + 1);
         }
-        this.GraphLanes = lanes;
+        GraphLanes = lanes;
     }
 
     // ── Metadata ──────────────────────────────────────────────────────
@@ -705,24 +705,24 @@ public sealed partial class HistoryViewModel : ObservableObject, IDisposable
     /// <summary>Asks for a row's metadata (and the rows after it). Never blocks.</summary>
     internal void Request(CommitRow row)
     {
-        var rows = this.Rows;
+        var rows = Rows;
         var end = Math.Min(rows.Count, row.Row + Prefetch);
         // Pushed furthest first, so the requested row pops first.
         for (var r = end - 1; r > row.Row; r--)
         {
-            if (ReferenceEquals(rows[r].Owner, this) && rows[r].MarkRequested()) this.Push(rows[r]);
+            if (ReferenceEquals(rows[r].Owner, this) && rows[r].MarkRequested()) Push(rows[r]);
         }
-        this.Push(row);
+        Push(row);
     }
 
     private void Push(CommitRow row)
     {
-        this.requests.Push(row);
-        this.pending.Release();
-        if (this.reader is null)
+        _requests.Push(row);
+        _pending.Release();
+        if (_reader is null)
         {
-            this.reader = new Thread(this.ReadLoop) { IsBackground = true, Name = "commit metadata" };
-            this.reader.Start();
+            _reader = new Thread(ReadLoop) { IsBackground = true, Name = "commit metadata" };
+            _reader.Start();
         }
     }
 
@@ -736,15 +736,15 @@ public sealed partial class HistoryViewModel : ObservableObject, IDisposable
         {
             while (true)
             {
-                this.pending.Wait(this.stop.Token);
-                if (this.Tab.Session?.Repository is not { } repo) continue;
+                _pending.Wait(_stop.Token);
+                if (Tab.Session?.Repository is not { } repo) continue;
                 do
                 {
-                    if (!this.requests.TryPop(out var row)) continue;
+                    if (!_requests.TryPop(out var row)) continue;
                     CommitInfo info;
                     try
                     {
-                        info = this.infoCache.GetOrAdd(row.Oid, oid => repo.GetCommit(oid) ?? Missing(oid));
+                        info = _infoCache.GetOrAdd(row.Oid, oid => repo.GetCommit(oid) ?? Missing(oid));
                     }
                     catch (Exception e) when (e is IOException or GitException)
                     {
@@ -755,18 +755,18 @@ public sealed partial class HistoryViewModel : ObservableObject, IDisposable
                     }
                     batch.Add((row, info));
                 }
-                while (batch.Count < 256 && this.pending.Wait(0));
+                while (batch.Count < 256 && _pending.Wait(0));
 
                 // Text first: line totals take a git process per batch (and
                 // long for big commits), so they follow in a second post.
-                var delivered = batch.Select(b => (b.Row, b.Info, Stats: this.statsCache.TryGetValue(b.Row.Oid, out var s) ? s : null)).ToArray();
+                var delivered = batch.Select(b => (b.Row, b.Info, Stats: _statsCache.TryGetValue(b.Row.Oid, out var s) ? s : null)).ToArray();
                 batch.Clear();
                 // Nothing reaches the dispatcher once the tab is closed.
-                this.stop.Token.ThrowIfCancellationRequested();
+                _stop.Token.ThrowIfCancellationRequested();
                 Dispatcher.UIThread.Post(() =>
                 {
                     foreach (var (row, info, stats) in delivered) row.Deliver(info, stats);
-                    if (this.Selected is { } selected && delivered.Any(d => d.Row == selected)) this.OnPropertyChanged(nameof(this.ContextLabel));
+                    if (Selected is { } selected && delivered.Any(d => d.Row == selected)) OnPropertyChanged(nameof(ContextLabel));
                 });
 
                 var needStats = delivered.Where(d => d.Stats is null).Select(d => d.Row).ToList();
@@ -775,18 +775,18 @@ public sealed partial class HistoryViewModel : ObservableObject, IDisposable
                 {
                     using var _ = GitRunner.BeginOperation("Read commit stats", background: true);
                     var oids = needStats.Select(r => r.Oid).Distinct().ToList();
-                    foreach (var (oid, stats) in repo.CommitStatsAsync(oids, this.stop.Token).GetAwaiter().GetResult()) this.statsCache[oid] = stats;
+                    foreach (var (oid, stats) in repo.CommitStatsAsync(oids, _stop.Token).GetAwaiter().GetResult()) _statsCache[oid] = stats;
                 }
                 catch (GitException)
                 {
                     continue; // Stats are decoration; the rows still show their text.
                 }
-                this.stop.Token.ThrowIfCancellationRequested();
+                _stop.Token.ThrowIfCancellationRequested();
                 Dispatcher.UIThread.Post(() =>
                 {
                     foreach (var row in needStats)
                     {
-                        if (this.statsCache.TryGetValue(row.Oid, out var stats)) row.DeliverStats(stats);
+                        if (_statsCache.TryGetValue(row.Oid, out var stats)) row.DeliverStats(stats);
                     }
                 });
             }
@@ -805,9 +805,9 @@ public sealed partial class HistoryViewModel : ObservableObject, IDisposable
 
     // ── Search ────────────────────────────────────────────────────────
 
-    private HistoryGraph? indexGraph;
-    private Dictionary<Oid, CommitSummary> index = [];
-    private int searchVersion;
+    private HistoryGraph? _indexGraph;
+    private Dictionary<Oid, CommitSummary> _index = [];
+    private int _searchVersion;
 
     partial void OnSearchQueryChanged(string value) => _ = this.SearchAsync(debounce: true);
 
@@ -818,38 +818,38 @@ public sealed partial class HistoryViewModel : ObservableObject, IDisposable
     /// </summary>
     private async Task SearchAsync(bool debounce)
     {
-        var version = ++this.searchVersion;
-        var query = this.SearchQuery.Trim();
+        var version = ++_searchVersion;
+        var query = SearchQuery.Trim();
         if (query.Length == 0)
         {
-            this.SearchPending = false;
-            this.ShownQuery = "";
-            this.DisplayRows = this.Rows;
+            SearchPending = false;
+            ShownQuery = "";
+            DisplayRows = Rows;
             return;
         }
         if (debounce) await Task.Delay(150);
-        if (version != this.searchVersion || this.graph is not { } graph) return;
+        if (version != _searchVersion || _graph is not { } graph) return;
 
-        if (!ReferenceEquals(this.indexGraph, graph))
+        if (!ReferenceEquals(_indexGraph, graph))
         {
-            this.SearchPending = true;
-            var revisions = graph.Tips.Keys.Concat(this.HeadOid is { } head ? [head.ToHex()] : []).ToList();
-            var summaries = await this.Tab.ReadAsync("Search history", repo => repo.CommitSummariesAsync(revisions));
-            if (summaries is not null && ReferenceEquals(graph, this.graph))
+            SearchPending = true;
+            var revisions = graph.Tips.Keys.Concat(HeadOid is { } head ? [head.ToHex()] : []).ToList();
+            var summaries = await Tab.ReadAsync("Search history", repo => repo.CommitSummariesAsync(revisions));
+            if (summaries is not null && ReferenceEquals(graph, _graph))
             {
-                this.index = summaries.ToDictionary(c => c.Oid);
-                this.indexGraph = graph;
+                _index = summaries.ToDictionary(c => c.Oid);
+                _indexGraph = graph;
             }
-            if (version != this.searchVersion) return;
-            this.SearchPending = false;
+            if (version != _searchVersion) return;
+            SearchPending = false;
         }
 
-        var rows = this.Rows;
-        var index = this.index;
+        var rows = Rows;
+        var index = _index;
         var matches = await Task.Run(() => rows.Where(r => Matches(r, query, index, graph)).ToArray());
-        if (version != this.searchVersion) return;
-        this.ShownQuery = query;
-        this.DisplayRows = matches;
+        if (version != _searchVersion) return;
+        ShownQuery = query;
+        DisplayRows = matches;
     }
 
     private static bool Matches(CommitRow row, string query, Dictionary<Oid, CommitSummary> index, HistoryGraph graph)
@@ -873,16 +873,16 @@ public sealed partial class HistoryViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
-    private void ClearSearch() => this.SearchQuery = "";
+    private void ClearSearch() => SearchQuery = "";
 
     // ── Selection and commit details ──────────────────────────────────
 
     /// <summary>Selects only <paramref name="row"/> and shows its details.</summary>
     public void Select(CommitRow row)
     {
-        this.SetPicked([row]);
-        this.anchorOid = row.Oid;
-        this.ShowDetails(row);
+        SetPicked([row]);
+        _anchorOid = row.Oid;
+        ShowDetails(row);
     }
 
     /// <summary>
@@ -892,104 +892,104 @@ public sealed partial class HistoryViewModel : ObservableObject, IDisposable
     /// </summary>
     public void Click(CommitRow row, bool ctrl, bool shift)
     {
-        var rows = this.DisplayRows;
-        if (shift && this.anchorOid is { } anchorOid && rows.FirstOrDefault(r => r.Oid == anchorOid) is { } anchor)
+        var rows = DisplayRows;
+        if (shift && _anchorOid is { } anchorOid && rows.FirstOrDefault(r => r.Oid == anchorOid) is { } anchor)
         {
             var (from, to) = (IndexOf(rows, anchor), IndexOf(rows, row));
             var range = rows.Skip(Math.Min(from, to)).Take(Math.Abs(to - from) + 1);
-            this.SetPicked(ctrl ? [.. this.PickedRows(), .. range] : range);
-            this.ShowDetails(row);
+            SetPicked(ctrl ? [.. PickedRows(), .. range] : range);
+            ShowDetails(row);
             return;
         }
         if (ctrl)
         {
-            this.anchorOid = row.Oid;
-            if (this.picked.Contains(row.Oid))
+            _anchorOid = row.Oid;
+            if (_picked.Contains(row.Oid))
             {
-                this.SetPicked(this.PickedRows().Where(r => r != row));
-                if (row == this.Selected)
+                SetPicked(PickedRows().Where(r => r != row));
+                if (row == Selected)
                 {
-                    if (this.PickedRows().LastOrDefault() is { } other) this.ShowDetails(other);
-                    else this.ClearSelection();
+                    if (PickedRows().LastOrDefault() is { } other) ShowDetails(other);
+                    else ClearSelection();
                 }
                 return;
             }
-            this.SetPicked([.. this.PickedRows(), row]);
-            this.ShowDetails(row);
+            SetPicked([.. PickedRows(), row]);
+            ShowDetails(row);
             return;
         }
-        this.Select(row);
+        Select(row);
     }
 
-    private readonly HashSet<Oid> picked = [];
+    private readonly HashSet<Oid> _picked = [];
 
-    private Oid? anchorOid;
+    private Oid? _anchorOid;
 
-    private IEnumerable<CommitRow> PickedRows() => this.Rows.Where(r => this.picked.Contains(r.Oid));
+    private IEnumerable<CommitRow> PickedRows() => Rows.Where(r => _picked.Contains(r.Oid));
 
     private void SetPicked(IEnumerable<CommitRow> rows)
     {
         var next = rows.ToList();
-        foreach (var r in this.PickedRows()) r.IsSelected = false;
-        this.picked.Clear();
+        foreach (var r in PickedRows()) r.IsSelected = false;
+        _picked.Clear();
         foreach (var r in next)
         {
-            this.picked.Add(r.Oid);
+            _picked.Add(r.Oid);
             r.IsSelected = true;
         }
-        this.OnPropertyChanged(nameof(this.PickedCount));
-        this.OnPropertyChanged(nameof(this.HasPicked));
-        this.OnPropertyChanged(nameof(this.CherryPickLabel));
+        OnPropertyChanged(nameof(PickedCount));
+        OnPropertyChanged(nameof(HasPicked));
+        OnPropertyChanged(nameof(CherryPickLabel));
     }
 
     private void ShowDetails(CommitRow row)
     {
-        if (row == this.Selected) return;
-        this.Selected = row;
-        this.selectedOid = row.Oid;
-        this.LoadDetails(row.Oid);
+        if (row == Selected) return;
+        Selected = row;
+        _selectedOid = row.Oid;
+        LoadDetails(row.Oid);
     }
 
     /// <summary>The selected commits (old app: the cherry-pick button shows for any selection).</summary>
-    public int PickedCount => this.picked.Count;
+    public int PickedCount => _picked.Count;
 
-    public bool HasPicked => this.picked.Count > 0;
+    public bool HasPicked => _picked.Count > 0;
 
-    public string CherryPickLabel => $"Cherry-pick {this.PickedCount} {(this.PickedCount == 1 ? "commit" : "commits")}";
+    public string CherryPickLabel => $"Cherry-pick {PickedCount} {(PickedCount == 1 ? "commit" : "commits")}";
 
     /// <summary>The selected commits oldest first (the list is newest first), the order git picks them in.</summary>
-    public IReadOnlyList<Oid> PickedOldestFirst() => [.. this.Rows.Where(r => this.picked.Contains(r.Oid)).Reverse().Select(r => r.Oid)];
+    public IReadOnlyList<Oid> PickedOldestFirst() => [.. Rows.Where(r => _picked.Contains(r.Oid)).Reverse().Select(r => r.Oid)];
 
     [RelayCommand]
     private async Task CherryPick()
     {
-        var commits = this.PickedOldestFirst();
+        var commits = PickedOldestFirst();
         if (commits.Count == 0) return;
-        if (await this.Tab.CherryPickAsync(commits)) this.SetPicked([]);
+        if (await Tab.CherryPickAsync(commits)) SetPicked([]);
     }
 
     /// <summary>Up/Down in the list.</summary>
     public CommitRow? Move(int delta)
     {
-        var rows = this.DisplayRows;
+        var rows = DisplayRows;
         if (rows.Count == 0) return null;
-        var current = this.Selected is { } s ? (this.IsSearching ? IndexOf(rows, s) : s.Row) : -1;
+        var current = Selected is { } s ? (IsSearching ? IndexOf(rows, s) : s.Row) : -1;
         var row = rows[current < 0 ? 0 : Math.Clamp(current + delta, 0, rows.Count - 1)];
-        if (row != this.Selected) this.Select(row);
+        if (row != Selected) Select(row);
         return row;
     }
 
     private void ClearSelection()
     {
-        if (this.Selected is { } previous) previous.IsSelected = false;
-        this.SetPicked([]);
-        this.Selected = null;
-        this.selectedOid = null;
-        this.Details.Clear();
+        if (Selected is { } previous) previous.IsSelected = false;
+        SetPicked([]);
+        Selected = null;
+        _selectedOid = null;
+        Details.Clear();
     }
 
     private void LoadDetails(Oid commit) =>
-        this.Details.Load(commit, "List commit files",
+        Details.Load(commit, "List commit files",
             async repo => new CommitFileChanges(await repo.ListCommitFilesAsync(commit), await repo.CommitFileStatsAsync(commit)),
             (repo, path) => repo.DiffCommitFileAsync(commit, path));
 
@@ -1002,20 +1002,20 @@ public sealed partial class HistoryViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task Checkout(CommitRow row)
     {
-        if (row.IsHead || this.graph is not { } graph) return;
+        if (row.IsHead || _graph is not { } graph) return;
         var branch = graph.RefsOf(row.Oid).FirstOrDefault(r => r.Kind == RefKind.LocalBranch);
         if (branch is not null)
         {
-            await this.Tab.SwitchAsync($"Switch to {branch.ShortName}", branch.ShortName, (repo, ct) => repo.SwitchBranchAsync(branch.ShortName, ct));
+            await Tab.SwitchAsync($"Switch to {branch.ShortName}", branch.ShortName, (repo, ct) => repo.SwitchBranchAsync(branch.ShortName, ct));
             return;
         }
-        var anchor = this.MainBranch is { } main ? main["refs/heads/".Length..] : null;
+        var anchor = MainBranch is { } main ? main["refs/heads/".Length..] : null;
         // Set before: the history lays out the browsed commit (with the anchor in lane 0) before the run returns.
-        var previous = this.Anchor;
-        this.Anchor ??= anchor;
-        if (!await this.Tab.RunAsync($"Check out {row.ShortHash}", (repo, ct) => repo.CheckoutCommitAsync(row.Oid, ct), blocking: true))
+        var previous = Anchor;
+        Anchor ??= anchor;
+        if (!await Tab.RunAsync($"Check out {row.ShortHash}", (repo, ct) => repo.CheckoutCommitAsync(row.Oid, ct), blocking: true))
         {
-            this.Anchor = previous;
+            Anchor = previous;
         }
     }
 
@@ -1023,26 +1023,26 @@ public sealed partial class HistoryViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task JumpToPresent()
     {
-        var branch = this.MainBranch is { } main ? main["refs/heads/".Length..] : null;
+        var branch = MainBranch is { } main ? main["refs/heads/".Length..] : null;
         if (branch is null) return;
-        await this.Tab.SwitchAsync($"Switch to {branch}", branch, (repo, ct) => repo.SwitchBranchAsync(branch, ct));
+        await Tab.SwitchAsync($"Switch to {branch}", branch, (repo, ct) => repo.SwitchBranchAsync(branch, ct));
     }
 
     /// <summary>Reverts the row's commit on the current branch (old app: no confirmation; the revert is a new commit).</summary>
     [RelayCommand]
-    private Task Revert(CommitRow row) => this.Tab.RevertAsync(row.Oid);
+    private Task Revert(CommitRow row) => Tab.RevertAsync(row.Oid);
 
     [RelayCommand]
     private async Task UndoCommit(CommitRow row)
     {
         if (!row.CanUndo) return;
-        await this.Tab.Staging.UndoLastCommitAsync();
-        this.Tab.LeftTab = LeftPanelTab.Staging;
+        await Tab.Staging.UndoLastCommitAsync();
+        Tab.LeftTab = LeftPanelTab.Staging;
     }
 
     public void Dispose()
     {
-        this.stop.Cancel();
-        this.pending.Release();
+        _stop.Cancel();
+        _pending.Release();
     }
 }

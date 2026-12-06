@@ -11,12 +11,12 @@ public sealed class ImageSide : IDisposable
 {
     private ImageSide(DiffSide side, string label, long size, Bitmap? bitmap, string? problem, bool canDownload = false)
     {
-        this.Side = side;
-        this.Label = label;
-        this.Size = size;
-        this.Bitmap = bitmap;
-        this.Problem = problem;
-        this.CanDownload = canDownload;
+        Side = side;
+        Label = label;
+        Size = size;
+        Bitmap = bitmap;
+        Problem = problem;
+        CanDownload = canDownload;
     }
 
     public DiffSide Side { get; }
@@ -24,15 +24,15 @@ public sealed class ImageSide : IDisposable
     /// <summary>"Before", "After", "Added", "Deleted".</summary>
     public string Label { get; }
 
-    public bool IsOld => this.Side == DiffSide.Old;
+    public bool IsOld => Side == DiffSide.Old;
 
-    public bool IsNew => this.Side == DiffSide.New;
+    public bool IsNew => Side == DiffSide.New;
 
     public long Size { get; }
 
     public Bitmap? Bitmap { get; }
 
-    public bool HasBitmap => this.Bitmap is not null;
+    public bool HasBitmap => Bitmap is not null;
 
     /// <summary>Why the picture cannot be shown (too large, not decodable, not downloaded from Git LFS), or null.</summary>
     public string? Problem { get; }
@@ -40,9 +40,9 @@ public sealed class ImageSide : IDisposable
     /// <summary>A Git LFS version that is not on this computer and can be downloaded (the card's Download button).</summary>
     public bool CanDownload { get; }
 
-    public int PixelWidth => this.Bitmap?.PixelSize.Width ?? 0;
+    public int PixelWidth => Bitmap?.PixelSize.Width ?? 0;
 
-    public int PixelHeight => this.Bitmap?.PixelSize.Height ?? 0;
+    public int PixelHeight => Bitmap?.PixelSize.Height ?? 0;
 
     /// <summary>The size the picture is laid out at before fitting the frame (see <see cref="ImageDiff.Zoom"/>).</summary>
     public double DisplayWidth { get; private set; }
@@ -53,13 +53,13 @@ public sealed class ImageSide : IDisposable
     public bool Pixelated { get; private set; }
 
     /// <summary>"640 × 480 · 12.3 KB".</summary>
-    public string Details => this.Bitmap is null ? ImageDiff.FormatSize(this.Size) : $"{this.PixelWidth} × {this.PixelHeight} · {ImageDiff.FormatSize(this.Size)}";
+    public string Details => Bitmap is null ? ImageDiff.FormatSize(Size) : $"{PixelWidth} × {PixelHeight} · {ImageDiff.FormatSize(Size)}";
 
     internal void SetZoom(int zoom)
     {
-        this.DisplayWidth = this.PixelWidth * zoom;
-        this.DisplayHeight = this.PixelHeight * zoom;
-        this.Pixelated = zoom > 1;
+        DisplayWidth = PixelWidth * zoom;
+        DisplayHeight = PixelHeight * zoom;
+        Pixelated = zoom > 1;
     }
 
     /// <summary>Decodes <paramref name="content"/>; call off the UI thread.</summary>
@@ -87,7 +87,7 @@ public sealed class ImageSide : IDisposable
         }
     }
 
-    public void Dispose() => this.Bitmap?.Dispose();
+    public void Dispose() => Bitmap?.Dispose();
 }
 
 /// <summary>
@@ -114,14 +114,14 @@ public sealed class ImageDiff : IDisposable
 
     private ImageDiff(ImageSide? old, ImageSide? @new, ICommand? download)
     {
-        this.DownloadCommand = download;
-        this.Old = old;
-        this.New = @new;
+        DownloadCommand = download;
+        Old = old;
+        New = @new;
         var largest = Math.Max(Math.Max(old?.PixelWidth ?? 0, old?.PixelHeight ?? 0), Math.Max(@new?.PixelWidth ?? 0, @new?.PixelHeight ?? 0));
         // One zoom for both sides, so a change in dimensions shows as a change in size.
-        this.Zoom = largest == 0 ? 1 : Math.Clamp(TargetSize / largest, 1, MaxZoom);
-        old?.SetZoom(this.Zoom);
-        @new?.SetZoom(this.Zoom);
+        Zoom = largest == 0 ? 1 : Math.Clamp(TargetSize / largest, 1, MaxZoom);
+        old?.SetZoom(Zoom);
+        @new?.SetZoom(Zoom);
     }
 
     public ImageSide? Old { get; }
@@ -129,23 +129,23 @@ public sealed class ImageDiff : IDisposable
     public ImageSide? New { get; }
 
     /// <summary>The versions in display order (old left, new right).</summary>
-    public IReadOnlyList<ImageSide> Sides => this.Old is { } o ? this.New is { } n ? [o, n] : [o] : this.New is { } m ? [m] : [];
+    public IReadOnlyList<ImageSide> Sides => Old is { } o ? New is { } n ? [o, n] : [o] : New is { } m ? [m] : [];
 
     public int Zoom { get; }
 
     /// <summary>Downloads the Git LFS versions that are not on this computer (the cards' Download button).</summary>
     public ICommand? DownloadCommand { get; }
 
-    public bool IsZoomed => this.Zoom > 1;
+    public bool IsZoomed => Zoom > 1;
 
-    public string ZoomText => $"Shown at {this.Zoom}×";
+    public string ZoomText => $"Shown at {Zoom}×";
 
     /// <summary>What changed between the versions: "800 × 600 → 1024 × 768 · 12.3 KB → 14.1 KB (+1.8 KB)"; empty with one side.</summary>
     public string Summary
     {
         get
         {
-            if (this.Old is not { } o || this.New is not { } n) return "";
+            if (Old is not { } o || New is not { } n) return "";
             var parts = new List<string>();
             if (o.HasBitmap && n.HasBitmap)
             {
@@ -159,7 +159,7 @@ public sealed class ImageDiff : IDisposable
         }
     }
 
-    public bool HasSummary => this.Summary.Length > 0;
+    public bool HasSummary => Summary.Length > 0;
 
     public static bool IsImagePath(FileDiff diff) =>
         Extensions.Contains(Path.GetExtension(DisplayText.Name(diff.Path))) || Extensions.Contains(Path.GetExtension(DisplayText.Name(diff.OldPath)));
@@ -188,8 +188,8 @@ public sealed class ImageDiff : IDisposable
 
     public void Dispose()
     {
-        this.Old?.Dispose();
-        this.New?.Dispose();
+        Old?.Dispose();
+        New?.Dispose();
     }
 }
 

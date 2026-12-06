@@ -33,40 +33,40 @@ public sealed class Icon : Control
 
     public Geometry? Data
     {
-        get => this.GetValue(DataProperty);
-        set => this.SetValue(DataProperty, value);
+        get => GetValue(DataProperty);
+        set => SetValue(DataProperty, value);
     }
 
     public IBrush? Stroke
     {
-        get => this.GetValue(StrokeProperty);
-        set => this.SetValue(StrokeProperty, value);
+        get => GetValue(StrokeProperty);
+        set => SetValue(StrokeProperty, value);
     }
 
     public double StrokeThickness
     {
-        get => this.GetValue(StrokeThicknessProperty);
-        set => this.SetValue(StrokeThicknessProperty, value);
+        get => GetValue(StrokeThicknessProperty);
+        set => SetValue(StrokeThicknessProperty, value);
     }
 
     public IBrush? Foreground
     {
-        get => this.GetValue(ForegroundProperty);
-        set => this.SetValue(ForegroundProperty, value);
+        get => GetValue(ForegroundProperty);
+        set => SetValue(ForegroundProperty, value);
     }
 
     protected override Size MeasureOverride(Size availableSize) => new(14, 14);
 
     public override void Render(DrawingContext context)
     {
-        if (this.Data is not { } data || (this.Stroke ?? this.Foreground) is not { } brush) return;
-        var size = Math.Min(this.Bounds.Width, this.Bounds.Height);
+        if (Data is not { } data || (Stroke ?? Foreground) is not { } brush) return;
+        var size = Math.Min(Bounds.Width, Bounds.Height);
         var scale = size / ViewBox;
-        var dx = (this.Bounds.Width - size) / 2;
-        var dy = (this.Bounds.Height - size) / 2;
+        var dx = (Bounds.Width - size) / 2;
+        var dy = (Bounds.Height - size) / 2;
         using (context.PushTransform(Matrix.CreateScale(scale, scale) * Matrix.CreateTranslation(dx, dy)))
         {
-            context.DrawGeometry(null, new Pen(brush, this.StrokeThickness, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), data);
+            context.DrawGeometry(null, new Pen(brush, StrokeThickness, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), data);
         }
     }
 }

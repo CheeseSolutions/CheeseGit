@@ -7,16 +7,16 @@ public sealed partial class GitRepository
 {
     public async Task<RepoStatus> StatusAsync(CancellationToken ct = default)
     {
-        var result = await this.ReadAsync("Read status", StatusParser.Args, ct: ct);
+        var result = await ReadAsync("Read status", StatusParser.Args, ct: ct);
         var status = StatusParser.Parse(result.Stdout);
-        var lfs = await this.LfsPathsAsync(status.Entries.Where(e => e.Kind != EntryKind.Ignored && !e.IsSubmodule).Select(e => e.Path).ToList(), ct: ct);
+        var lfs = await LfsPathsAsync(status.Entries.Where(e => e.Kind != EntryKind.Ignored && !e.IsSubmodule).Select(e => e.Path).ToList(), ct: ct);
         return lfs.Count == 0 ? status : status with { Entries = status.Entries.Select(e => lfs.Contains(e.Path) ? e with { IsLfs = true } : e).ToList() };
     }
 
     public async Task<HeadState> HeadAsync(CancellationToken ct = default)
     {
-        var head = await this.ResolveAsync("HEAD", ct);
-        var symbolic = await this.TryReadAsync(["symbolic-ref", "--quiet", "HEAD"], ct: ct);
+        var head = await ResolveAsync("HEAD", ct);
+        var symbolic = await TryReadAsync(["symbolic-ref", "--quiet", "HEAD"], ct: ct);
         if (symbolic.Success)
         {
             var full = symbolic.StdoutText.Trim();
@@ -25,7 +25,7 @@ public sealed partial class GitRepository
 
         // Detached: the most recently committed branch containing HEAD is the
         // one whose history is being browsed.
-        var contains = await this.TryReadAsync(
+        var contains = await TryReadAsync(
             ["for-each-ref", "--contains", "HEAD", "--sort=-committerdate", "--count=1", "--format=%(refname)", "refs/heads/"], ct: ct);
         var branch = contains.Success ? contains.StdoutText.Trim() : "";
         return new HeadState(branch.Length > 0 ? branch["refs/heads/".Length..] : null, true, head);
@@ -34,14 +34,14 @@ public sealed partial class GitRepository
     /// <summary>The checked-out branch's short name, or null when HEAD is detached.</summary>
     public async Task<string?> CurrentBranchAsync(CancellationToken ct = default)
     {
-        var symbolic = await this.TryReadAsync(["symbolic-ref", "--quiet", "--short", "HEAD"], ct: ct);
+        var symbolic = await TryReadAsync(["symbolic-ref", "--quiet", "--short", "HEAD"], ct: ct);
         return symbolic.Success ? symbolic.StdoutText.Trim() : null;
     }
 
     /// <summary>Every branch and tag, with tags peeled to their commit.</summary>
     public async Task<IReadOnlyList<RefInfo>> ListRefsAsync(CancellationToken ct = default)
     {
-        var result = await this.ReadAsync(
+        var result = await ReadAsync(
             "List refs",
             ["for-each-ref", "--format=%(refname)%00%(objectname)%00%(*objectname)%00%(objecttype)", "refs/heads/", "refs/remotes/", "refs/tags/"],
             ct: ct);
@@ -68,7 +68,7 @@ public sealed partial class GitRepository
     /// <summary>Local branches, most recently committed first.</summary>
     public async Task<IReadOnlyList<BranchInfo>> ListBranchesAsync(CancellationToken ct = default)
     {
-        var result = await this.ReadAsync(
+        var result = await ReadAsync(
             "List branches",
             ["for-each-ref", "--sort=-committerdate", "--format=%(refname)%00%(HEAD)%00%(objectname)%00%(committerdate:unix)%00%(upstream:short)", "refs/heads/"],
             ct: ct);
@@ -87,9 +87,9 @@ public sealed partial class GitRepository
     /// <summary>Remote branches that have no local branch of the same name, most recent first.</summary>
     public async Task<IReadOnlyList<RemoteBranchInfo>> ListRemoteBranchesAsync(CancellationToken ct = default)
     {
-        var remotes = (await this.ListRemotesAsync(ct)).Select(r => r.Name).OrderByDescending(n => n.Length).ToList();
-        var locals = (await this.ListBranchesAsync(ct)).Select(b => b.Name).ToHashSet(StringComparer.Ordinal);
-        var result = await this.ReadAsync(
+        var remotes = (await ListRemotesAsync(ct)).Select(r => r.Name).OrderByDescending(n => n.Length).ToList();
+        var locals = (await ListBranchesAsync(ct)).Select(b => b.Name).ToHashSet(StringComparer.Ordinal);
+        var result = await ReadAsync(
             "List remote branches",
             ["for-each-ref", "--sort=-committerdate", "--format=%(refname)%00%(objectname)%00%(committerdate:unix)", "refs/remotes/"],
             ct: ct);
@@ -115,7 +115,7 @@ public sealed partial class GitRepository
     {
         // config -z: "key\nvalue\0". Remote names may contain dots, so strip
         // the known prefix and suffix instead of splitting.
-        var result = await this.TryReadAsync(["config", "-z", "--get-regexp", @"^remote\..*\.url$"], ct: ct);
+        var result = await TryReadAsync(["config", "-z", "--get-regexp", @"^remote\..*\.url$"], ct: ct);
         var remotes = new List<RemoteInfo>();
         if (!result.Success) return remotes; // exit 1: no remotes
         var records = new Records(result.Stdout, 0);
@@ -133,7 +133,7 @@ public sealed partial class GitRepository
     /// <summary>Ahead/behind of the current branch against its upstream, or null without one.</summary>
     public async Task<TrackingStatus?> TrackingStatusAsync(CancellationToken ct = default)
     {
-        var branch = (await this.StatusAsync(ct)).Branch;
+        var branch = (await StatusAsync(ct)).Branch;
         return branch is { Upstream: { } upstream, Ahead: { } ahead, Behind: { } behind } ? new TrackingStatus(ahead, behind, upstream) : null;
     }
 
@@ -144,18 +144,18 @@ public sealed partial class GitRepository
     /// </summary>
     public async Task<TrackingStatus?> RemoteBranchStatusAsync(string remote, CancellationToken ct = default)
     {
-        var branch = await this.CurrentBranchAsync(ct);
+        var branch = await CurrentBranchAsync(ct);
         if (branch is null) return null;
         var remoteRef = $"refs/remotes/{remote}/{branch}";
-        if (!await this.RefExistsAsync(remoteRef, ct)) return null;
-        var counts = await this.ReadAsync("Count ahead/behind", ["rev-list", "--left-right", "--count", "--end-of-options", $"HEAD...{remoteRef}"], ct: ct);
+        if (!await RefExistsAsync(remoteRef, ct)) return null;
+        var counts = await ReadAsync("Count ahead/behind", ["rev-list", "--left-right", "--count", "--end-of-options", $"HEAD...{remoteRef}"], ct: ct);
         var parts = counts.StdoutText.Trim().Split('\t');
         return new TrackingStatus(int.Parse(parts[0]), int.Parse(parts[1]), $"{remote}/{branch}");
     }
 
     public async Task<BranchDeleteInfo> BranchDeleteInfoAsync(string branch, CancellationToken ct = default)
     {
-        var result = await this.ReadAsync(
+        var result = await ReadAsync(
             "Read upstream",
             ["for-each-ref", "--format=%(upstream:remotename)%00%(upstream:remoteref)", "refs/heads/" + branch],
             ct: ct);
@@ -165,7 +165,7 @@ public sealed partial class GitRepository
         if (remote.Length == 0 || !remoteRef.StartsWith("refs/heads/", StringComparison.Ordinal)) return new BranchDeleteInfo(false, null, null);
 
         // Asks the remote itself: the local remote-tracking ref may be stale.
-        var ls = await this.TryReadAsync(["ls-remote", "--heads", "--end-of-options", remote, remoteRef], ct: ct);
+        var ls = await TryReadAsync(["ls-remote", "--heads", "--end-of-options", remote, remoteRef], ct: ct);
         return new BranchDeleteInfo(ls.Success && ls.Stdout.Length > 0, remote, remoteRef["refs/heads/".Length..]);
     }
 
@@ -175,9 +175,9 @@ public sealed partial class GitRepository
     /// </summary>
     public async Task<int> UniqueCommitCountAsync(string branch, CancellationToken ct = default)
     {
-        await this.ValidateBranchNameAsync(branch, ct);
+        await ValidateBranchNameAsync(branch, ct);
         // --exclude patterns are relative to --branches ("x", not "refs/heads/x"); branch names cannot hold glob characters.
-        var result = await this.ReadAsync(
+        var result = await ReadAsync(
             "Count unmerged commits",
             ["rev-list", "--count", "refs/heads/" + branch, "--not", $"--exclude={branch}", "--branches", "--remotes", "--"],
             ct: ct);
@@ -186,9 +186,9 @@ public sealed partial class GitRepository
 
     public async Task SwitchBranchAsync(string branch, CancellationToken ct = default)
     {
-        await this.ValidateBranchNameAsync(branch, ct);
+        await ValidateBranchNameAsync(branch, ct);
         // --guess: a branch that exists only on one remote is created and tracked (the branch list offers those).
-        await this.WriteAsync("Switch branch", ["switch", "-q", "--guess", "--end-of-options", branch], ct: ct);
+        await WriteAsync("Switch branch", ["switch", "-q", "--guess", "--end-of-options", branch], ct: ct);
     }
 
     /// <summary>
@@ -198,28 +198,28 @@ public sealed partial class GitRepository
     public async Task CheckoutRemoteBranchAsync(string remote, string branch, CancellationToken ct = default)
     {
         ValidateRemoteName(remote);
-        await this.ValidateBranchNameAsync(branch, ct);
-        await this.WriteAsync("Check out remote branch", ["switch", "-q", "--track", "-c", branch, "--end-of-options", $"refs/remotes/{remote}/{branch}"], ct: ct);
+        await ValidateBranchNameAsync(branch, ct);
+        await WriteAsync("Check out remote branch", ["switch", "-q", "--track", "-c", branch, "--end-of-options", $"refs/remotes/{remote}/{branch}"], ct: ct);
     }
 
     /// <summary>Creates <paramref name="branch"/> at <paramref name="startPoint"/> (default HEAD) and switches to it.</summary>
     public async Task CreateBranchAsync(string branch, string? startPoint = null, CancellationToken ct = default)
     {
-        await this.ValidateBranchNameAsync(branch, ct);
+        await ValidateBranchNameAsync(branch, ct);
         List<string> args = ["switch", "-q", "--no-track", "-c", branch];
         if (startPoint is not null) args.AddRange(["--end-of-options", startPoint]);
-        await this.WriteAsync("Create branch", args, ct: ct);
+        await WriteAsync("Create branch", args, ct: ct);
     }
 
     public async Task DeleteBranchAsync(string branch, bool force, CancellationToken ct = default)
     {
-        await this.ValidateBranchNameAsync(branch, ct);
-        var result = await this.TryWriteAsync(["branch", force ? "-D" : "-d", "--end-of-options", branch], ct: ct);
+        await ValidateBranchNameAsync(branch, ct);
+        var result = await TryWriteAsync(["branch", force ? "-D" : "-d", "--end-of-options", branch], ct: ct);
         if (result.Success) return;
         // Classify by state: an existing branch whose tip is not merged is
         // the one failure the UI handles (by offering to force).
-        if (!force && await this.RefExistsAsync("refs/heads/" + branch, ct)
-            && !(await this.TryReadAsync(["merge-base", "--is-ancestor", "--end-of-options", "refs/heads/" + branch, "HEAD"], ct: ct)).Success)
+        if (!force && await RefExistsAsync("refs/heads/" + branch, ct)
+            && !(await TryReadAsync(["merge-base", "--is-ancestor", "--end-of-options", "refs/heads/" + branch, "HEAD"], ct: ct)).Success)
         {
             throw new GitOperationException(GitErrorCode.NotFullyMerged, $"Branch '{branch}' is not fully merged.", new GitCommandException("Delete branch", result));
         }
@@ -229,14 +229,14 @@ public sealed partial class GitRepository
     public async Task DeleteRemoteBranchAsync(string remote, string branch, CancellationToken ct = default)
     {
         ValidateRemoteName(remote);
-        await this.ValidateBranchNameAsync(branch, ct);
-        await this.WriteAsync("Delete remote branch", ["push", "--end-of-options", remote, ":refs/heads/" + branch], ct: ct);
+        await ValidateBranchNameAsync(branch, ct);
+        await WriteAsync("Delete remote branch", ["push", "--end-of-options", remote, ":refs/heads/" + branch], ct: ct);
     }
 
     /// <summary>Checks out a commit without a branch (history browsing). Fails if local changes would be overwritten.</summary>
     public async Task CheckoutCommitAsync(Oid commit, CancellationToken ct = default)
     {
-        await this.WriteAsync("Check out commit", ["switch", "-q", "--detach", "--end-of-options", commit.ToHex()], ct: ct);
+        await WriteAsync("Check out commit", ["switch", "-q", "--detach", "--end-of-options", commit.ToHex()], ct: ct);
     }
 
     /// <summary>Splits a NUL-separated record into exactly <paramref name="count"/> fields, or null.</summary>

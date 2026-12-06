@@ -151,9 +151,9 @@ public class AskpassTests
     /// <summary>An HTTP server that demands Basic credentials and records them; it has no repositories.</summary>
     private sealed class BasicAuthServer : IDisposable
     {
-        private readonly HttpListener listener = new();
-        private readonly List<string> credentials = [];
-        private readonly List<string> requests = [];
+        private readonly HttpListener _listener = new();
+        private readonly List<string> _credentials = [];
+        private readonly List<string> _requests = [];
 
         public BasicAuthServer()
         {
@@ -164,19 +164,19 @@ public class AskpassTests
                 probe.Start();
                 var port = ((IPEndPoint)probe.LocalEndpoint).Port;
                 probe.Stop();
-                this.listener.Prefixes.Clear();
-                this.listener.Prefixes.Add($"http://127.0.0.1:{port}/");
+                _listener.Prefixes.Clear();
+                _listener.Prefixes.Add($"http://127.0.0.1:{port}/");
                 try
                 {
-                    this.listener.Start();
-                    this.Url = $"http://127.0.0.1:{port}/repo.git";
+                    _listener.Start();
+                    Url = $"http://127.0.0.1:{port}/repo.git";
                     break;
                 }
                 catch (HttpListenerException) when (attempt < 5)
                 {
                 }
             }
-            _ = Task.Run(this.ServeAsync);
+            _ = Task.Run(ServeAsync);
         }
 
         public string Url { get; }
@@ -185,7 +185,7 @@ public class AskpassTests
         {
             get
             {
-                lock (this.requests) return [.. this.requests];
+                lock (_requests) return [.. _requests];
             }
         }
 
@@ -193,27 +193,27 @@ public class AskpassTests
         {
             get
             {
-                lock (this.credentials) return [.. this.credentials];
+                lock (_credentials) return [.. _credentials];
             }
         }
 
         private async Task ServeAsync()
         {
-            while (this.listener.IsListening)
+            while (_listener.IsListening)
             {
                 HttpListenerContext context;
                 try
                 {
-                    context = await this.listener.GetContextAsync();
+                    context = await _listener.GetContextAsync();
                 }
                 catch (Exception e) when (e is HttpListenerException or ObjectDisposedException or InvalidOperationException)
                 {
                     return;
                 }
-                lock (this.requests) this.requests.Add($"{context.Request.HttpMethod} {context.Request.Url?.PathAndQuery} auth={context.Request.Headers["Authorization"] is not null}");
+                lock (_requests) _requests.Add($"{context.Request.HttpMethod} {context.Request.Url?.PathAndQuery} auth={context.Request.Headers["Authorization"] is not null}");
                 if (context.Request.Headers["Authorization"] is { } auth && auth.StartsWith("Basic ", StringComparison.Ordinal))
                 {
-                    lock (this.credentials) this.credentials.Add(Encoding.UTF8.GetString(Convert.FromBase64String(auth[6..])));
+                    lock (_credentials) _credentials.Add(Encoding.UTF8.GetString(Convert.FromBase64String(auth[6..])));
                     context.Response.StatusCode = 404;
                 }
                 else
@@ -229,6 +229,6 @@ public class AskpassTests
         /// Close only. On Linux and macOS, <c>Stop</c> already gives the port back, and a <c>Close</c> after it binds the
         /// port again to look it up: that failed with "Address already in use" when another test held the port by then.
         /// </summary>
-        public void Dispose() => this.listener.Close();
+        public void Dispose() => _listener.Close();
     }
 }

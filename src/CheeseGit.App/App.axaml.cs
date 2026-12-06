@@ -15,18 +15,18 @@ public partial class App : Application
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
-        this.Themes = new ThemeManager(this, Program.Store.Settings.Theme);
-        this.Resources["MonoFont"] = Fonts.Mono;
+        Themes = new ThemeManager(this, Program.Store.Settings.Theme);
+        Resources["MonoFont"] = Fonts.Mono;
 
     }
 
     public override void OnFrameworkInitializationCompleted()
     {
-        if (this.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             var version = AppVersion();
             // Snapshots never touch the network.
-            Services.IUpdateService updates = (Program.SnapshotPath, Program.SnapshotDialog) switch
+            var updates = (Program.SnapshotPath, Program.SnapshotDialog) switch
             {
                 (null, _) => Services.ReleaseSource.Create(version),
                 // A local update source makes the real updater testable without a window (docs/release.md).
@@ -35,7 +35,7 @@ public partial class App : Application
                 (_, "update-notice") => new Services.SnapshotUpdateService(Services.UpdateMode.NoticeOnly),
                 _ => new Services.NoUpdateService(),
             };
-            var vm = new MainViewModel(Program.Store, this.Themes, new GitRunner(), version, updates);
+            var vm = new MainViewModel(Program.Store, Themes, new GitRunner(), version, updates);
             // Only this app's own executable can be the helper (not "dotnet" running the dll).
             if (Environment.ProcessPath is { } exe && Path.GetFileNameWithoutExtension(exe).Equals("CheeseGit", StringComparison.OrdinalIgnoreCase))
             {

@@ -10,7 +10,7 @@ namespace CheeseGit.Fixtures;
 /// </summary>
 public sealed record GraphCase(string Name, string Description, Action<GraphCaseBuilder> Build)
 {
-    public override string ToString() => this.Name;
+    public override string ToString() => Name;
 }
 
 /// <summary>Describes a corpus repository: its commits, refs, HEAD and which branches the graph shows.</summary>
@@ -34,7 +34,7 @@ public sealed class GraphCaseBuilder
 
     /// <summary>A commit on <paramref name="branch"/>; the first parent comes first, none makes a root.</summary>
     public int Commit(string branch, string message, params int[] parents) =>
-        this.Writer.Commit("refs/heads/" + branch, message, [FileOp.Write(branch.Replace('/', '-') + ".txt", message + "\n")], parents);
+        Writer.Commit("refs/heads/" + branch, message, [FileOp.Write(branch.Replace('/', '-') + ".txt", message + "\n")], parents);
 
     /// <summary>
     /// <paramref name="count"/> commits on <paramref name="branch"/> after <paramref name="parent"/>; returns the last.
@@ -44,16 +44,16 @@ public sealed class GraphCaseBuilder
     {
         for (var i = 0; i < count; i++)
         {
-            var n = this.chained[branch] = this.chained.GetValueOrDefault(branch) + 1;
-            parent = this.Commit(branch, $"{branch} {n}", parent);
+            var n = _chained[branch] = _chained.GetValueOrDefault(branch) + 1;
+            parent = Commit(branch, $"{branch} {n}", parent);
         }
         return parent;
     }
 
-    private readonly Dictionary<string, int> chained = [];
+    private readonly Dictionary<string, int> _chained = [];
 
     /// <summary>Points a branch at a commit (for branches whose tip is not their last commit).</summary>
-    public void Branch(string branch, int mark) => this.Writer.Ref("refs/heads/" + branch, mark);
+    public void Branch(string branch, int mark) => Writer.Ref("refs/heads/" + branch, mark);
 }
 
 /// <summary>A generated corpus repository and how the graph is to be shown.</summary>
@@ -62,11 +62,11 @@ public sealed record GraphFixture(GraphCase Case, string Path, string MainBranch
     /// <summary>Loads the history and chooses the visible branches the way the history tab does.</summary>
     public async Task<HistoryView> LoadViewAsync(GitRunner? git = null, CancellationToken ct = default)
     {
-        using var repo = await GitRepository.OpenAsync(this.Path, git, ct);
-        var graph = await repo.LoadHistoryAsync(new HistoryRequest(Remote: this.Remote), ct);
+        using var repo = await GitRepository.OpenAsync(Path, git, ct);
+        var graph = await repo.LoadHistoryAsync(new HistoryRequest(Remote: Remote), ct);
         var head = await repo.HeadAsync(ct);
-        IEnumerable<string> visible = this.ShowAll ? graph.Branches : [.. HistoryView.RequiredBranches(graph, this.MainBranch), .. this.Visible];
-        return HistoryView.Create(graph, visible, this.MainBranch, head.Commit);
+        IEnumerable<string> visible = ShowAll ? graph.Branches : [.. HistoryView.RequiredBranches(graph, MainBranch), .. Visible];
+        return HistoryView.Create(graph, visible, MainBranch, head.Commit);
     }
 }
 

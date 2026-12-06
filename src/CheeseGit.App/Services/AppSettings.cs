@@ -149,12 +149,12 @@ internal sealed partial class LegacyJsonContext : JsonSerializerContext;
 /// </summary>
 public sealed class SettingsStore
 {
-    private readonly string? path;
+    private readonly string? _path;
 
     private SettingsStore(string? path, AppSettings settings)
     {
-        this.path = path;
-        this.Settings = settings;
+        _path = path;
+        Settings = settings;
     }
 
     public AppSettings Settings { get; }
@@ -192,14 +192,14 @@ public sealed class SettingsStore
 
     public void Save()
     {
-        if (this.path is null) return;
+        if (_path is null) return;
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(this.path)!);
+            Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
             // Write then rename, so a crash mid-write cannot leave a truncated file.
-            var temp = this.path + ".tmp";
-            File.WriteAllText(temp, JsonSerializer.Serialize(this.Settings, SettingsJsonContext.Default.AppSettings));
-            File.Move(temp, this.path, overwrite: true);
+            var temp = _path + ".tmp";
+            File.WriteAllText(temp, JsonSerializer.Serialize(Settings, SettingsJsonContext.Default.AppSettings));
+            File.Move(temp, _path, overwrite: true);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

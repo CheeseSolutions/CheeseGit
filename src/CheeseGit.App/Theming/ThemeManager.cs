@@ -72,32 +72,32 @@ public sealed class ThemeManager
         ("ScrollBarThumbFill", "FgFaint"), ("ScrollBarThumbFillPointerOver", "FgMuted"),
     ];
 
-    private readonly Application app;
-    private readonly Dictionary<string, SolidColorBrush> brushes = new();
-    private DispatcherTimer? timer;
+    private readonly Application _app;
+    private readonly Dictionary<string, SolidColorBrush> _brushes = new();
+    private DispatcherTimer? _timer;
 
     public ThemeManager(Application app, string choice)
     {
-        this.app = app;
-        this.Choice = Choices.Contains(choice) ? choice : System;
-        this.Applied = this.Resolve(this.Choice);
-        foreach (var (key, color) in Palettes[this.Applied])
+        _app = app;
+        Choice = Choices.Contains(choice) ? choice : System;
+        Applied = Resolve(Choice);
+        foreach (var (key, color) in Palettes[Applied])
         {
             var brush = new SolidColorBrush(color);
-            this.brushes[key] = brush;
+            _brushes[key] = brush;
             app.Resources[key] = brush;
         }
         // Fluent's controls read their own keys; application resources win
         // over the theme's, so pointing them at our brushes makes them follow
         // (and animate with) the palette.
-        foreach (var (fluentKey, key) in FluentAliases) app.Resources[fluentKey] = this.brushes[key];
+        foreach (var (fluentKey, key) in FluentAliases) app.Resources[fluentKey] = _brushes[key];
         app.Resources["SystemAccentColor"] = Palettes["Dark"]["Accent"];
-        app.RequestedThemeVariant = this.Applied == "Light" ? ThemeVariant.Light : ThemeVariant.Dark;
+        app.RequestedThemeVariant = Applied == "Light" ? ThemeVariant.Light : ThemeVariant.Dark;
         if (app.PlatformSettings is { } platform)
         {
             platform.ColorValuesChanged += (_, _) =>
             {
-                if (this.Choice == System) this.Animate(this.Resolve(System));
+                if (Choice == System) Animate(Resolve(System));
             };
         }
     }
@@ -117,52 +117,52 @@ public sealed class ThemeManager
     /// </summary>
     public event Action? Tick;
 
-    public IBrush Brush(string key) => this.brushes[key];
+    public IBrush Brush(string key) => _brushes[key];
 
-    public Color Color(string key) => this.brushes[key].Color;
+    public Color Color(string key) => _brushes[key].Color;
 
     public void Select(string choice)
     {
         if (!Choices.Contains(choice)) return;
-        this.Choice = choice;
-        this.Animate(this.Resolve(choice));
-        this.Changed?.Invoke();
+        Choice = choice;
+        Animate(Resolve(choice));
+        Changed?.Invoke();
     }
 
     /// <summary>Shows <paramref name="choice"/> while hovering a menu entry; null goes back to <see cref="Choice"/>.</summary>
-    public void Preview(string? choice) => this.Animate(this.Resolve(choice ?? this.Choice));
+    public void Preview(string? choice) => Animate(Resolve(choice ?? Choice));
 
     private string Resolve(string choice) =>
         choice != System ? choice
-        : this.app.PlatformSettings?.GetColorValues().ThemeVariant == PlatformThemeVariant.Light ? "Light"
+        : _app.PlatformSettings?.GetColorValues().ThemeVariant == PlatformThemeVariant.Light ? "Light"
         : "Dark";
 
     private void Animate(string name)
     {
-        if (name == this.Applied && this.timer is null) return;
-        this.Applied = name;
+        if (name == Applied && _timer is null) return;
+        Applied = name;
         var target = Palettes[name];
-        this.app.RequestedThemeVariant = name == "Light" ? ThemeVariant.Light : ThemeVariant.Dark;
+        _app.RequestedThemeVariant = name == "Light" ? ThemeVariant.Light : ThemeVariant.Dark;
 
-        var from = this.brushes.ToDictionary(kv => kv.Key, kv => kv.Value.Color);
+        var from = _brushes.ToDictionary(kv => kv.Key, kv => kv.Value.Color);
         var started = DateTime.UtcNow;
-        this.timer?.Stop();
-        this.timer = new DispatcherTimer(TimeSpan.FromMilliseconds(1000.0 / 120), DispatcherPriority.Render, (_, _) =>
+        _timer?.Stop();
+        _timer = new DispatcherTimer(TimeSpan.FromMilliseconds(1000.0 / 120), DispatcherPriority.Render, (_, _) =>
         {
             var t = Math.Clamp((DateTime.UtcNow - started) / TransitionDuration, 0, 1);
             var eased = 1 - Math.Pow(1 - t, 3); // ease-out cubic
-            foreach (var (key, brush) in this.brushes)
+            foreach (var (key, brush) in _brushes)
             {
                 brush.Color = Lerp(from[key], target[key], eased);
             }
-            this.Tick?.Invoke();
+            Tick?.Invoke();
             if (t >= 1)
             {
-                this.timer?.Stop();
-                this.timer = null;
+                _timer?.Stop();
+                _timer = null;
             }
         });
-        this.timer.Start();
+        _timer.Start();
     }
 
     private static Color Lerp(Color a, Color b, double t) => Avalonia.Media.Color.FromArgb(

@@ -24,9 +24,9 @@ public sealed class SmartPath : Control
 
     public static readonly StyledProperty<FontWeight> FontWeightProperty = TextElement.FontWeightProperty.AddOwner<SmartPath>();
 
-    private FormattedText? shown;
-    private string shownText = "";
-    private double shownFor = -1;
+    private FormattedText? _shown;
+    private string _shownText = "";
+    private double _shownFor = -1;
 
     static SmartPath()
     {
@@ -36,32 +36,32 @@ public sealed class SmartPath : Control
 
     public string? Text
     {
-        get => this.GetValue(TextProperty);
-        set => this.SetValue(TextProperty, value);
+        get => GetValue(TextProperty);
+        set => SetValue(TextProperty, value);
     }
 
     public IBrush? Foreground
     {
-        get => this.GetValue(ForegroundProperty);
-        set => this.SetValue(ForegroundProperty, value);
+        get => GetValue(ForegroundProperty);
+        set => SetValue(ForegroundProperty, value);
     }
 
     public IBrush? DirectoryForeground
     {
-        get => this.GetValue(DirectoryForegroundProperty);
-        set => this.SetValue(DirectoryForegroundProperty, value);
+        get => GetValue(DirectoryForegroundProperty);
+        set => SetValue(DirectoryForegroundProperty, value);
     }
 
     public double FontSize
     {
-        get => this.GetValue(FontSizeProperty);
-        set => this.SetValue(FontSizeProperty, value);
+        get => GetValue(FontSizeProperty);
+        set => SetValue(FontSizeProperty, value);
     }
 
     public FontWeight FontWeight
     {
-        get => this.GetValue(FontWeightProperty);
-        set => this.SetValue(FontWeightProperty, value);
+        get => GetValue(FontWeightProperty);
+        set => SetValue(FontWeightProperty, value);
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -69,39 +69,39 @@ public sealed class SmartPath : Control
         base.OnPropertyChanged(change);
         if (change.Property == TextProperty || change.Property == FontSizeProperty || change.Property == FontWeightProperty || change.Property == ForegroundProperty || change.Property == DirectoryForegroundProperty)
         {
-            this.shownFor = -1;
+            _shownFor = -1;
         }
     }
 
     private FormattedText Format(string text) => new(
         text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
-        new Typeface(TextElement.GetFontFamily(this), FontStyle.Normal, this.FontWeight), this.FontSize, this.Foreground ?? Brushes.Gray);
+        new Typeface(TextElement.GetFontFamily(this), FontStyle.Normal, FontWeight), FontSize, Foreground ?? Brushes.Gray);
 
     protected override Size MeasureOverride(Size availableSize)
     {
-        var full = this.Format(this.Text ?? "");
+        var full = Format(Text ?? "");
         return new Size(Math.Min(full.WidthIncludingTrailingWhitespace, availableSize.Width), full.Height);
     }
 
     public override void Render(DrawingContext context)
     {
-        var width = this.Bounds.Width;
-        if (this.shown is null || Math.Abs(this.shownFor - width) > 0.5)
+        var width = Bounds.Width;
+        if (_shown is null || Math.Abs(_shownFor - width) > 0.5)
         {
-            this.shownText = Shorten(this.Text ?? "", width, s => this.Format(s).WidthIncludingTrailingWhitespace);
-            this.shown = this.Format(this.shownText);
-            this.shownFor = width;
+            _shownText = Shorten(Text ?? "", width, s => Format(s).WidthIncludingTrailingWhitespace);
+            _shown = Format(_shownText);
+            _shownFor = width;
         }
         else
         {
             // The brush may have been animated (theme switch).
-            this.shown.SetForegroundBrush(this.Foreground ?? Brushes.Gray);
+            _shown.SetForegroundBrush(Foreground ?? Brushes.Gray);
         }
-        if (this.DirectoryForeground is { } folder && this.shownText.LastIndexOf('/') is var slash and >= 0)
+        if (DirectoryForeground is { } folder && _shownText.LastIndexOf('/') is var slash and >= 0)
         {
-            this.shown.SetForegroundBrush(folder, 0, slash + 1);
+            _shown.SetForegroundBrush(folder, 0, slash + 1);
         }
-        context.DrawText(this.shown, new Point(0, (this.Bounds.Height - this.shown.Height) / 2));
+        context.DrawText(_shown, new Point(0, (Bounds.Height - _shown.Height) / 2));
     }
 
     /// <summary>The longest of "a/b/…/name", "a/…/name", "…/name", then a name shortened in the middle that keeps its extension.</summary>

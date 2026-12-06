@@ -29,23 +29,23 @@ public sealed partial class RemoteRow(RemoteViewModel owner, RemoteInfo info, bo
     [NotifyPropertyChangedFor(nameof(NotConfirming))]
     public partial bool ConfirmingRemove { get; set; }
 
-    public bool NotConfirming => !this.ConfirmingRemove;
+    public bool NotConfirming => !ConfirmingRemove;
 
     [RelayCommand]
-    private void Select() => owner.Select(this.Name);
+    private void Select() => owner.Select(Name);
 
     [RelayCommand]
     private void AskRemove()
     {
         foreach (var row in owner.Rows) row.ConfirmingRemove = false;
-        this.ConfirmingRemove = true;
+        ConfirmingRemove = true;
     }
 
     [RelayCommand]
-    private void CancelRemove() => this.ConfirmingRemove = false;
+    private void CancelRemove() => ConfirmingRemove = false;
 
     [RelayCommand]
-    private Task Remove() => owner.RemoveAsync(this.Name);
+    private Task Remove() => owner.RemoveAsync(Name);
 }
 
 /// <summary>
@@ -56,8 +56,8 @@ public sealed partial class RemoteRow(RemoteViewModel owner, RemoteInfo info, bo
 /// </summary>
 public sealed partial class RemoteViewModel(RepoTabViewModel tab) : ObservableObject
 {
-    private CancellationTokenSource? running;
-    private int statusVersion;
+    private CancellationTokenSource? _running;
+    private int _statusVersion;
 
     public RepoTabViewModel Tab { get; } = tab;
 
@@ -80,10 +80,10 @@ public sealed partial class RemoteViewModel(RepoTabViewModel tab) : ObservableOb
     [NotifyPropertyChangedFor(nameof(NotBusy), nameof(ToolTip), nameof(CanAct), nameof(Label), nameof(HasProgressValue))]
     public partial bool Busy { get; private set; }
 
-    public bool NotBusy => !this.Busy;
+    public bool NotBusy => !Busy;
 
     /// <summary>The running action's verb, for the label until git reports progress.</summary>
-    private RemoteAction runningAction;
+    private RemoteAction _runningAction;
 
     /// <summary>The latest progress meter of the running action; null until git prints one.</summary>
     [ObservableProperty]
@@ -91,75 +91,75 @@ public sealed partial class RemoteViewModel(RepoTabViewModel tab) : ObservableOb
     public partial GitProgress? Progress { get; private set; }
 
     /// <summary>The bar under the label: the current phase's percentage (phases restart it).</summary>
-    public double ProgressValue => this.Progress?.Percent ?? 0;
+    public double ProgressValue => Progress?.Percent ?? 0;
 
-    public bool HasProgressValue => this.Busy && this.Progress?.Percent is not null;
+    public bool HasProgressValue => Busy && Progress?.Percent is not null;
 
-    public RemoteAction Action => this.Rows.Count == 0 ? RemoteAction.Add
-        : this.Tracking is not { } t ? RemoteAction.Publish
+    public RemoteAction Action => Rows.Count == 0 ? RemoteAction.Add
+        : Tracking is not { } t ? RemoteAction.Publish
         : t.Behind > 0 ? RemoteAction.Pull
         : t.Ahead > 0 ? RemoteAction.Push
         : RemoteAction.Fetch;
 
-    public bool IsAdd => this.Action == RemoteAction.Add;
+    public bool IsAdd => Action == RemoteAction.Add;
 
-    public bool IsPublish => this.Action == RemoteAction.Publish;
+    public bool IsPublish => Action == RemoteAction.Publish;
 
-    public bool IsPush => this.Action == RemoteAction.Push;
+    public bool IsPush => Action == RemoteAction.Push;
 
-    public bool IsPull => this.Action == RemoteAction.Pull;
+    public bool IsPull => Action == RemoteAction.Pull;
 
-    public bool IsFetch => this.Action == RemoteAction.Fetch;
+    public bool IsFetch => Action == RemoteAction.Fetch;
 
-    public string Label => this.Busy ? this.BusyLabel : this.Action switch
+    public string Label => Busy ? BusyLabel : Action switch
     {
         RemoteAction.Add => "Add remote",
-        RemoteAction.Publish => $"Publish to {this.Active}",
-        RemoteAction.Push => $"Push {this.Tracking!.Ahead} to {this.Active}",
-        RemoteAction.Pull => $"Pull {this.Tracking!.Behind} from {this.Active}",
-        _ => $"Fetch {this.Active}",
+        RemoteAction.Publish => $"Publish to {Active}",
+        RemoteAction.Push => $"Push {Tracking!.Ahead} to {Active}",
+        RemoteAction.Pull => $"Pull {Tracking!.Behind} from {Active}",
+        _ => $"Fetch {Active}",
     };
 
-    private string BusyLabel => this.Progress switch
+    private string BusyLabel => Progress switch
     {
         { Percent: { } percent } p => $"{p.Phase} {percent}%",
         { Done: { } done } p => $"{p.Phase} {done}",
-        _ => this.runningAction switch
+        _ => _runningAction switch
         {
-            RemoteAction.Publish => $"Publishing to {this.Active}…",
-            RemoteAction.Push => $"Pushing to {this.Active}…",
-            RemoteAction.Pull => $"Pulling from {this.Active}…",
-            _ => $"Fetching {this.Active}…",
+            RemoteAction.Publish => $"Publishing to {Active}…",
+            RemoteAction.Push => $"Pushing to {Active}…",
+            RemoteAction.Pull => $"Pulling from {Active}…",
+            _ => $"Fetching {Active}…",
         },
     };
 
     /// <summary>Remote actions need a branch; adding a remote does not.</summary>
-    public bool CanAct => this.Busy || this.IsAdd || !this.Tab.BrowsingHistory;
+    public bool CanAct => Busy || IsAdd || !Tab.BrowsingHistory;
 
     public string ToolTip =>
-        this.Busy ? (this.Progress is { } progress ? $"{progress.Line}\nClick to cancel" : "Click to cancel")
-        : this.IsAdd ? "Add a remote"
-        : this.Tab.BrowsingHistory ? "Sync disabled while viewing history"
-        : this.Tracking is { } t ? $"{t.Ahead} ahead, {t.Behind} behind {t.Upstream}"
-        : $"The branch is not on {this.Active} yet";
+        Busy ? (Progress is { } progress ? $"{progress.Line}\nClick to cancel" : "Click to cancel")
+        : IsAdd ? "Add a remote"
+        : Tab.BrowsingHistory ? "Sync disabled while viewing history"
+        : Tracking is { } t ? $"{t.Ahead} ahead, {t.Behind} behind {t.Upstream}"
+        : $"The branch is not on {Active} yet";
 
     internal void OnSnapshot(SnapshotParts changed)
     {
-        if ((changed & SnapshotParts.Remotes) != 0) this.UpdateRemotes();
-        if ((changed & (SnapshotParts.Status | SnapshotParts.Head | SnapshotParts.Refs | SnapshotParts.Remotes)) != 0) _ = this.UpdateTrackingAsync();
+        if ((changed & SnapshotParts.Remotes) != 0) UpdateRemotes();
+        if ((changed & (SnapshotParts.Status | SnapshotParts.Head | SnapshotParts.Refs | SnapshotParts.Remotes)) != 0) _ = UpdateTrackingAsync();
         if ((changed & SnapshotParts.Head) != 0)
         {
-            this.OnPropertyChanged(nameof(this.CanAct));
-            this.OnPropertyChanged(nameof(this.ToolTip));
+            OnPropertyChanged(nameof(CanAct));
+            OnPropertyChanged(nameof(ToolTip));
         }
     }
 
     private void UpdateRemotes()
     {
-        var remotes = this.Tab.Snapshot?.Remotes ?? [];
-        var active = remotes.Any(r => r.Name == this.Active) ? this.Active : HistoryViewModel.PickRemote(remotes);
-        this.Rows = [.. remotes.Select(r => new RemoteRow(this, r, r.Name == active))];
-        this.Active = active;
+        var remotes = Tab.Snapshot?.Remotes ?? [];
+        var active = remotes.Any(r => r.Name == Active) ? Active : HistoryViewModel.PickRemote(remotes);
+        Rows = [.. remotes.Select(r => new RemoteRow(this, r, r.Name == active))];
+        Active = active;
     }
 
     /// <summary>
@@ -168,38 +168,38 @@ public sealed partial class RemoteViewModel(RepoTabViewModel tab) : ObservableOb
     /// </summary>
     private async Task UpdateTrackingAsync()
     {
-        var version = ++this.statusVersion;
-        var branch = this.Tab.Snapshot?.Status.Branch;
-        if (this.Active is not { } remote || this.Tab.Snapshot?.Head.Branch is null)
+        var version = ++_statusVersion;
+        var branch = Tab.Snapshot?.Status.Branch;
+        if (Active is not { } remote || Tab.Snapshot?.Head.Branch is null)
         {
-            this.Tracking = null;
+            Tracking = null;
             return;
         }
         if (branch is { Upstream: { } upstream, Ahead: { } ahead, Behind: { } behind } && upstream.StartsWith(remote + "/", StringComparison.Ordinal))
         {
-            this.Tracking = new TrackingStatus(ahead, behind, upstream);
+            Tracking = new TrackingStatus(ahead, behind, upstream);
             return;
         }
         // Null both when the branch is not there and when the read failed: publishing then says why.
-        var status = await this.Tab.ReadAsync<TrackingStatus>("Compare with remote", async repo => (await repo.RemoteBranchStatusAsync(remote))!);
-        if (version == this.statusVersion) this.Tracking = status;
+        var status = await Tab.ReadAsync<TrackingStatus>("Compare with remote", async repo => (await repo.RemoteBranchStatusAsync(remote))!);
+        if (version == _statusVersion) Tracking = status;
     }
 
     internal void Select(string name)
     {
-        this.Active = name;
-        this.Rows = [.. this.Rows.Select(r => new RemoteRow(this, new RemoteInfo(r.Name, r.Url), r.Name == name))];
-        _ = this.UpdateTrackingAsync();
-        this.Tab.History.OnRemoteChanged();
-        this.PickerCloseRequested?.Invoke();
+        Active = name;
+        Rows = [.. Rows.Select(r => new RemoteRow(this, new RemoteInfo(r.Name, r.Url), r.Name == name))];
+        _ = UpdateTrackingAsync();
+        Tab.History.OnRemoteChanged();
+        PickerCloseRequested?.Invoke();
     }
 
     /// <summary>Snapshot mode (<c>CHEESEGIT_SNAPSHOT_DIALOG=remote-progress</c>): a fetch halfway through receiving.</summary>
     internal void ShowSampleProgress()
     {
-        this.runningAction = RemoteAction.Fetch;
-        this.Busy = true;
-        this.Progress = GitProgress.Parse("Receiving objects:  45% (450/1000), 1.20 MiB | 600.00 KiB/s");
+        _runningAction = RemoteAction.Fetch;
+        Busy = true;
+        Progress = GitProgress.Parse("Receiving objects:  45% (450/1000), 1.20 MiB | 600.00 KiB/s");
     }
 
     /// <summary>Raised when a picker action is done (select, add).</summary>
@@ -209,33 +209,33 @@ public sealed partial class RemoteViewModel(RepoTabViewModel tab) : ObservableOb
     [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task Run()
     {
-        if (this.Busy)
+        if (Busy)
         {
-            this.running?.Cancel();
+            _running?.Cancel();
             return;
         }
-        if (this.IsAdd)
+        if (IsAdd)
         {
-            await this.AddRemote();
+            await AddRemote();
             return;
         }
-        if (this.Active is not { } remote || !this.CanAct) return;
-        await this.RunActionAsync(this.Action, remote);
+        if (Active is not { } remote || !CanAct) return;
+        await RunActionAsync(Action, remote);
     }
 
     private async Task RunActionAsync(RemoteAction action, string remote)
     {
-        this.runningAction = action;
+        _runningAction = action;
         var pulledIntoConflicts = false;
         var missing = 0;
-        using var cts = this.running = new CancellationTokenSource();
-        this.Progress = null;
-        this.Busy = true;
+        using var cts = _running = new CancellationTokenSource();
+        Progress = null;
+        Busy = true;
         // Progress<T> posts to the UI thread. Lines that are not meters ("From …", ref updates)
         // would make the label flicker, so only meters show; the command log keeps the rest.
         var progress = new Progress<GitProgress>(p =>
         {
-            if (this.running == cts && p.Done is not null) this.Progress = p;
+            if (_running == cts && p.Done is not null) Progress = p;
         });
         try
         {
@@ -248,7 +248,7 @@ public sealed partial class RemoteViewModel(RepoTabViewModel tab) : ObservableOb
             };
             var conflicts = false;
             var rejected = 0;
-            await this.Tab.RunAsync(label, async (repo, ct) =>
+            await Tab.RunAsync(label, async (repo, ct) =>
             {
                 switch (action)
                 {
@@ -267,53 +267,53 @@ public sealed partial class RemoteViewModel(RepoTabViewModel tab) : ObservableOb
         }
         finally
         {
-            this.running = null;
-            this.Busy = false;
-            this.Progress = null;
+            _running = null;
+            Busy = false;
+            Progress = null;
         }
         // The pull merged with conflicts: the merge is paused, as after a merge from the dropdown.
-        if (pulledIntoConflicts) await this.Tab.OpenConflictsAfterAsync();
+        if (pulledIntoConflicts) await Tab.OpenConflictsAfterAsync();
         // The remote moved since the last fetch. Its commits are fetched now; pulling them comes first.
         if (missing > 0)
         {
             var commits = missing == 1 ? "1 commit" : $"{missing} commits";
-            this.Tab.Shell.ShowInfo(
+            Tab.Shell.ShowInfo(
                 $"Not pushed: {remote} has {commits} that this branch does not have. Pull them first, then push.",
-                "Pull", () => this.Busy ? Task.CompletedTask : this.RunActionAsync(RemoteAction.Pull, remote));
+                "Pull", () => Busy ? Task.CompletedTask : RunActionAsync(RemoteAction.Pull, remote));
         }
     }
 
     [RelayCommand]
     private async Task AddRemote()
     {
-        this.PickerCloseRequested?.Invoke();
-        var dialog = new AddRemoteDialogViewModel(this.Tab, [.. this.Rows.Select(r => r.Name)]);
-        if (await this.Tab.Shell.ShowDialogAsync(dialog)) this.Select(dialog.Name.Trim());
+        PickerCloseRequested?.Invoke();
+        var dialog = new AddRemoteDialogViewModel(Tab, [.. Rows.Select(r => r.Name)]);
+        if (await Tab.Shell.ShowDialogAsync(dialog)) Select(dialog.Name.Trim());
     }
 
     internal async Task RemoveAsync(string name)
     {
-        await this.Tab.RunAsync($"Remove remote {name}", (repo, ct) => repo.RemoveRemoteAsync(name, ct));
+        await Tab.RunAsync($"Remove remote {name}", (repo, ct) => repo.RemoveRemoteAsync(name, ct));
     }
 }
 
 /// <summary>Adds a remote and checks that it answers (old app's AddRemoteDialog).</summary>
 public sealed partial class AddRemoteDialogViewModel : DialogViewModel
 {
-    private readonly RepoTabViewModel tab;
-    private readonly IReadOnlyList<string> existing;
-    private bool nameEdited;
-    private bool settingName;
+    private readonly RepoTabViewModel _tab;
+    private readonly IReadOnlyList<string> _existing;
+    private bool _nameEdited;
+    private bool _settingName;
 
     public AddRemoteDialogViewModel(RepoTabViewModel tab, IReadOnlyList<string> existing)
     {
-        this.tab = tab;
-        this.existing = existing;
+        _tab = tab;
+        _existing = existing;
         // The first remote is "origin", as git clone names it.
         if (existing.Count == 0)
         {
-            this.Name = "origin";
-            this.nameEdited = true;
+            Name = "origin";
+            _nameEdited = true;
         }
     }
 
@@ -336,38 +336,38 @@ public sealed partial class AddRemoteDialogViewModel : DialogViewModel
     [NotifyCanExecuteChangedFor(nameof(AddCommand))]
     public partial bool Busy { get; private set; }
 
-    public bool HasError => this.Error is not null;
+    public bool HasError => Error is not null;
 
-    public string AddLabel => this.Busy ? "Adding…" : "Add";
+    public string AddLabel => Busy ? "Adding…" : "Add";
 
     public string? NameError
     {
         get
         {
-            var name = this.Name.Trim();
+            var name = Name.Trim();
             if (name.Length == 0) return null;
-            if (this.existing.Contains(name)) return $"A remote named “{name}” already exists.";
+            if (_existing.Contains(name)) return $"A remote named “{name}” already exists.";
             return ValidName().IsMatch(name) ? null : "Use letters, digits, '.', '_' and '-'.";
         }
     }
 
-    public bool HasNameError => this.NameError is not null;
+    public bool HasNameError => NameError is not null;
 
     partial void OnUrlChanged(string value)
     {
         this.Error = null;
-        if (this.nameEdited || SuggestName(value.Trim()) is not { Length: > 0 } suggested) return;
+        if (this._nameEdited || SuggestName(value.Trim()) is not { Length: > 0 } suggested) return;
         var candidate = suggested;
-        for (var n = 2; this.existing.Contains(candidate); n++) candidate = suggested + n;
-        this.settingName = true;
+        for (var n = 2; this._existing.Contains(candidate); n++) candidate = suggested + n;
+        this._settingName = true;
         this.Name = candidate;
-        this.settingName = false;
+        this._settingName = false;
     }
 
     partial void OnNameChanged(string value)
     {
         this.Error = null;
-        if (!this.settingName) this.nameEdited = true;
+        if (!this._settingName) this._nameEdited = true;
     }
 
     /// <summary>The host's main label: git@github.com:… → "github", https://gitlab.com/… → "gitlab" (old app).</summary>
@@ -381,29 +381,29 @@ public sealed partial class AddRemoteDialogViewModel : DialogViewModel
         return parts.Length >= 2 ? parts[^2] : parts[0];
     }
 
-    private bool CanAdd() => !this.Busy && this.Url.Trim().Length > 0 && this.Name.Trim().Length > 0 && this.NameError is null;
+    private bool CanAdd() => !Busy && Url.Trim().Length > 0 && Name.Trim().Length > 0 && NameError is null;
 
     [RelayCommand(CanExecute = nameof(CanAdd))]
     private async Task Add()
     {
-        if (this.tab.Session is not { } session) return;
-        var name = this.Name.Trim();
-        var url = this.Url.Trim();
-        this.Busy = true;
-        this.Error = null;
+        if (_tab.Session is not { } session) return;
+        var name = Name.Trim();
+        var url = Url.Trim();
+        Busy = true;
+        Error = null;
         var started = DateTimeOffset.Now;
         try
         {
             // Not tab.RunAsync: a failure belongs in the dialog, where the user can fix the URL.
             await session.RunAsync($"Add remote {name}", (repo, ct) => repo.AddRemoteAsync(name, url, ct), SnapshotParts.Remotes | SnapshotParts.Refs);
-            this.Busy = false;
-            this.Close(true);
+            Busy = false;
+            Close(true);
         }
         catch (Exception e) when (e is GitException or IOException)
         {
-            (this.tab.Shell as MainViewModel)?.ForgetAnswersUsedSince(started);
-            this.Error = e.Message;
-            this.Busy = false;
+            (_tab.Shell as MainViewModel)?.ForgetAnswersUsedSince(started);
+            Error = e.Message;
+            Busy = false;
         }
     }
 
