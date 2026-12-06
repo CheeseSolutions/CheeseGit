@@ -19,8 +19,10 @@ Read these first. They hold the design, the reasons behind it and the measuremen
 
 | Path | What | Status |
 |---|---|---|
-| `src/` | The app (`CheeseGit.slnx`) | `CheeseGit.Core` (engine: `GitRunner`, parsers, `GitRepository`, `RepositorySession`, graph), `CheeseGit.Core.Tests`, `CheeseGit.Fixtures` (fixture repos), `CheeseGit.Cli` (`cheesegit-core` harness), `CheeseGit.App` (Avalonia app: `ViewModels/`, `Views/`, custom-drawn `Controls/` such as `DiffView`), `CheeseGit.App.Tests` (headless view-model tests against real repos), `CheeseGit.IconGen` (build-time tool: `Assets/icon.png` → the Windows `.ico`; not in the solution, built by the app). |
-| `src/packaging/` | Package metadata | Linux desktop file, AppStream metainfo, nfpm (deb/rpm), Flatpak, AUR and winget templates; `fill.sh` fills in versions and checksums. |
+| `src/` | The app | `CheeseGit.Core` (engine: `GitRunner`, parsers, `GitRepository`, `RepositorySession`, graph), `CheeseGit.Fixtures` (fixture repos), `CheeseGit.Cli` (`cheesegit-core` harness), `CheeseGit.App` (Avalonia app: `ViewModels/`, `Views/`, custom-drawn `Controls/` such as `DiffView`). The solution `CheeseGit.slnx` and `Directory.Build.*` are at the root. |
+| `tests/` | Tests | `CheeseGit.Core.Tests`, `CheeseGit.App.Tests` (headless view-model tests against real repos). |
+| `tools/` | Dev tools and scripts | `CheeseGit.IconGen` (build-time tool: `Assets/icon.png` → the Windows `.ico`; not in the solution, built by the app); `package.sh`/`package.ps1`, `check-size.sh` + `size-budget.txt`, `test-matrix.sh`, `playground.sh`/`.ps1`. |
+| `packaging/` | Package metadata | Linux desktop file, AppStream metainfo, nfpm (deb/rpm), Flatpak, AUR and winget templates; `fill.sh` fills in versions and checksums. |
 | `.github/workflows/` | CI | Tests on three OSes with the size budget (`ci.yml`); the release (`release.yml`). Releases go to GitHub, which the updater reads. |
 | `docs/` | Documentation | Describes the app as it is: keep it up to date when facts change, and record new measurements, decisions and open items in the matching file rather than as dated history. `docs/screenshots/` holds the README's images. |
 
@@ -34,23 +36,22 @@ old-app users over (see `docs/roadmap.md`).
 Prerequisites: .NET 10 SDK and git on PATH (the minimum supported git is 2.34).
 
 ```sh
-cd src
 dotnet build
 dotnet test                                                     # engine and app tests, "hostile" config profile
 CHEESEGIT_TEST_PROFILE=crlf dotnet test                         # one other profile (see TestEnvironment.cs)
-./test-matrix.sh                                                # both suites, every profile; required before committing engine changes
-CHEESEGIT_LARGE_TESTS=1 [CHEESEGIT_LARGE_REPO=<repo>] dotnet test CheeseGit.App.Tests --filter LargeRepoTests --logger "console;verbosity=detailed"
-CHEESEGIT_GRAPH_REVIEW=<dir> dotnet test CheeseGit.App.Tests --filter GraphCorpusImageTests   # labelled graph corpus renders
-CHEESEGIT_UPDATE_GRAPH_CORPUS=1 dotnet test CheeseGit.App.Tests --filter GraphCorpusImageTests # rewrite the reviewed images (review first)
-dotnet publish CheeseGit.Cli -c Release -r linux-x64 -o <out>   # Native AOT harness
+tools/test-matrix.sh                                            # both suites, every profile; required before committing engine changes
+CHEESEGIT_LARGE_TESTS=1 [CHEESEGIT_LARGE_REPO=<repo>] dotnet test tests/CheeseGit.App.Tests --filter LargeRepoTests --logger "console;verbosity=detailed"
+CHEESEGIT_GRAPH_REVIEW=<dir> dotnet test tests/CheeseGit.App.Tests --filter GraphCorpusImageTests   # labelled graph corpus renders
+CHEESEGIT_UPDATE_GRAPH_CORPUS=1 dotnet test tests/CheeseGit.App.Tests --filter GraphCorpusImageTests # rewrite the reviewed images (review first)
+dotnet publish src/CheeseGit.Cli -c Release -r linux-x64 -o <out>   # Native AOT harness
 <out>/cheesegit-core status|log|graph|watch|bench <repo>
 <out>/cheesegit-core fixture <kind> <dir> [-n commits]          # e.g. HostilePaths, PausedMerge, LargeHistory
-./playground.sh [dir] [--open]                                  # a toy repo with a bit of everything to try the app on (docs/testing.md)
-dotnet publish CheeseGit.App -c Release -r linux-x64 -o <out>   # Native AOT app
+tools/playground.sh [dir] [--open]                              # a toy repo with a bit of everything to try the app on (docs/testing.md)
+dotnet publish src/CheeseGit.App -c Release -r linux-x64 -o <out>   # Native AOT app
 CHEESEGIT_SNAPSHOT=<file.png> <out>/CheeseGit <repo>
-./package.sh <version>                                          # Linux: AppImage (needs squashfs-tools), tarball, deb, rpm; macOS: pkg, zip, dmg
-.\package.ps1 -Version <v> [-Rid win-x64]                        # Windows only (AOT): Setup.exe, Portable.zip, .nupkg
-./check-size.sh <publish-dir> <rid>                             # AOT publish folder against size-budget.txt
+tools/package.sh <version>                                      # Linux: AppImage (needs squashfs-tools), tarball, deb, rpm; macOS: pkg, zip, dmg
+.\tools\package.ps1 -Version <v> [-Rid win-x64]                # Windows only (AOT): Setup.exe, Portable.zip, .nupkg
+tools/check-size.sh <publish-dir> <rid>                         # AOT publish folder against tools/size-budget.txt
 ```
 
 App environment variables: `CHEESEGIT_SNAPSHOT=<png>` makes the app render itself to a PNG once the repository is

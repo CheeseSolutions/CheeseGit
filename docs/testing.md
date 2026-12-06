@@ -20,7 +20,7 @@ The App tests use `AvaloniaTestIsolationLevel.PerAssembly`: recreating the Appli
 
 ## Config profiles
 
-`CHEESEGIT_TEST_PROFILE` selects a hostile git configuration (`TestEnvironment.cs`); `test-matrix.sh` runs both suites
+`CHEESEGIT_TEST_PROFILE` selects a hostile git configuration (`TestEnvironment.cs`); `tools/test-matrix.sh` runs both suites
 under every profile, each also under the `de_DE.UTF-8` locale:
 
 | Profile | What it sets |
@@ -49,7 +49,7 @@ every profile:
 
 ## Playground
 
-`src/playground.sh [dir] [--open]` (`playground.ps1 [-Dir <dir>] [-Open]` on Windows) builds the `Playground` fixture: a
+`tools/playground.sh [dir] [--open]` (`tools\playground.ps1 [-Dir <dir>] [-Open]` on Windows) builds the `Playground` fixture: a
 made-up "cheese shop" project for trying flows by hand, so nobody has to hunt for a repository with the right shape.
 It replaces an earlier playground in the folder (default `$TMPDIR/cheesegit-playground`) and prints what it holds
 (`FixtureGenerator.PlaygroundGuide`, also saved as `PLAYGROUND.txt`): staged, partially staged, unstaged and untracked

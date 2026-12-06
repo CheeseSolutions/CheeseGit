@@ -3,12 +3,13 @@
 # branches that merge cleanly or conflict, a diverged remote, tags, stashes) for trying the app by hand.
 # What it holds: FixtureGenerator.PlaygroundGuide, also printed here and saved as PLAYGROUND.txt.
 #
-#   ./playground.sh [dir] [--open]     default dir: $TMPDIR/cheesegit-playground
+#   tools/playground.sh [dir] [--open]     default dir: $TMPDIR/cheesegit-playground
 #
 # An existing playground in dir is replaced; any other existing folder is refused. --open then runs the
 # app (a Debug build) on it, which adds it as a tab to your settings.
 set -e
-cd "$(dirname "$0")"
+# Runs from the repository root.
+cd "$(dirname "$0")/.."
 dir="${TMPDIR:-/tmp}/cheesegit-playground"
 open=0
 for arg in "$@"; do
@@ -25,8 +26,8 @@ if [ -e "$dir" ]; then
     fi
     rm -rf "$dir"
 fi
-repo=$(dotnet run --project CheeseGit.Cli -v q -- fixture Playground "$dir")
+repo=$(dotnet run --project src/CheeseGit.Cli -v q -- fixture Playground "$dir")
 echo "$repo"
 if [ "$open" = 1 ]; then
-    dotnet run --project CheeseGit.App -- "$repo"
+    dotnet run --project src/CheeseGit.App -- "$repo"
 fi

@@ -5,7 +5,7 @@ Builds the Windows release: a Native AOT publish, packed by Velopack into
   CheeseGit-<v>-<rid>-full.nupkg    what the updater downloads
 Prints the sizes tracked in docs/performance.md. The Windows counterpart of package.sh.
 
-  .\package.ps1 -Version <x.y.z> [-Rid win-x64|win-arm64] [-Out <dir>] [-Notes <release-notes.md>] [-Previous <dir>]
+  .\tools\package.ps1 -Version <x.y.z> [-Rid win-x64|win-arm64] [-Out <dir>] [-Notes <release-notes.md>] [-Previous <dir>]
 
 -Previous holds the last release of this channel (vpk download github): vpk then builds a delta package
 against it, so updates download only what changed.
@@ -27,7 +27,9 @@ param(
     [string]$Previous = ""
 )
 $ErrorActionPreference = "Stop"
-Set-Location $PSScriptRoot
+# Runs from the repository root.
+$root = Split-Path -Parent $PSScriptRoot
+Set-Location $root
 
 function Invoke-Checked([scriptblock]$Command, [string]$What) {
     & $Command
@@ -40,11 +42,11 @@ $releases = Join-Path $Out "releases"
 New-Item -ItemType Directory -Force $releases | Out-Null
 if ($Previous) { Copy-Item -Recurse -Force (Join-Path $Previous "*") $releases }
 
-Invoke-Checked { dotnet publish CheeseGit.App -c Release -r $Rid -o $publish -p:Version=$Version --nologo -v q } "dotnet publish"
+Invoke-Checked { dotnet publish src/CheeseGit.App -c Release -r $Rid -o $publish -p:Version=$Version --nologo -v q } "dotnet publish"
 Invoke-Checked { dotnet tool restore | Out-Null } "dotnet tool restore"
 
 # The build generates the .ico from Assets/icon.png (CheeseGit.App.csproj, GenerateAppIcon).
-$icon = Join-Path $PSScriptRoot "CheeseGit.App\obj\CheeseGit.ico"
+$icon = Join-Path $root "src\CheeseGit.App\obj\CheeseGit.ico"
 $log = Join-Path $Out "vpk.log"
 $notesArgs = @()
 if ($Notes) { $notesArgs = @("--releaseNotes", (Resolve-Path $Notes).Path) }

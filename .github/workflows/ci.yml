@@ -4,7 +4,7 @@ name: ci
 on:
   push:
     branches: [main]
-    paths: ["src/**", ".github/workflows/ci.yml"]
+    paths: ["src/**", "tests/**", "tools/**", "packaging/**", "*.slnx", "Directory.*", "dotnet-tools.json", ".github/workflows/ci.yml"]
   # No path filter on PRs: these checks are required by branch protection, and a
   # filtered-out PR would wait for them forever.
   pull_request:
@@ -23,9 +23,6 @@ jobs:
     runs-on: ${{ matrix.os }}
     # A hung test otherwise holds the runner for the 6-hour default.
     timeout-minutes: 45
-    defaults:
-      run:
-        working-directory: src
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -35,7 +32,7 @@ jobs:
         run: |
           git config --global user.name "CheeseGit CI"
           git config --global user.email "ci@cheesegit.invalid"
-      # The default (hostile) config profile; test-matrix.sh runs every profile locally.
+      # The default (hostile) config profile; tools/test-matrix.sh runs every profile locally.
       # --blame-hang names the test that hangs and stops the run instead of waiting for the job timeout.
       - run: dotnet test --logger "console;verbosity=minimal" --blame-hang-timeout 10m --blame-hang-dump-type none
 
@@ -50,7 +47,6 @@ jobs:
     runs-on: ${{ matrix.os }}
     defaults:
       run:
-        working-directory: src
         shell: bash
     steps:
       - uses: actions/checkout@v4
@@ -58,5 +54,5 @@ jobs:
         with:
           dotnet-version: 10.0.x
       # A real publish: AOT and trim warnings only show there, and TreatWarningsAsErrors makes them fail.
-      - run: dotnet publish CheeseGit.App -c Release -r ${{ matrix.rid }} -o "$RUNNER_TEMP/publish" --nologo
-      - run: ./check-size.sh "$RUNNER_TEMP/publish" ${{ matrix.rid }}
+      - run: dotnet publish src/CheeseGit.App -c Release -r ${{ matrix.rid }} -o "$RUNNER_TEMP/publish" --nologo
+      - run: tools/check-size.sh "$RUNNER_TEMP/publish" ${{ matrix.rid }}

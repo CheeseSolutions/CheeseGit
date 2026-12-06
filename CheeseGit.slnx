@@ -1,0 +1,8 @@
+<Solution>
+  <Project Path="src/CheeseGit.Core/CheeseGit.Core.csproj" />
+  <Project Path="tests/CheeseGit.Core.Tests/CheeseGit.Core.Tests.csproj" />
+  <Project Path="src/CheeseGit.Fixtures/CheeseGit.Fixtures.csproj" />
+  <Project Path="src/CheeseGit.Cli/CheeseGit.Cli.csproj" />
+  <Project Path="src/CheeseGit.App/CheeseGit.App.csproj" />
+  <Project Path="tests/CheeseGit.App.Tests/CheeseGit.App.Tests.csproj" />
+</Solution>

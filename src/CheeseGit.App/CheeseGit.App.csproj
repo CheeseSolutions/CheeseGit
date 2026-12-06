@@ -54,7 +54,7 @@
   <ItemGroup>
     <!-- Restored and built with the app, for the build machine: not the publish RID (its Skia would be the
          target's), and not referenced, so nothing of it reaches the output. -->
-    <ProjectReference Include="..\CheeseGit.IconGen\CheeseGit.IconGen.csproj" ReferenceOutputAssembly="false"
+    <ProjectReference Include="..\..\tools\CheeseGit.IconGen\CheeseGit.IconGen.csproj" ReferenceOutputAssembly="false"
                       Private="false" GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained" />
   </ItemGroup>
   <Target Name="BuildIconGen" DependsOnTargets="ResolveProjectReferences">

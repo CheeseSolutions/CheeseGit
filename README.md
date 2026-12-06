@@ -60,16 +60,15 @@ installs, the app tells you when a new version is out; install the new package. 
 You need the [.NET 10 SDK](https://dotnet.microsoft.com/download) and git.
 
 ```sh
-cd src
 dotnet build
 dotnet test
-dotnet run --project CheeseGit.App
+dotnet run --project src/CheeseGit.App
 ```
 
 Release builds use Native AOT: a native executable and a few native libraries, with no .NET runtime to install.
 
 ```sh
-dotnet publish CheeseGit.App -c Release -r linux-x64 -o out   # or win-x64, osx-arm64, ...
+dotnet publish src/CheeseGit.App -c Release -r linux-x64 -o out   # or win-x64, osx-arm64, ...
 ```
 
 [docs/architecture.md](docs/architecture.md) explains how the code is organised, [docs/testing.md](docs/testing.md)

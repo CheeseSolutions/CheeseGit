@@ -1,7 +1,7 @@
 #!/bin/sh
 # Builds the release for this machine's OS (Native AOT does not cross-compile between operating systems;
 # package.ps1 is the Windows side). Prints the sizes tracked in docs/performance.md.
-#   ./package.sh <version>        RID=linux-arm64|osx-x64 OUT=dir NOTES=release-notes.md PREVIOUS=dir
+#   tools/package.sh <version>        RID=linux-arm64|osx-x64 OUT=dir NOTES=release-notes.md PREVIOUS=dir
 #
 # PREVIOUS holds the last release of this channel (vpk download github): vpk then builds a delta package
 # against it, so updates download only what changed.
@@ -15,7 +15,8 @@
 # VPK_SIGN_APP_IDENTITY, VPK_SIGN_INSTALL_IDENTITY, VPK_NOTARY_PROFILE (macOS; the .dmg is notarized with the
 # same profile). The Velopack channel is the RID, so every architecture can share one GitHub release.
 set -e
-cd "$(dirname "$0")"
+# Runs from the repository root.
+cd "$(dirname "$0")/.."
 here=$(pwd)
 version=$1
 # No default: the old Tauri app's releases (up to v0.6.2) share the GitHub repository, so a low version
@@ -47,7 +48,7 @@ size() { [ -e "$2" ] && du -skc "$2" | tail -1 | LC_ALL=C awk -v n="$1" '{ print
 publish() { # <dir> [msbuild args]
     dir=$1
     shift
-    dotnet publish CheeseGit.App -c Release -r "$rid" -o "$dir" -p:Version="$version" --nologo -v q "$@"
+    dotnet publish src/CheeseGit.App -c Release -r "$rid" -o "$dir" -p:Version="$version" --nologo -v q "$@"
 }
 
 dotnet tool restore > /dev/null
@@ -58,7 +59,7 @@ size "  CheeseGit (AOT binary)" "$out/publish/CheeseGit"
 if [ "$os" = linux ]; then
     # shellcheck disable=SC2086 # $notes is empty or two words
     dotnet vpk pack --packId CheeseGit --packVersion "$version" --packTitle CheeseGit --packAuthors "Peter Lenkefi" \
-        --packDir "$out/publish" --mainExe CheeseGit --icon CheeseGit.App/Assets/icon.png --categories Development \
+        --packDir "$out/publish" --mainExe CheeseGit --icon src/CheeseGit.App/Assets/icon.png --categories Development \
         --runtime "$rid" --channel "$rid" --outputDir "$releases" $notes > "$out/vpk.log" 2>&1 \
         || { cat "$out/vpk.log"; exit 1; }
 
@@ -70,8 +71,8 @@ if [ "$os" = linux ]; then
     cp packaging/linux/$id.desktop "$top/share/applications/"
     sed "s|<!-- @RELEASES@ -->|<release version=\"$version\" date=\"$(date -u +%Y-%m-%d)\" />|" \
         packaging/linux/$id.metainfo.xml > "$top/share/metainfo/$id.metainfo.xml"
-    cp CheeseGit.App/Assets/icon.png "$top/share/icons/hicolor/512x512/apps/$id.png"
-    cp ../LICENSE ../THIRD-PARTY-NOTICES.md "$top/share/licenses/cheesegit/"
+    cp src/CheeseGit.App/Assets/icon.png "$top/share/icons/hicolor/512x512/apps/$id.png"
+    cp LICENSE THIRD-PARTY-NOTICES.md "$top/share/licenses/cheesegit/"
     tarball="$releases/cheesegit-$version-linux-$arch.tar.gz"
     tar -C "$out/distro" -czf "$tarball" "cheesegit-$version"
 
@@ -101,7 +102,7 @@ if [ "$os" = linux ]; then
 else
     # shellcheck disable=SC2086
     dotnet vpk pack --packId CheeseGit --packVersion "$version" --packTitle CheeseGit --packAuthors "Peter Lenkefi" \
-        --packDir "$out/publish" --mainExe CheeseGit --icon CheeseGit.App/obj/CheeseGit.icns \
+        --packDir "$out/publish" --mainExe CheeseGit --icon src/CheeseGit.App/obj/CheeseGit.icns \
         --bundleId io.github.CheeseSolutions.CheeseGit --runtime "$rid" --channel "$rid" --outputDir "$releases" $notes \
         > "$out/vpk.log" 2>&1 || { cat "$out/vpk.log"; exit 1; }
 

@@ -64,7 +64,6 @@ jobs:
     runs-on: ${{ matrix.os }}
     defaults:
       run:
-        working-directory: src
         shell: bash
     env:
       RID: ${{ matrix.rid }}
@@ -129,17 +128,17 @@ jobs:
           PREVIOUS: ${{ runner.temp }}/previous
           VPK_SIGN_APP_IDENTITY: ${{ secrets.MACOS_SIGN_APP_IDENTITY }}
           VPK_SIGN_INSTALL_IDENTITY: ${{ secrets.MACOS_SIGN_INSTALL_IDENTITY }}
-        run: ./package.sh "$VERSION"
+        run: tools/package.sh "$VERSION"
 
       - name: Package (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
         env:
           VPK_SIGN_TEMPLATE: ${{ secrets.WINDOWS_SIGN_TEMPLATE }}
-        run: ./package.ps1 -Version $env:VERSION -Rid $env:RID -Out $env:OUT -Notes "$env:RUNNER_TEMP/notes.md" -Previous "$env:RUNNER_TEMP/previous"
+        run: ./tools/package.ps1 -Version $env:VERSION -Rid $env:RID -Out $env:OUT -Notes "$env:RUNNER_TEMP/notes.md" -Previous "$env:RUNNER_TEMP/previous"
 
       - name: Size budget
-        run: ./check-size.sh "$OUT/publish" "$RID"
+        run: tools/check-size.sh "$OUT/publish" "$RID"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -163,7 +162,7 @@ jobs:
       - name: Manifests (Flatpak, AUR, winget)
         run: |
           rm -rf artifacts/manifests
-          src/packaging/fill.sh "$VERSION" artifacts
+          packaging/fill.sh "$VERSION" artifacts
       - uses: actions/upload-artifact@v4
         with:
           name: manifests
