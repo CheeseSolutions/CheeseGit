@@ -5,7 +5,6 @@ using CheeseGit.Core.Git;
 using CheeseGit.Core.Graph;
 using CheeseGit.Core.Repository;
 using CheeseGit.Fixtures;
-using Xunit.Abstractions;
 
 namespace CheeseGit.Core.Tests;
 
