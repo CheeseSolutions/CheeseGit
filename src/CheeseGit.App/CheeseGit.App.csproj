@@ -11,14 +11,14 @@
     <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Avalonia" Version="12.1.4" />
-    <PackageReference Include="Avalonia.Desktop" Version="12.1.4" />
-    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.4" />
-    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.1.4" />
-    <PackageReference Include="Avalonia.Wayland" Version="12.1.4" />
-    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
-    <PackageReference Include="TextMateSharp.Grammars" Version="2.0.4" />
-    <PackageReference Include="Velopack" Version="1.2.161" />
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="Avalonia.Themes.Fluent" />
+    <PackageReference Include="Avalonia.Fonts.Inter" />
+    <PackageReference Include="Avalonia.Wayland" />
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="TextMateSharp.Grammars" />
+    <PackageReference Include="Velopack" />
   </ItemGroup>
   <!-- Distro packages (deb, rpm, AUR, Flatpak) are updated by the system: -p:CheeseGitUpdater=false compiles the
        Velopack updater out and leaves a "new version available" notice (docs/release.md). -->
