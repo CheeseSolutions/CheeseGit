@@ -16,10 +16,10 @@
 - **winget id `CheeseSolutions.CheeseGit`** (`LPeter1997.CheeseGit` was never published). The Velopack `packId` stays
   `CheeseGit`: it is the update identity of every installed copy.
 - **git is not bundled**, except in the Flatpak, whose runtime has none.
-- **The AOT compiler has a security floor** (`Directory.Build.targets`): an SDK picks the ILCompiler it was built
-  with, and that pack also supplies the runtime compiled into the binary. A vulnerability advisory on it fails restore
-  (NU1903, warnings are errors), so an SDK older than the fix gets the patched version. Raise the floor for a new
-  advisory, or leave it once every SDK in use bundles the fix: it does nothing on those.
+- **The AOT compiler comes from the SDK** (`global.json`): an SDK picks the ILCompiler it was built with, and that pack
+  also supplies the runtime compiled into the binary. A vulnerability advisory on it fails restore (NuGet audit, NU1903;
+  warnings are errors). The fix is a newer SDK; if one is not available yet, pin the patched pack with
+  `<KnownILCompilerPack Update="Microsoft.DotNet.ILCompiler" ILCompilerPackVersion="…" />` in a `Directory.Build.targets`.
 
 ## Packages
 

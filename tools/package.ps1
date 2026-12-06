@@ -16,7 +16,7 @@ vpk's own environment variables (VPK_SIGN_TEMPLATE, or the Azure Trusted Signing
 through this script.
 
 Native AOT does not cross-compile between operating systems, so this runs on Windows. It needs the
-.NET 10 SDK and, for the AOT linker, Visual Studio (or Build Tools) with the "Desktop development
+.NET 11 SDK and, for the AOT linker, Visual Studio (or Build Tools) with the "Desktop development
 with C++" workload. Works in Windows PowerShell 5.1 and PowerShell 7.
 #>
 param(

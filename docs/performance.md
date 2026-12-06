@@ -1,6 +1,6 @@
 # Performance
 
-Measurements on Linux x86-64 (KDE Plasma), git 2.56, .NET 10, Avalonia 12.1, unless noted. Windows and macOS have
+Measurements on Linux x86-64 (KDE Plasma), git 2.56, .NET 11, Avalonia 12.1, unless noted. Windows and macOS have
 not been measured. For realistic numbers, use a clone of `git/git` (~86k commits) or the large fixtures, through
 `cheesegit-core bench` or `LargeRepoTests` (see `testing.md`).
 
@@ -60,15 +60,15 @@ load with ~70 branches.
 
 ## Sizes
 
-linux-x64, as of the first release builds:
+linux-x64, .NET 11 (SDK 11.0.100), measured 2026-12-06:
 
 | Artifact | Size |
 |---|---|
-| Publish folder | 55.5 MB (~40 MB `CheeseGit`, 11.2 MB `libSkiaSharp.so`, 2.8 MB `libHarfBuzzSharp.so`) |
-| AppImage | 26.5 MB |
-| Velopack full `.nupkg` (what the updater downloads) | 25.9 MB |
+| Publish folder | 56.1 MB (41.5 MB `CheeseGit`, 11.2 MB `libSkiaSharp.so`, 2.8 MB `libHarfBuzzSharp.so`) |
+| AppImage | 27.2 MB |
+| Velopack full `.nupkg` (what the updater downloads) | 26.6 MB |
 | Velopack delta for a small change | ~0.1–0.3 MB |
-| Distro tarball / `.deb` / `.rpm` | 20.9 / 21.7 / 22.4 MB |
+| Distro tarball / `.deb` / `.rpm` | 21.5 / 22.3 / 23.0 MB |
 | `cheesegit-core` CLI | 3.4 MB |
 | Windows Setup.exe / portable zip (win-x64, measured by hand) | ~31 MB / 23 MB |
 

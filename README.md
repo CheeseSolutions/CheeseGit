@@ -57,7 +57,7 @@ Setup.exe, portable, AppImage and macOS installs update themselves from inside t
 installs, the app tells you when a new version is out; install the new package. Nightly builds: not yet.
 
 ## Development
-You need the [.NET 10 SDK](https://dotnet.microsoft.com/download) and git.
+You need the [.NET 11 SDK](https://dotnet.microsoft.com/download) (`global.json` pins it) and git.
 
 ```sh
 dotnet build
