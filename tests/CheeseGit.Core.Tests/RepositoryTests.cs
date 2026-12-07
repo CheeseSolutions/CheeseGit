@@ -41,7 +41,7 @@ public class RepositoryTests
     [Fact]
     public async Task Open_nonexistent_directory()
     {
-        var e = await Assert.ThrowsAsync<GitOperationException>(() => GitRepository.OpenAsync(Path.Combine(Path.GetTempPath(), "cheesegit-nonexistent-path-abc123")));
+        var e = await Assert.ThrowsAsync<GitOperationException>(() => GitRepository.OpenAsync(Path.Combine(Path.GetTempPath(), "cheesegit-nonexistent-path-abc123"), ct: TestContext.Current.CancellationToken));
         Assert.Equal(GitErrorCode.NotFound, e.Code);
     }
 
@@ -49,7 +49,7 @@ public class RepositoryTests
     public async Task Open_non_repo_directory()
     {
         using var dir = TempRepo.EmptyDirectory();
-        var e = await Assert.ThrowsAsync<GitOperationException>(() => GitRepository.OpenAsync(dir.Path));
+        var e = await Assert.ThrowsAsync<GitOperationException>(() => GitRepository.OpenAsync(dir.Path, ct: TestContext.Current.CancellationToken));
         Assert.Equal(GitErrorCode.NotARepository, e.Code);
     }
 
@@ -57,7 +57,7 @@ public class RepositoryTests
     public async Task Open_bare_repository_is_refused()
     {
         using var bare = TempRepo.InitBare();
-        var e = await Assert.ThrowsAsync<GitOperationException>(() => GitRepository.OpenAsync(bare.Path));
+        var e = await Assert.ThrowsAsync<GitOperationException>(() => GitRepository.OpenAsync(bare.Path, ct: TestContext.Current.CancellationToken));
         Assert.Equal(GitErrorCode.BareRepository, e.Code);
     }
 
@@ -66,7 +66,7 @@ public class RepositoryTests
     {
         using var repo = TempRepo.Init();
         Directory.CreateDirectory(repo.FullPath("src"));
-        using var git = await GitRepository.OpenAsync(repo.FullPath("src"));
+        using var git = await GitRepository.OpenAsync(repo.FullPath("src"), ct: TestContext.Current.CancellationToken);
         Assert.Equal(Path.GetFileName(repo.Path), git.Name);
         Assert.Equal(Path.GetFullPath(repo.Path), git.Root);
     }
@@ -76,9 +76,9 @@ public class RepositoryTests
     {
         using var dir = TempRepo.EmptyDirectory();
         var target = Path.Combine(dir.Path, "new repo");
-        using var git = await GitRepository.InitAsync(target);
+        using var git = await GitRepository.InitAsync(target, ct: TestContext.Current.CancellationToken);
         Assert.Equal("new repo", git.Name);
-        Assert.True((await git.HeadAsync()).IsUnborn);
+        Assert.True((await git.HeadAsync(TestContext.Current.CancellationToken)).IsUnborn);
     }
 
     [Fact]
@@ -86,7 +86,7 @@ public class RepositoryTests
     {
         using var source = RepoWithCommit();
         using var parent = TempRepo.EmptyDirectory();
-        using var git = await GitRepository.CloneAsync(source.Path, parent.Path);
+        using var git = await GitRepository.CloneAsync(source.Path, parent.Path, ct: TestContext.Current.CancellationToken);
         Assert.Equal(Path.GetFileName(source.Path), git.Name);
         Assert.True(File.Exists(Path.Combine(git.Root, "hello.txt")));
     }
@@ -107,7 +107,7 @@ public class RepositoryTests
     {
         using var repo = RepoWithCommit();
         using var git = await repo.OpenAsync();
-        Assert.Equal(repo.CurrentBranch(), await git.CurrentBranchAsync());
+        Assert.Equal(repo.CurrentBranch(), await git.CurrentBranchAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -115,7 +115,7 @@ public class RepositoryTests
     {
         using var repo = RepoWithCommit();
         using var git = await repo.OpenAsync();
-        var commit = Assert.Single(await git.CommitLogAsync(10));
+        var commit = Assert.Single(await git.CommitLogAsync(10, TestContext.Current.CancellationToken));
         Assert.Equal("initial commit", commit.Summary);
         Assert.Equal("Test User", commit.Author.Name);
         Assert.Equal(repo.Head(), commit.Oid.ToHex());
@@ -128,7 +128,7 @@ public class RepositoryTests
         using var repo = RepoWithCommit();
         repo.CommitFile("world.txt", "world", "second commit");
         using var git = await repo.OpenAsync();
-        var commit = Assert.Single(await git.CommitLogAsync(1));
+        var commit = Assert.Single(await git.CommitLogAsync(1, TestContext.Current.CancellationToken));
         Assert.Equal("second commit", commit.Summary);
     }
 
@@ -139,7 +139,7 @@ public class RepositoryTests
     {
         using var repo = TempRepo.Init();
         using var git = await repo.OpenAsync();
-        Assert.Empty(await git.CommitLogAsync(10));
+        Assert.Empty(await git.CommitLogAsync(10, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -147,7 +147,7 @@ public class RepositoryTests
     {
         using var repo = RepoWithCommit();
         using var git = await repo.OpenAsync();
-        var current = Assert.Single(await git.ListBranchesAsync(), b => b.IsCurrent);
+        var current = Assert.Single(await git.ListBranchesAsync(TestContext.Current.CancellationToken), b => b.IsCurrent);
         Assert.Equal(repo.CurrentBranch(), current.Name);
         Assert.NotEqual(DateTimeOffset.UnixEpoch, current.LastCommitDate);
     }
@@ -158,10 +158,10 @@ public class RepositoryTests
         using var repo = RepoWithCommit();
         using var git = await repo.OpenAsync();
         var original = repo.CurrentBranch();
-        await git.CreateBranchAsync("feature-test");
-        Assert.Equal("feature-test", await git.CurrentBranchAsync());
-        await git.SwitchBranchAsync(original);
-        Assert.Equal(original, await git.CurrentBranchAsync());
+        await git.CreateBranchAsync("feature-test", ct: TestContext.Current.CancellationToken);
+        Assert.Equal("feature-test", await git.CurrentBranchAsync(TestContext.Current.CancellationToken));
+        await git.SwitchBranchAsync(original, TestContext.Current.CancellationToken);
+        Assert.Equal(original, await git.CurrentBranchAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -169,9 +169,9 @@ public class RepositoryTests
     {
         using var repo = RepoWithCommit();
         using var git = await repo.OpenAsync();
-        await git.CreateBranchAsync("new-feature");
-        Assert.Equal("new-feature", await git.CurrentBranchAsync());
-        Assert.Contains(await git.ListBranchesAsync(), b => b.Name == "new-feature");
+        await git.CreateBranchAsync("new-feature", ct: TestContext.Current.CancellationToken);
+        Assert.Equal("new-feature", await git.CurrentBranchAsync(TestContext.Current.CancellationToken));
+        Assert.Contains(await git.ListBranchesAsync(TestContext.Current.CancellationToken), b => b.Name == "new-feature");
     }
 
     [Fact]
@@ -179,7 +179,7 @@ public class RepositoryTests
     {
         using var repo = RepoWithCommit();
         using var git = await repo.OpenAsync();
-        await Assert.ThrowsAsync<GitCommandException>(() => git.SwitchBranchAsync("does-not-exist"));
+        await Assert.ThrowsAsync<GitCommandException>(() => git.SwitchBranchAsync("does-not-exist", TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -189,7 +189,7 @@ public class RepositoryTests
         using var git = await repo.OpenAsync();
         foreach (var name in new[] { "-f", "has space", "a..b", "" })
         {
-            var e = await Assert.ThrowsAsync<GitOperationException>(() => git.CreateBranchAsync(name));
+            var e = await Assert.ThrowsAsync<GitOperationException>(() => git.CreateBranchAsync(name, ct: TestContext.Current.CancellationToken));
             Assert.Equal(GitErrorCode.InvalidName, e.Code);
         }
     }
@@ -201,10 +201,10 @@ public class RepositoryTests
         repo.CommitFile("feature", "a file named like the branch\n", "file");
         using var git = await repo.OpenAsync();
         var main = repo.CurrentBranch();
-        await git.CreateBranchAsync("feature");
-        await git.SwitchBranchAsync(main);
-        await git.SwitchBranchAsync("feature");
-        Assert.Equal("feature", await git.CurrentBranchAsync());
+        await git.CreateBranchAsync("feature", ct: TestContext.Current.CancellationToken);
+        await git.SwitchBranchAsync(main, TestContext.Current.CancellationToken);
+        await git.SwitchBranchAsync("feature", TestContext.Current.CancellationToken);
+        Assert.Equal("feature", await git.CurrentBranchAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -213,16 +213,16 @@ public class RepositoryTests
         using var repo = RepoWithCommit();
         using var git = await repo.OpenAsync();
         var main = repo.CurrentBranch();
-        await git.CreateBranchAsync("feature-source");
+        await git.CreateBranchAsync("feature-source", ct: TestContext.Current.CancellationToken);
         var hash1 = repo.CommitFile("feature1.txt", "one\n", "feature change 1");
         var hash2 = repo.CommitFile("feature2.txt", "two\n", "feature change 2");
-        await git.SwitchBranchAsync(main);
-        await git.CreateBranchAsync("target-branch");
-        await git.SwitchBranchAsync("feature-source");
+        await git.SwitchBranchAsync(main, TestContext.Current.CancellationToken);
+        await git.CreateBranchAsync("target-branch", ct: TestContext.Current.CancellationToken);
+        await git.SwitchBranchAsync("feature-source", TestContext.Current.CancellationToken);
 
-        await git.CherryPickAsync([Oid.ParseHex(hash1), Oid.ParseHex(hash2)], "target-branch", createBranch: false);
+        await git.CherryPickAsync([Oid.ParseHex(hash1), Oid.ParseHex(hash2)], "target-branch", createBranch: false, TestContext.Current.CancellationToken);
 
-        Assert.Equal("target-branch", await git.CurrentBranchAsync());
+        Assert.Equal("target-branch", await git.CurrentBranchAsync(TestContext.Current.CancellationToken));
         var log = repo.Raw("log", "--format=%s", "-3");
         Assert.Contains("feature change 2", log);
         Assert.Contains("feature change 1", log);
@@ -235,13 +235,13 @@ public class RepositoryTests
         using var git = await repo.OpenAsync();
         var main = repo.CurrentBranch();
         var baseBefore = repo.Head();
-        await git.CreateBranchAsync("feature-source");
+        await git.CreateBranchAsync("feature-source", ct: TestContext.Current.CancellationToken);
         var pick = repo.CommitFile("pick-me.txt", "picked\n", "pick me");
-        await git.SwitchBranchAsync(main);
+        await git.SwitchBranchAsync(main, TestContext.Current.CancellationToken);
 
-        await git.CherryPickAsync([Oid.ParseHex(pick)], "cherry-target", createBranch: true);
+        await git.CherryPickAsync([Oid.ParseHex(pick)], "cherry-target", createBranch: true, TestContext.Current.CancellationToken);
 
-        Assert.Equal("cherry-target", await git.CurrentBranchAsync());
+        Assert.Equal("cherry-target", await git.CurrentBranchAsync(TestContext.Current.CancellationToken));
         Assert.Equal(baseBefore, repo.Raw("rev-parse", "HEAD^").Trim());
         Assert.True(repo.Exists("pick-me.txt"));
     }
@@ -252,14 +252,14 @@ public class RepositoryTests
         using var repo = RepoWithCommit();
         using var git = await repo.OpenAsync();
         var main = repo.CurrentBranch();
-        await git.CreateBranchAsync("source");
+        await git.CreateBranchAsync("source", ct: TestContext.Current.CancellationToken);
         var pick = repo.CommitFile("hello.txt", "from source", "source edit");
-        await git.SwitchBranchAsync(main);
+        await git.SwitchBranchAsync(main, TestContext.Current.CancellationToken);
         repo.CommitFile("hello.txt", "from main", "main edit");
 
-        var conflict = Assert.IsType<CherryPickResult.Conflict>(await git.CherryPickAsync([Oid.ParseHex(pick)], main, false));
+        var conflict = Assert.IsType<CherryPickResult.Conflict>(await git.CherryPickAsync([Oid.ParseHex(pick)], main, false, TestContext.Current.CancellationToken));
         Assert.Equal(["hello.txt"], conflict.Info.ConflictedFiles.Select(f => f.ToString()));
-        Assert.Equal(OperationKind.CherryPick, (await git.OperationStateAsync()).Kind);
+        Assert.Equal(OperationKind.CherryPick, (await git.OperationStateAsync(TestContext.Current.CancellationToken)).Kind);
     }
 
     [Fact]
@@ -267,12 +267,12 @@ public class RepositoryTests
     {
         using var repo = RepoWithCommit();
         using var git = await repo.OpenAsync();
-        await git.CreateBranchAsync("branch-a");
+        await git.CreateBranchAsync("branch-a", ct: TestContext.Current.CancellationToken);
         // Commit timestamps have one-second resolution; make the order unambiguous.
         repo.Write("a.txt", "a");
         repo.Raw("add", ".");
         repo.RawWithEnv(new Dictionary<string, string> { ["GIT_COMMITTER_DATE"] = "3786912000 +0000" }, "commit", "-q", "-m", "commit on a");
-        Assert.Equal("branch-a", (await git.ListBranchesAsync())[0].Name);
+        Assert.Equal("branch-a", (await git.ListBranchesAsync(TestContext.Current.CancellationToken))[0].Name);
     }
 
     // ── Status ────────────────────────────────────────────────────────
@@ -283,7 +283,7 @@ public class RepositoryTests
         using var repo = RepoWithCommit();
         repo.Write("hello.txt", "modified");
         using var git = await repo.OpenAsync();
-        var status = await git.StatusAsync();
+        var status = await git.StatusAsync(TestContext.Current.CancellationToken);
         Assert.Empty(status.Staged);
         Assert.Equal(["hello.txt"], Paths(status.Unstaged));
     }
@@ -295,7 +295,7 @@ public class RepositoryTests
         repo.Write("new.txt", "new");
         repo.Raw("add", "new.txt");
         using var git = await repo.OpenAsync();
-        var status = await git.StatusAsync();
+        var status = await git.StatusAsync(TestContext.Current.CancellationToken);
         Assert.Equal(["new.txt"], Paths(status.Staged));
         Assert.Equal(FileStatus.Added, status.Staged.Single().Status);
     }
@@ -308,7 +308,7 @@ public class RepositoryTests
         repo.Raw("add", "hello.txt");
         repo.Write("hello.txt", "unstaged version");
         using var git = await repo.OpenAsync();
-        var status = await git.StatusAsync();
+        var status = await git.StatusAsync(TestContext.Current.CancellationToken);
         Assert.Contains("hello.txt", Paths(status.Staged));
         Assert.Contains("hello.txt", Paths(status.Unstaged));
     }
@@ -318,7 +318,7 @@ public class RepositoryTests
     {
         using var repo = RepoWithCommit();
         using var git = await repo.OpenAsync();
-        var status = await git.StatusAsync();
+        var status = await git.StatusAsync(TestContext.Current.CancellationToken);
         Assert.Empty(status.Staged);
         Assert.Empty(status.Unstaged);
     }
@@ -330,7 +330,7 @@ public class RepositoryTests
         repo.Write("newdir/one.txt", "1");
         repo.Write("newdir/two.txt", "2");
         using var git = await repo.OpenAsync();
-        var paths = Paths((await git.StatusAsync()).Unstaged);
+        var paths = Paths((await git.StatusAsync(TestContext.Current.CancellationToken)).Unstaged);
         paths.Sort(StringComparer.Ordinal);
         Assert.Equal(["newdir/one.txt", "newdir/two.txt"], paths);
     }
@@ -342,7 +342,7 @@ public class RepositoryTests
         Directory.CreateDirectory(repo.FullPath(".tmp-test-repo"));
         repo.Raw("-C", ".tmp-test-repo", "init", "-q");
         using var git = await repo.OpenAsync();
-        var status = await git.StatusAsync();
+        var status = await git.StatusAsync(TestContext.Current.CancellationToken);
         Assert.Empty(status.Unstaged);
         Assert.Empty(status.Staged);
     }
@@ -356,9 +356,9 @@ public class RepositoryTests
         repo.Write("committed.txt", "data");
         repo.Raw("add", ".");
         using var git = await repo.OpenAsync();
-        var oid = await git.CommitAsync("test commit");
+        var oid = await git.CommitAsync("test commit", ct: TestContext.Current.CancellationToken);
         Assert.Equal(repo.Head(), oid.ToHex());
-        Assert.Equal("test commit", (await git.CommitLogAsync(10))[0].Summary);
+        Assert.Equal("test commit", (await git.CommitLogAsync(10, TestContext.Current.CancellationToken))[0].Summary);
     }
 
     [Fact]
@@ -368,8 +368,8 @@ public class RepositoryTests
         repo.Write("desc.txt", "data");
         repo.Raw("add", ".");
         using var git = await repo.OpenAsync();
-        await git.CommitAsync("summary line", "detailed description");
-        var commit = (await git.CommitLogAsync(1))[0];
+        await git.CommitAsync("summary line", "detailed description", ct: TestContext.Current.CancellationToken);
+        var commit = (await git.CommitLogAsync(1, TestContext.Current.CancellationToken))[0];
         Assert.Equal("summary line", commit.Summary);
         Assert.Equal("detailed description", commit.Body);
     }
@@ -379,8 +379,8 @@ public class RepositoryTests
     {
         using var repo = RepoWithCommit();
         using var git = await repo.OpenAsync();
-        await git.CommitAsync("--amend", "-m \"quoted\"\n\nsecond paragraph", allowEmpty: true);
-        var commit = (await git.CommitLogAsync(1))[0];
+        await git.CommitAsync("--amend", "-m \"quoted\"\n\nsecond paragraph", allowEmpty: true, TestContext.Current.CancellationToken);
+        var commit = (await git.CommitLogAsync(1, TestContext.Current.CancellationToken))[0];
         Assert.Equal("--amend", commit.Summary);
         Assert.Equal("-m \"quoted\"\n\nsecond paragraph", commit.Body);
     }
@@ -390,7 +390,7 @@ public class RepositoryTests
     {
         using var repo = RepoWithCommit();
         using var git = await repo.OpenAsync();
-        await Assert.ThrowsAsync<GitCommandException>(() => git.CommitAsync("empty commit"));
+        await Assert.ThrowsAsync<GitCommandException>(() => git.CommitAsync("empty commit", ct: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -398,8 +398,8 @@ public class RepositoryTests
     {
         using var repo = RepoWithCommit();
         using var git = await repo.OpenAsync();
-        await git.CommitAsync("empty commit", allowEmpty: true);
-        Assert.Equal("empty commit", (await git.CommitLogAsync(1))[0].Summary);
+        await git.CommitAsync("empty commit", allowEmpty: true, ct: TestContext.Current.CancellationToken);
+        Assert.Equal("empty commit", (await git.CommitLogAsync(1, TestContext.Current.CancellationToken))[0].Summary);
     }
 
     // ── Deleting branches ─────────────────────────────────────────────
@@ -410,11 +410,11 @@ public class RepositoryTests
         using var repo = RepoWithCommit();
         using var git = await repo.OpenAsync();
         var main = repo.CurrentBranch();
-        await git.CreateBranchAsync("feature");
-        await git.SwitchBranchAsync(main);
-        Assert.False((await git.BranchDeleteInfoAsync("feature")).ExistsOnRemote);
-        await git.DeleteBranchAsync("feature", force: false);
-        Assert.DoesNotContain(await git.ListBranchesAsync(), b => b.Name == "feature");
+        await git.CreateBranchAsync("feature", ct: TestContext.Current.CancellationToken);
+        await git.SwitchBranchAsync(main, TestContext.Current.CancellationToken);
+        Assert.False((await git.BranchDeleteInfoAsync("feature", TestContext.Current.CancellationToken)).ExistsOnRemote);
+        await git.DeleteBranchAsync("feature", force: false, TestContext.Current.CancellationToken);
+        Assert.DoesNotContain(await git.ListBranchesAsync(TestContext.Current.CancellationToken), b => b.Name == "feature");
     }
 
     [Fact]
@@ -423,14 +423,14 @@ public class RepositoryTests
         using var repo = RepoWithCommit();
         using var git = await repo.OpenAsync();
         var main = repo.CurrentBranch();
-        await git.CreateBranchAsync("unmerged-feature");
+        await git.CreateBranchAsync("unmerged-feature", ct: TestContext.Current.CancellationToken);
         repo.Write("feature.txt", "new work");
-        await git.StageAsync(["feature.txt"]);
-        await git.CommitAsync("feature work");
-        await git.SwitchBranchAsync(main);
-        Assert.False((await git.BranchDeleteInfoAsync("unmerged-feature")).ExistsOnRemote);
+        await git.StageAsync(["feature.txt"], TestContext.Current.CancellationToken);
+        await git.CommitAsync("feature work", ct: TestContext.Current.CancellationToken);
+        await git.SwitchBranchAsync(main, TestContext.Current.CancellationToken);
+        Assert.False((await git.BranchDeleteInfoAsync("unmerged-feature", TestContext.Current.CancellationToken)).ExistsOnRemote);
 
-        var e = await Assert.ThrowsAsync<GitOperationException>(() => git.DeleteBranchAsync("unmerged-feature", force: false));
+        var e = await Assert.ThrowsAsync<GitOperationException>(() => git.DeleteBranchAsync("unmerged-feature", force: false, TestContext.Current.CancellationToken));
         Assert.Equal(GitErrorCode.NotFullyMerged, e.Code);
     }
 
@@ -440,13 +440,13 @@ public class RepositoryTests
         using var repo = RepoWithCommit();
         using var git = await repo.OpenAsync();
         var main = repo.CurrentBranch();
-        await git.CreateBranchAsync("unmerged-feature");
+        await git.CreateBranchAsync("unmerged-feature", ct: TestContext.Current.CancellationToken);
         repo.Write("feature.txt", "new work");
-        await git.StageAsync(["feature.txt"]);
-        await git.CommitAsync("feature work");
-        await git.SwitchBranchAsync(main);
-        await git.DeleteBranchAsync("unmerged-feature", force: true);
-        Assert.DoesNotContain(await git.ListBranchesAsync(), b => b.Name == "unmerged-feature");
+        await git.StageAsync(["feature.txt"], TestContext.Current.CancellationToken);
+        await git.CommitAsync("feature work", ct: TestContext.Current.CancellationToken);
+        await git.SwitchBranchAsync(main, TestContext.Current.CancellationToken);
+        await git.DeleteBranchAsync("unmerged-feature", force: true, TestContext.Current.CancellationToken);
+        Assert.DoesNotContain(await git.ListBranchesAsync(TestContext.Current.CancellationToken), b => b.Name == "unmerged-feature");
     }
 
     [Fact]
@@ -455,9 +455,9 @@ public class RepositoryTests
         using var repo = RepoWithCommit();
         using var git = await repo.OpenAsync();
         var main = repo.CurrentBranch();
-        await git.CreateBranchAsync("local-only");
-        await git.SwitchBranchAsync(main);
-        var info = await git.BranchDeleteInfoAsync("local-only");
+        await git.CreateBranchAsync("local-only", ct: TestContext.Current.CancellationToken);
+        await git.SwitchBranchAsync(main, TestContext.Current.CancellationToken);
+        var info = await git.BranchDeleteInfoAsync("local-only", TestContext.Current.CancellationToken);
         Assert.Equal(new BranchDeleteInfo(false, null, null), info);
     }
 
@@ -469,12 +469,12 @@ public class RepositoryTests
         using var repo = RepoWithCommit();
         repo.Write("new.txt", "new");
         using var git = await repo.OpenAsync();
-        var status = await git.StatusAsync();
+        var status = await git.StatusAsync(TestContext.Current.CancellationToken);
         Assert.Single(status.Unstaged);
         Assert.Empty(status.Staged);
 
-        await git.StageAsync(["new.txt"]);
-        status = await git.StatusAsync();
+        await git.StageAsync(["new.txt"], TestContext.Current.CancellationToken);
+        status = await git.StatusAsync(TestContext.Current.CancellationToken);
         Assert.Equal(["new.txt"], Paths(status.Staged));
         Assert.Empty(status.Unstaged);
     }
@@ -485,11 +485,11 @@ public class RepositoryTests
         using var repo = RepoWithCommit();
         repo.Write("hello.txt", "changed");
         using var git = await repo.OpenAsync();
-        await git.StageAsync(["hello.txt"]);
-        Assert.Single((await git.StatusAsync()).Staged);
+        await git.StageAsync(["hello.txt"], TestContext.Current.CancellationToken);
+        Assert.Single((await git.StatusAsync(TestContext.Current.CancellationToken)).Staged);
 
-        await git.UnstageAsync(["hello.txt"]);
-        var status = await git.StatusAsync();
+        await git.UnstageAsync(["hello.txt"], TestContext.Current.CancellationToken);
+        var status = await git.StatusAsync(TestContext.Current.CancellationToken);
         Assert.Empty(status.Staged);
         Assert.Equal(["hello.txt"], Paths(status.Unstaged));
     }
@@ -501,13 +501,13 @@ public class RepositoryTests
         repo.Write("a.txt", "a");
         repo.Write("b.txt", "b");
         using var git = await repo.OpenAsync();
-        await git.StageAsync(["a.txt", "b.txt"]);
-        var status = await git.StatusAsync();
+        await git.StageAsync(["a.txt", "b.txt"], TestContext.Current.CancellationToken);
+        var status = await git.StatusAsync(TestContext.Current.CancellationToken);
         Assert.Equal(2, status.Staged.Count());
         Assert.Empty(status.Unstaged);
 
-        await git.UnstageAsync(["a.txt", "b.txt"]);
-        status = await git.StatusAsync();
+        await git.UnstageAsync(["a.txt", "b.txt"], TestContext.Current.CancellationToken);
+        status = await git.StatusAsync(TestContext.Current.CancellationToken);
         Assert.Empty(status.Staged);
         Assert.Equal(2, status.Unstaged.Count());
     }
@@ -518,10 +518,10 @@ public class RepositoryTests
         using var repo = RepoWithCommit();
         repo.Delete("hello.txt");
         using var git = await repo.OpenAsync();
-        await git.StageAsync(["hello.txt"]);
-        Assert.Equal(FileStatus.Deleted, (await git.StatusAsync()).Staged.Single().Status);
-        await git.UnstageAsync(["hello.txt"]);
-        Assert.Equal(FileStatus.Deleted, (await git.StatusAsync()).Unstaged.Single().Status);
+        await git.StageAsync(["hello.txt"], TestContext.Current.CancellationToken);
+        Assert.Equal(FileStatus.Deleted, (await git.StatusAsync(TestContext.Current.CancellationToken)).Staged.Single().Status);
+        await git.UnstageAsync(["hello.txt"], TestContext.Current.CancellationToken);
+        Assert.Equal(FileStatus.Deleted, (await git.StatusAsync(TestContext.Current.CancellationToken)).Unstaged.Single().Status);
     }
 
     [Fact]
@@ -531,10 +531,10 @@ public class RepositoryTests
         using var repo = RepoWithCommit();
         repo.Raw("mv", "hello.txt", "renamed.txt");
         using var git = await repo.OpenAsync();
-        Assert.Equal(FileStatus.Renamed, (await git.StatusAsync()).Staged.Single().Status);
+        Assert.Equal(FileStatus.Renamed, (await git.StatusAsync(TestContext.Current.CancellationToken)).Staged.Single().Status);
 
-        await git.UnstageAsync(["renamed.txt"]);
-        var status = await git.StatusAsync();
+        await git.UnstageAsync(["renamed.txt"], TestContext.Current.CancellationToken);
+        var status = await git.StatusAsync(TestContext.Current.CancellationToken);
         Assert.Empty(status.Staged);
         Assert.Contains(status.Unstaged, c => c.Path.ToString() == "hello.txt" && c.Status == FileStatus.Deleted);
         Assert.Contains(status.Unstaged, c => c.Path.ToString() == "renamed.txt" && c.Status == FileStatus.Untracked);
@@ -546,9 +546,9 @@ public class RepositoryTests
         using var repo = TempRepo.Init();
         repo.Write("a.txt", "a");
         using var git = await repo.OpenAsync();
-        await git.StageAsync(["a.txt"]);
-        await git.UnstageAsync(["a.txt"]);
-        var status = await git.StatusAsync();
+        await git.StageAsync(["a.txt"], TestContext.Current.CancellationToken);
+        await git.UnstageAsync(["a.txt"], TestContext.Current.CancellationToken);
+        var status = await git.StatusAsync(TestContext.Current.CancellationToken);
         Assert.Empty(status.Staged);
         Assert.Equal(FileStatus.Untracked, status.Unstaged.Single().Status);
     }
@@ -562,13 +562,13 @@ public class RepositoryTests
         repo.Write("decoy.txt", "must not be staged by a glob\n");
         using var git = await repo.OpenAsync();
 
-        await git.StageAsync(names.Select(GitPath.FromString));
-        var status = await git.StatusAsync();
+        await git.StageAsync(names.Select(GitPath.FromString), TestContext.Current.CancellationToken);
+        var status = await git.StatusAsync(TestContext.Current.CancellationToken);
         Assert.Equal(names.OrderBy(n => n, StringComparer.Ordinal), Paths(status.Staged).OrderBy(n => n, StringComparer.Ordinal));
         Assert.Equal(["decoy.txt"], Paths(status.Unstaged));
 
-        await git.UnstageAsync(names.Select(GitPath.FromString));
-        Assert.Empty((await git.StatusAsync()).Staged);
+        await git.UnstageAsync(names.Select(GitPath.FromString), TestContext.Current.CancellationToken);
+        Assert.Empty((await git.StatusAsync(TestContext.Current.CancellationToken)).Staged);
     }
 
     // ── Diffs ─────────────────────────────────────────────────────────
@@ -579,7 +579,7 @@ public class RepositoryTests
         using var repo = RepoWithCommit();
         repo.Write("hello.txt", "hello world\n");
         using var git = await repo.OpenAsync();
-        var diff = await git.DiffFileAsync("hello.txt", DiffArea.Unstaged);
+        var diff = await git.DiffFileAsync("hello.txt", DiffArea.Unstaged, TestContext.Current.CancellationToken);
         Assert.Equal("hello.txt", diff.Path.ToString());
         var lines = Assert.Single(diff.Hunks).Lines;
         Assert.Contains(lines, l => l.Kind == DiffLineKind.Deletion);
@@ -593,7 +593,7 @@ public class RepositoryTests
         repo.Write("hello.txt", "staged change\n");
         repo.Raw("add", "hello.txt");
         using var git = await repo.OpenAsync();
-        var diff = await git.DiffFileAsync("hello.txt", DiffArea.Staged);
+        var diff = await git.DiffFileAsync("hello.txt", DiffArea.Staged, TestContext.Current.CancellationToken);
         Assert.Equal("hello.txt", diff.Path.ToString());
         Assert.NotEmpty(diff.Hunks);
     }
@@ -606,8 +606,8 @@ public class RepositoryTests
         repo.Raw("add", "hello.txt");
         repo.Write("hello.txt", "unstaged version");
         using var git = await repo.OpenAsync();
-        var staged = await git.DiffFileAsync("hello.txt", DiffArea.Staged);
-        var unstaged = await git.DiffFileAsync("hello.txt", DiffArea.Unstaged);
+        var staged = await git.DiffFileAsync("hello.txt", DiffArea.Staged, TestContext.Current.CancellationToken);
+        var unstaged = await git.DiffFileAsync("hello.txt", DiffArea.Unstaged, TestContext.Current.CancellationToken);
         static List<string> Adds(FileDiff d) => d.Hunks[0].Lines.Where(l => l.Kind == DiffLineKind.Addition).Select(l => l.Text).ToList();
         Assert.Equal(["staged version"], Adds(staged));
         Assert.Equal(["unstaged version"], Adds(unstaged));
@@ -618,7 +618,7 @@ public class RepositoryTests
     {
         using var repo = RepoWithCommit();
         using var git = await repo.OpenAsync();
-        Assert.Empty((await git.DiffFileAsync("hello.txt", DiffArea.Unstaged)).Hunks);
+        Assert.Empty((await git.DiffFileAsync("hello.txt", DiffArea.Unstaged, TestContext.Current.CancellationToken)).Hunks);
     }
 
     [Fact]
@@ -628,7 +628,7 @@ public class RepositoryTests
         repo.CommitFile("multi.txt", "line1\nline2\nline3\n", "add multi");
         repo.Write("multi.txt", "line1\nchanged\nline3\n");
         using var git = await repo.OpenAsync();
-        var lines = (await git.DiffFileAsync("multi.txt", DiffArea.Unstaged)).Hunks[0].Lines;
+        var lines = (await git.DiffFileAsync("multi.txt", DiffArea.Unstaged, TestContext.Current.CancellationToken)).Hunks[0].Lines;
         var del = lines.First(l => l.Kind == DiffLineKind.Deletion);
         Assert.Equal((2, "line2"), (del.OldLine, del.Text));
         var add = lines.First(l => l.Kind == DiffLineKind.Addition);
@@ -641,7 +641,7 @@ public class RepositoryTests
         using var repo = RepoWithCommit();
         repo.Write("new dir/new file.txt", "a\nb\n");
         using var git = await repo.OpenAsync();
-        var diff = await git.DiffFileAsync("new dir/new file.txt", DiffArea.Unstaged);
+        var diff = await git.DiffFileAsync("new dir/new file.txt", DiffArea.Unstaged, TestContext.Current.CancellationToken);
         Assert.Equal(DiffChange.Added, diff.Change);
         Assert.Equal("new dir/new file.txt", diff.Path.ToString());
         Assert.Equal(["a", "b"], diff.Hunks.Single().Lines.Select(l => l.Text));
@@ -656,7 +656,7 @@ public class RepositoryTests
         repo.Raw("config", "diff.upper.command", "false");
         repo.Write("hello.txt", "changed\n");
         using var git = await repo.OpenAsync();
-        var diff = await git.DiffFileAsync("hello.txt", DiffArea.Unstaged);
+        var diff = await git.DiffFileAsync("hello.txt", DiffArea.Unstaged, TestContext.Current.CancellationToken);
         Assert.Contains(diff.Hunks.Single().Lines, l => l.Text == "changed");
     }
 }

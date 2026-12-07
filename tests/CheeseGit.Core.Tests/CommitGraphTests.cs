@@ -14,15 +14,15 @@ public class CommitGraphTests
 
         using (var git = await repo.OpenAsync())
         {
-            Assert.True(await git.CommitGraphMissingAsync());
-            await git.WriteCommitGraphAsync();
-            Assert.False(await git.CommitGraphMissingAsync());
+            Assert.True(await git.CommitGraphMissingAsync(TestContext.Current.CancellationToken));
+            await git.WriteCommitGraphAsync(TestContext.Current.CancellationToken);
+            Assert.False(await git.CommitGraphMissingAsync(TestContext.Current.CancellationToken));
         }
         Assert.True(File.Exists(repo.FullPath(".git/objects/info/commit-graph")) || Directory.Exists(repo.FullPath(".git/objects/info/commit-graphs")));
 
         // The worktree's .git is a file; the objects live in the main repository.
-        using var fromWorktree = await GitRepository.OpenAsync(worktree, repo.Git);
-        Assert.False(await fromWorktree.CommitGraphMissingAsync());
+        using var fromWorktree = await GitRepository.OpenAsync(worktree, repo.Git, TestContext.Current.CancellationToken);
+        Assert.False(await fromWorktree.CommitGraphMissingAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -31,7 +31,7 @@ public class CommitGraphTests
         using var repo = TempRepo.WithCommits(2);
         repo.Raw("commit-graph", "write", "--reachable", "--split");
         using var git = await repo.OpenAsync();
-        Assert.False(await git.CommitGraphMissingAsync());
+        Assert.False(await git.CommitGraphMissingAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -39,11 +39,11 @@ public class CommitGraphTests
     {
         using var off = TempRepo.WithCommits(2);
         off.Raw("config", "core.commitGraph", "false");
-        using (var git = await off.OpenAsync()) Assert.False(await git.CommitGraphMissingAsync());
+        using (var git = await off.OpenAsync()) Assert.False(await git.CommitGraphMissingAsync(TestContext.Current.CancellationToken));
 
         using var source = TempRepo.WithCommits(3);
         using var shallow = TempRepo.EmptyDirectory();
         shallow.Raw("clone", "-q", "--depth", "1", new Uri(source.Path).AbsoluteUri, shallow.Path);
-        using (var git = await shallow.OpenAsync()) Assert.False(await git.CommitGraphMissingAsync());
+        using (var git = await shallow.OpenAsync()) Assert.False(await git.CommitGraphMissingAsync(TestContext.Current.CancellationToken));
     }
 }

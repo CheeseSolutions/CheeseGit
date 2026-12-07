@@ -33,7 +33,7 @@ public class RemoteBranchAndUndoTests
         local.Raw("fetch", "-q", "origin");
 
         using var git = await local.OpenAsync();
-        var branches = await git.ListRemoteBranchesAsync();
+        var branches = await git.ListRemoteBranchesAsync(TestContext.Current.CancellationToken);
         Assert.Equal(["feature/remote-only-a", "feature/remote-only-b"], branches.Select(b => b.Name).Order(StringComparer.Ordinal));
         Assert.All(branches, b =>
         {
@@ -48,7 +48,7 @@ public class RemoteBranchAndUndoTests
     {
         using var local = RepositoryTests.RepoWithCommit();
         using var git = await local.OpenAsync();
-        Assert.Empty(await git.ListRemoteBranchesAsync());
+        Assert.Empty(await git.ListRemoteBranchesAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -60,12 +60,12 @@ public class RemoteBranchAndUndoTests
         local.Raw("fetch", "-q", "origin");
 
         using var git = await local.OpenAsync();
-        Assert.Contains(await git.ListRemoteBranchesAsync(), b => b.Name == "feature/remote-checkout");
+        Assert.Contains(await git.ListRemoteBranchesAsync(TestContext.Current.CancellationToken), b => b.Name == "feature/remote-checkout");
 
-        await git.SwitchBranchAsync("feature/remote-checkout");
-        Assert.Equal("feature/remote-checkout", (await git.ListBranchesAsync()).Single(b => b.IsCurrent).Name);
-        Assert.Equal("origin/feature/remote-checkout", (await git.ListBranchesAsync()).Single(b => b.IsCurrent).Upstream);
-        Assert.DoesNotContain(await git.ListRemoteBranchesAsync(), b => b.Name == "feature/remote-checkout");
+        await git.SwitchBranchAsync("feature/remote-checkout", TestContext.Current.CancellationToken);
+        Assert.Equal("feature/remote-checkout", (await git.ListBranchesAsync(TestContext.Current.CancellationToken)).Single(b => b.IsCurrent).Name);
+        Assert.Equal("origin/feature/remote-checkout", (await git.ListBranchesAsync(TestContext.Current.CancellationToken)).Single(b => b.IsCurrent).Upstream);
+        Assert.DoesNotContain(await git.ListRemoteBranchesAsync(TestContext.Current.CancellationToken), b => b.Name == "feature/remote-checkout");
     }
 
     [Fact]
@@ -81,10 +81,10 @@ public class RemoteBranchAndUndoTests
 
         using var git = await local.OpenAsync();
         // --guess refuses a name that two remotes have.
-        await Assert.ThrowsAnyAsync<GitException>(() => git.SwitchBranchAsync("shared"));
+        await Assert.ThrowsAnyAsync<GitException>(() => git.SwitchBranchAsync("shared", TestContext.Current.CancellationToken));
 
-        await git.CheckoutRemoteBranchAsync("upstream", "shared");
-        var current = (await git.ListBranchesAsync()).Single(b => b.IsCurrent);
+        await git.CheckoutRemoteBranchAsync("upstream", "shared", TestContext.Current.CancellationToken);
+        var current = (await git.ListBranchesAsync(TestContext.Current.CancellationToken)).Single(b => b.IsCurrent);
         Assert.Equal("shared", current.Name);
         Assert.Equal("upstream/shared", current.Upstream);
     }
@@ -98,15 +98,15 @@ public class RemoteBranchAndUndoTests
         var initialSummary = repo.Raw("log", "-1", "--format=%s").Trim();
         repo.Write("hello.txt", "line1 changed\nline2\nline3\nline4\n");
         using var git = await repo.OpenAsync();
-        await git.StageAsync(["hello.txt"]);
-        await git.CommitAsync("feat: update hello", "body line 1\nbody line 2");
+        await git.StageAsync(["hello.txt"], TestContext.Current.CancellationToken);
+        await git.CommitAsync("feat: update hello", "body line 1\nbody line 2", ct: TestContext.Current.CancellationToken);
 
-        Assert.Equal(new RestoredCommitMessage("feat: update hello", "body line 1\nbody line 2"), await git.UndoLastCommitAsync());
+        Assert.Equal(new RestoredCommitMessage("feat: update hello", "body line 1\nbody line 2"), await git.UndoLastCommitAsync(TestContext.Current.CancellationToken));
 
-        var status = await git.StatusAsync();
+        var status = await git.StatusAsync(TestContext.Current.CancellationToken);
         Assert.Empty(status.Unstaged);
         Assert.Contains(status.Staged, c => c.Path == "hello.txt");
-        Assert.Equal(initialSummary, (await git.CommitLogAsync(1))[0].Summary);
+        Assert.Equal(initialSummary, (await git.CommitLogAsync(1, TestContext.Current.CancellationToken))[0].Summary);
     }
 
     [Fact]
@@ -116,12 +116,12 @@ public class RemoteBranchAndUndoTests
         using var repo = PublishedRepo(bare);
         repo.Write("hello.txt", "line1\nline2\nline3 changed\nline4\n");
         using var git = await repo.OpenAsync();
-        await git.StageAsync(["hello.txt"]);
-        await git.CommitAsync("feat: pushed commit");
+        await git.StageAsync(["hello.txt"], TestContext.Current.CancellationToken);
+        await git.CommitAsync("feat: pushed commit", ct: TestContext.Current.CancellationToken);
         repo.Raw("push", "-q", "origin", repo.CurrentBranch());
 
         var head = repo.Head();
-        var e = await Assert.ThrowsAsync<GitOperationException>(() => git.UndoLastCommitAsync());
+        var e = await Assert.ThrowsAsync<GitOperationException>(() => git.UndoLastCommitAsync(TestContext.Current.CancellationToken));
         Assert.Equal(GitErrorCode.AlreadyPushed, e.Code);
         Assert.Equal(head, repo.Head());
     }
@@ -132,9 +132,9 @@ public class RemoteBranchAndUndoTests
         using var repo = RepositoryTests.RepoWithCommit();
         repo.Write("hello.txt", "local change only\n");
         using var git = await repo.OpenAsync();
-        await git.StageAsync(["hello.txt"]);
-        await git.CommitAsync("feat: local only");
-        Assert.Equal(new RestoredCommitMessage("feat: local only", ""), await git.UndoLastCommitAsync());
+        await git.StageAsync(["hello.txt"], TestContext.Current.CancellationToken);
+        await git.CommitAsync("feat: local only", ct: TestContext.Current.CancellationToken);
+        Assert.Equal(new RestoredCommitMessage("feat: local only", ""), await git.UndoLastCommitAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -144,9 +144,9 @@ public class RemoteBranchAndUndoTests
         using var repo = PublishedRepo(bare);
         repo.Write("hello.txt", "unpushed local commit\n");
         using var git = await repo.OpenAsync();
-        await git.StageAsync(["hello.txt"]);
-        await git.CommitAsync("feat: local ahead");
-        Assert.Equal("feat: local ahead", (await git.UndoLastCommitAsync()).Summary);
+        await git.StageAsync(["hello.txt"], TestContext.Current.CancellationToken);
+        await git.CommitAsync("feat: local ahead", ct: TestContext.Current.CancellationToken);
+        Assert.Equal("feat: local ahead", (await git.UndoLastCommitAsync(TestContext.Current.CancellationToken)).Summary);
     }
 
     [Fact]
@@ -155,20 +155,20 @@ public class RemoteBranchAndUndoTests
         using var repo = RepositoryTests.RepoWithCommit();
         repo.Write("hello.txt", "line1 changed\nline2\nline3\nline4\n");
         using var git = await repo.OpenAsync();
-        await git.StageAsync(["hello.txt"]);
+        await git.StageAsync(["hello.txt"], TestContext.Current.CancellationToken);
         repo.Write("hello.txt", "line1 changed\nline2\nline3 changed\nline4\n");
 
-        var partial = await git.StatusAsync();
+        var partial = await git.StatusAsync(TestContext.Current.CancellationToken);
         Assert.Contains(partial.Staged, c => c.Path == "hello.txt");
         Assert.Contains(partial.Unstaged, c => c.Path == "hello.txt");
 
-        await git.CommitAsync("feat: partial", "partial body");
-        var afterCommit = await git.StatusAsync();
+        await git.CommitAsync("feat: partial", "partial body", ct: TestContext.Current.CancellationToken);
+        var afterCommit = await git.StatusAsync(TestContext.Current.CancellationToken);
         Assert.Empty(afterCommit.Staged);
         Assert.Contains(afterCommit.Unstaged, c => c.Path == "hello.txt");
 
-        Assert.Equal(new RestoredCommitMessage("feat: partial", "partial body"), await git.UndoLastCommitAsync());
-        var afterUndo = await git.StatusAsync();
+        Assert.Equal(new RestoredCommitMessage("feat: partial", "partial body"), await git.UndoLastCommitAsync(TestContext.Current.CancellationToken));
+        var afterUndo = await git.StatusAsync(TestContext.Current.CancellationToken);
         Assert.Contains(afterUndo.Staged, c => c.Path == "hello.txt");
         Assert.Contains(afterUndo.Unstaged, c => c.Path == "hello.txt");
     }
@@ -178,10 +178,10 @@ public class RemoteBranchAndUndoTests
     {
         using var repo = RepositoryTests.RepoWithCommit();
         using var git = await repo.OpenAsync();
-        Assert.Equal(GitErrorCode.InitialCommit, (await Assert.ThrowsAsync<GitOperationException>(() => git.UndoLastCommitAsync())).Code);
+        Assert.Equal(GitErrorCode.InitialCommit, (await Assert.ThrowsAsync<GitOperationException>(() => git.UndoLastCommitAsync(TestContext.Current.CancellationToken))).Code);
 
         repo.CommitFile("hello.txt", "two", "second");
-        await git.CheckoutCommitAsync(Oid.ParseHex(repo.Head()));
-        Assert.Equal(GitErrorCode.DetachedHead, (await Assert.ThrowsAsync<GitOperationException>(() => git.UndoLastCommitAsync())).Code);
+        await git.CheckoutCommitAsync(Oid.ParseHex(repo.Head()), TestContext.Current.CancellationToken);
+        Assert.Equal(GitErrorCode.DetachedHead, (await Assert.ThrowsAsync<GitOperationException>(() => git.UndoLastCommitAsync(TestContext.Current.CancellationToken))).Code);
     }
 }

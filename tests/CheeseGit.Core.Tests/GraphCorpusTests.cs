@@ -17,11 +17,11 @@ public class GraphCorpusTests
     public async Task Corpus_history_validates_and_shows_every_reachable_commit(string name)
     {
         using var dir = TempRepo.EmptyDirectory();
-        var fixture = await GraphCorpus.CreateAsync(GraphCorpus.Cases.Single(c => c.Name == name), dir.Path);
-        var view = await fixture.LoadViewAsync(dir.Git);
+        var fixture = await GraphCorpus.CreateAsync(GraphCorpus.Cases.Single(c => c.Name == name), dir.Path, TestContext.Current.CancellationToken);
+        var view = await fixture.LoadViewAsync(dir.Git, TestContext.Current.CancellationToken);
 
         Assert.Null(LayoutValidator.Validate(view.Dag, view.Layout));
-        var count = await dir.Git.RunCheckedAsync("count", fixture.Path, ["rev-list", "--count", .. view.VisibleBranches, "HEAD", "--"]);
+        var count = await dir.Git.RunCheckedAsync("count", fixture.Path, ["rev-list", "--count", .. view.VisibleBranches, "HEAD", "--"], ct: TestContext.Current.CancellationToken);
         Assert.Equal(int.Parse(count.StdoutText.Trim()), view.Count);
 
         // The main branch's first-parent chain sits in lane 0.

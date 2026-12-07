@@ -51,7 +51,7 @@ public class MergeRevertTests
         repo.CommitFile("feature.txt", "feature content", "feature commit");
         repo.Raw("switch", "-q", "-");
         using var git = await repo.OpenAsync();
-        Assert.Equal(new MergeResult.Success(1), await git.MergeAsync("feature"));
+        Assert.Equal(new MergeResult.Success(1), await git.MergeAsync("feature", TestContext.Current.CancellationToken));
         Assert.True(repo.Exists("feature.txt"));
     }
 
@@ -65,7 +65,7 @@ public class MergeRevertTests
         repo.Raw("switch", "-q", "-");
         repo.CommitFile("main.txt", "main work", "main commit");
         using var git = await repo.OpenAsync();
-        Assert.IsType<MergeResult.Success>(await git.MergeAsync("feature"));
+        Assert.IsType<MergeResult.Success>(await git.MergeAsync("feature", TestContext.Current.CancellationToken));
         Assert.True(repo.Exists("feature.txt"));
         Assert.True(repo.Exists("main.txt"));
         Assert.Equal(2, repo.Raw("rev-list", "--parents", "-n", "1", "HEAD").Split(' ').Length - 1);
@@ -92,7 +92,7 @@ public class MergeRevertTests
         repo.Raw("branch", "-q", "-D", "feature");
         using var git = await repo.OpenAsync();
         Assert.Equal("origin/feature", (await MergeExpectingConflict(git, "origin/feature")).IncomingBranch);
-        Assert.Equal("origin/feature", (await git.OperationStateAsync()).Incoming);
+        Assert.Equal("origin/feature", (await git.OperationStateAsync(TestContext.Current.CancellationToken)).Incoming);
     }
 
     [Fact]
@@ -101,7 +101,7 @@ public class MergeRevertTests
         using var repo = ConflictingBranches("shared.txt");
         using var git = await repo.OpenAsync();
         await MergeExpectingConflict(git);
-        await git.MergeAbortAsync();
+        await git.MergeAbortAsync(TestContext.Current.CancellationToken);
         Assert.Equal("main version\n", repo.ReadNormalized("shared.txt"));
         Assert.False(InProgress(repo, "MERGE_HEAD"));
     }
@@ -111,7 +111,7 @@ public class MergeRevertTests
     {
         using var repo = TempRepo.WithCommit();
         using var git = await repo.OpenAsync();
-        var e = await Assert.ThrowsAsync<GitOperationException>(() => git.MergeAbortAsync());
+        var e = await Assert.ThrowsAsync<GitOperationException>(() => git.MergeAbortAsync(TestContext.Current.CancellationToken));
         Assert.Equal(GitErrorCode.NotInProgress, e.Code);
     }
 
@@ -120,7 +120,7 @@ public class MergeRevertTests
     {
         using var repo = TempRepo.WithCommit();
         using var git = await repo.OpenAsync();
-        var e = await Assert.ThrowsAsync<GitOperationException>(() => git.MergeAsync("does-not-exist"));
+        var e = await Assert.ThrowsAsync<GitOperationException>(() => git.MergeAsync("does-not-exist", TestContext.Current.CancellationToken));
         Assert.Equal(GitErrorCode.NotFound, e.Code);
     }
 
@@ -130,9 +130,9 @@ public class MergeRevertTests
         using var repo = ConflictingBranches();
         using var git = await repo.OpenAsync();
         await MergeExpectingConflict(git);
-        await git.ResolveConflictAsync("file.txt", ConflictResolution.AcceptCurrent);
+        await git.ResolveConflictAsync("file.txt", ConflictResolution.AcceptCurrent, TestContext.Current.CancellationToken);
         Assert.Equal("main version\n", repo.ReadNormalized("file.txt"));
-        Assert.Empty(await git.ConflictedFilesAsync());
+        Assert.Empty(await git.ConflictedFilesAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -141,9 +141,9 @@ public class MergeRevertTests
         using var repo = ConflictingBranches();
         using var git = await repo.OpenAsync();
         await MergeExpectingConflict(git);
-        await git.ResolveConflictAsync("file.txt", ConflictResolution.AcceptIncoming);
+        await git.ResolveConflictAsync("file.txt", ConflictResolution.AcceptIncoming, TestContext.Current.CancellationToken);
         Assert.Equal("feature version\n", repo.ReadNormalized("file.txt"));
-        Assert.Empty(await git.ConflictedFilesAsync());
+        Assert.Empty(await git.ConflictedFilesAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -152,10 +152,10 @@ public class MergeRevertTests
         using var repo = ConflictingBranches();
         using var git = await repo.OpenAsync();
         await MergeExpectingConflict(git);
-        await git.ResolveConflictAsync("file.txt", ConflictResolution.AcceptBoth);
+        await git.ResolveConflictAsync("file.txt", ConflictResolution.AcceptBoth, TestContext.Current.CancellationToken);
         var content = repo.ReadNormalized("file.txt");
         Assert.Equal("main version\nfeature version\n", content);
-        Assert.Empty(await git.ConflictedFilesAsync());
+        Assert.Empty(await git.ConflictedFilesAsync(TestContext.Current.CancellationToken));
     }
 
     // The old app stripped markers from the working-tree file, which broke
@@ -170,7 +170,7 @@ public class MergeRevertTests
         using var git = await repo.OpenAsync();
         await MergeExpectingConflict(git);
         Assert.Contains("|||||||", repo.Read("file.txt"));
-        await git.ResolveConflictAsync("file.txt", ConflictResolution.AcceptBoth);
+        await git.ResolveConflictAsync("file.txt", ConflictResolution.AcceptBoth, TestContext.Current.CancellationToken);
         Assert.Equal("main version\nfeature version\n", repo.ReadNormalized("file.txt"));
     }
 
@@ -183,7 +183,7 @@ public class MergeRevertTests
             "core.autocrlf", "false", "core.eol", "lf");
         using var git = await repo.OpenAsync();
         await MergeExpectingConflict(git);
-        await git.ResolveConflictAsync("file.txt", ConflictResolution.AcceptBoth);
+        await git.ResolveConflictAsync("file.txt", ConflictResolution.AcceptBoth, TestContext.Current.CancellationToken);
         Assert.Equal("a\r\nours\r\ntheirs\r\nz\r\n", repo.Read("file.txt"));
         Assert.Equal("a\r\nours\r\ntheirs\r\nz\r\n", repo.Raw("cat-file", "blob", ":file.txt"));
     }
@@ -200,10 +200,10 @@ public class MergeRevertTests
         repo.CommitFile("file.txt", "changed\n", "change");
         using var git = await repo.OpenAsync();
         await MergeExpectingConflict(git);
-        await git.ResolveConflictAsync("file.txt", ConflictResolution.AcceptIncoming);
+        await git.ResolveConflictAsync("file.txt", ConflictResolution.AcceptIncoming, TestContext.Current.CancellationToken);
         Assert.False(repo.Exists("file.txt"));
-        Assert.Empty(await git.ConflictedFilesAsync());
-        await git.MergeContinueAsync("merge");
+        Assert.Empty(await git.ConflictedFilesAsync(TestContext.Current.CancellationToken));
+        await git.MergeContinueAsync("merge", TestContext.Current.CancellationToken);
         Assert.Empty(repo.Raw("ls-files", "file.txt"));
     }
 
@@ -213,8 +213,8 @@ public class MergeRevertTests
         using var repo = ConflictingBranches();
         using var git = await repo.OpenAsync();
         await MergeExpectingConflict(git);
-        Assert.Empty(await git.DiffStatsAsync(DiffArea.Staged));
-        Assert.Equal("file.txt", Assert.Single(await git.DiffStatsAsync(DiffArea.Unstaged)).Path.ToString());
+        Assert.Empty(await git.DiffStatsAsync(DiffArea.Staged, ct: TestContext.Current.CancellationToken));
+        Assert.Equal("file.txt", Assert.Single(await git.DiffStatsAsync(DiffArea.Unstaged, ct: TestContext.Current.CancellationToken)).Path.ToString());
     }
 
     [Fact]
@@ -222,7 +222,7 @@ public class MergeRevertTests
     {
         using var repo = TempRepo.WithCommit();
         using var git = await repo.OpenAsync();
-        var info = await git.MergeConflictsAsync();
+        var info = await git.MergeConflictsAsync(TestContext.Current.CancellationToken);
         Assert.Empty(info.ConflictedFiles);
         Assert.Equal("", info.IncomingBranch);
     }
@@ -233,10 +233,10 @@ public class MergeRevertTests
         using var repo = ConflictingBranches();
         using var git = await repo.OpenAsync();
         await MergeExpectingConflict(git);
-        await git.ResolveConflictAsync("file.txt", ConflictResolution.AcceptCurrent);
-        Assert.Equal(1, await git.MergeContinueAsync("Merge branch 'feature'"));
+        await git.ResolveConflictAsync("file.txt", ConflictResolution.AcceptCurrent, TestContext.Current.CancellationToken);
+        Assert.Equal(1, await git.MergeContinueAsync("Merge branch 'feature'", TestContext.Current.CancellationToken));
         Assert.False(InProgress(repo, "MERGE_HEAD"));
-        var status = await git.StatusAsync();
+        var status = await git.StatusAsync(TestContext.Current.CancellationToken);
         Assert.Empty(status.Staged);
         Assert.Empty(status.Unstaged);
         Assert.Equal("Merge branch 'feature'", git.GetCommit(Oid.ParseHex(repo.Head()))!.Summary);
@@ -248,8 +248,8 @@ public class MergeRevertTests
         using var repo = ConflictingBranches();
         using var git = await repo.OpenAsync();
         await MergeExpectingConflict(git);
-        await Assert.ThrowsAsync<GitCommandException>(() => git.MergeContinueAsync("merge"));
-        Assert.Equal(OperationKind.Merge, (await git.OperationStateAsync()).Kind);
+        await Assert.ThrowsAsync<GitCommandException>(() => git.MergeContinueAsync("merge", TestContext.Current.CancellationToken));
+        Assert.Equal(OperationKind.Merge, (await git.OperationStateAsync(TestContext.Current.CancellationToken)).Kind);
     }
 
     [Fact]
@@ -258,7 +258,7 @@ public class MergeRevertTests
         using var repo = TempRepo.WithCommit();
         repo.Raw("branch", "feature");
         using var git = await repo.OpenAsync();
-        Assert.IsType<MergeResult.AlreadyUpToDate>(await git.MergeAsync("feature"));
+        Assert.IsType<MergeResult.AlreadyUpToDate>(await git.MergeAsync("feature", TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -272,7 +272,7 @@ public class MergeRevertTests
         repo.Raw("switch", "-q", "-");
         using var git = await repo.OpenAsync();
         // Two whether this fast-forwards or merge.ff=false makes a merge commit.
-        Assert.Equal(new MergeResult.Success(2), await git.MergeAsync("feature"));
+        Assert.Equal(new MergeResult.Success(2), await git.MergeAsync("feature", TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -280,7 +280,7 @@ public class MergeRevertTests
     {
         using var repo = TempRepo.WithCommit();
         using var git = await repo.OpenAsync();
-        Assert.Equal(OperationState.None, await git.OperationStateAsync());
+        Assert.Equal(OperationState.None, await git.OperationStateAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -289,7 +289,7 @@ public class MergeRevertTests
         using var repo = ConflictingBranches();
         using var git = await repo.OpenAsync();
         await MergeExpectingConflict(git);
-        Assert.Equal(new OperationState(OperationKind.Merge, "feature", 1), await git.OperationStateAsync());
+        Assert.Equal(new OperationState(OperationKind.Merge, "feature", 1), await git.OperationStateAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -298,8 +298,8 @@ public class MergeRevertTests
         using var repo = ConflictingBranches();
         using var git = await repo.OpenAsync();
         await MergeExpectingConflict(git);
-        await git.MergeAbortAsync();
-        Assert.Equal(OperationState.None, await git.OperationStateAsync());
+        await git.MergeAbortAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(OperationState.None, await git.OperationStateAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -317,10 +317,10 @@ public class MergeRevertTests
         using var git = await repo.OpenAsync();
         Assert.Equal(2, (await MergeExpectingConflict(git)).ConflictedFiles.Count);
 
-        await git.ResolveConflictAsync("file1.txt", ConflictResolution.AcceptCurrent);
-        Assert.Equal([(GitPath)"file2.txt"], await git.ConflictedFilesAsync());
-        await git.ResolveConflictAsync("file2.txt", ConflictResolution.AcceptIncoming);
-        await git.MergeContinueAsync("Merge with mixed strategies");
+        await git.ResolveConflictAsync("file1.txt", ConflictResolution.AcceptCurrent, TestContext.Current.CancellationToken);
+        Assert.Equal([(GitPath)"file2.txt"], await git.ConflictedFilesAsync(TestContext.Current.CancellationToken));
+        await git.ResolveConflictAsync("file2.txt", ConflictResolution.AcceptIncoming, TestContext.Current.CancellationToken);
+        await git.MergeContinueAsync("Merge with mixed strategies", TestContext.Current.CancellationToken);
 
         Assert.Equal("main1-modified", repo.Read("file1.txt"));
         Assert.Equal("feature2", repo.Read("file2.txt"));
@@ -333,13 +333,13 @@ public class MergeRevertTests
         using var repo = ConflictingBranches();
         using var git = await repo.OpenAsync();
         await MergeExpectingConflict(git);
-        Assert.Equal([new FileConflictInfo("file.txt", 1)], await git.ConflictCountsAsync());
+        Assert.Equal([new FileConflictInfo("file.txt", 1)], await git.ConflictCountsAsync(TestContext.Current.CancellationToken));
 
         repo.Write("file.txt", "externally resolved content");
         repo.Raw("add", "file.txt");
-        Assert.Empty(await git.ConflictCountsAsync());
+        Assert.Empty(await git.ConflictCountsAsync(TestContext.Current.CancellationToken));
 
-        await git.MergeContinueAsync("Merge with external resolution");
+        await git.MergeContinueAsync("Merge with external resolution", TestContext.Current.CancellationToken);
         Assert.False(InProgress(repo, "MERGE_HEAD"));
     }
 
@@ -352,7 +352,7 @@ public class MergeRevertTests
         repo.CommitFile("file.txt", "initial content\n", "initial commit");
         var hash = repo.CommitFile("file.txt", "modified content\n", "second commit");
         using var git = await repo.OpenAsync();
-        Assert.IsType<RevertResult.Success>(await git.RevertAsync(Oid.ParseHex(hash)));
+        Assert.IsType<RevertResult.Success>(await git.RevertAsync(Oid.ParseHex(hash), TestContext.Current.CancellationToken));
         Assert.Equal("initial content\n", repo.ReadNormalized("file.txt"));
         Assert.StartsWith("Revert \"second commit\"", git.GetCommit(Oid.ParseHex(repo.Head()))!.Summary);
     }
@@ -362,7 +362,7 @@ public class MergeRevertTests
     {
         using var repo = ConflictingRevert(out var hash);
         using var git = await repo.OpenAsync();
-        var info = Assert.IsType<RevertResult.Conflict>(await git.RevertAsync(hash)).Info;
+        var info = Assert.IsType<RevertResult.Conflict>(await git.RevertAsync(hash, TestContext.Current.CancellationToken)).Info;
         Assert.Equal([(GitPath)"file.txt"], info.ConflictedFiles);
         Assert.True(InProgress(repo, "REVERT_HEAD"));
     }
@@ -372,8 +372,8 @@ public class MergeRevertTests
     {
         using var repo = ConflictingRevert(out var hash);
         using var git = await repo.OpenAsync();
-        Assert.IsType<RevertResult.Conflict>(await git.RevertAsync(hash));
-        await git.RevertAbortAsync();
+        Assert.IsType<RevertResult.Conflict>(await git.RevertAsync(hash, TestContext.Current.CancellationToken));
+        await git.RevertAbortAsync(TestContext.Current.CancellationToken);
         Assert.False(InProgress(repo, "REVERT_HEAD"));
         Assert.Equal("line1\ndifferent_line2\nline3\n", repo.ReadNormalized("file.txt"));
     }
@@ -387,12 +387,12 @@ public class MergeRevertTests
         using var repo = ConflictingRevert(out var hash);
         var before = repo.Head();
         using var git = await repo.OpenAsync();
-        Assert.IsType<RevertResult.Conflict>(await git.RevertAsync(hash));
-        await git.ResolveConflictAsync("file.txt", resolution);
+        Assert.IsType<RevertResult.Conflict>(await git.RevertAsync(hash, TestContext.Current.CancellationToken));
+        await git.ResolveConflictAsync("file.txt", resolution, TestContext.Current.CancellationToken);
         Assert.Equal(expected, repo.ReadNormalized("file.txt"));
-        await git.RevertContinueAsync();
+        await git.RevertContinueAsync(ct: TestContext.Current.CancellationToken);
         Assert.False(InProgress(repo, "REVERT_HEAD"));
-        Assert.Equal(OperationState.None, await git.OperationStateAsync());
+        Assert.Equal(OperationState.None, await git.OperationStateAsync(TestContext.Current.CancellationToken));
         // Keeping the current version leaves nothing to commit: the revert is skipped.
         Assert.Equal(resolution == ConflictResolution.AcceptCurrent, repo.Head() == before);
     }
@@ -402,11 +402,11 @@ public class MergeRevertTests
     {
         using var repo = ConflictingRevert(out var hash);
         using var git = await repo.OpenAsync();
-        Assert.IsType<RevertResult.Conflict>(await git.RevertAsync(hash));
-        var info = await git.MergeConflictsAsync();
+        Assert.IsType<RevertResult.Conflict>(await git.RevertAsync(hash, TestContext.Current.CancellationToken));
+        var info = await git.MergeConflictsAsync(TestContext.Current.CancellationToken);
         Assert.Equal([(GitPath)"file.txt"], info.ConflictedFiles);
-        Assert.Equal(new OperationState(OperationKind.Revert, hash.ToShortHex(), 1), await git.OperationStateAsync());
-        await git.RevertAbortAsync();
+        Assert.Equal(new OperationState(OperationKind.Revert, hash.ToShortHex(), 1), await git.OperationStateAsync(TestContext.Current.CancellationToken));
+        await git.RevertAbortAsync(TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -416,7 +416,7 @@ public class MergeRevertTests
         repo.CommitFile("file.txt", "content\n", "initial commit");
         var hash = repo.CommitFile("added.txt", "new file\n", "add new file");
         using var git = await repo.OpenAsync();
-        Assert.IsType<RevertResult.Success>(await git.RevertAsync(Oid.ParseHex(hash)));
+        Assert.IsType<RevertResult.Success>(await git.RevertAsync(Oid.ParseHex(hash), TestContext.Current.CancellationToken));
         Assert.False(repo.Exists("added.txt"));
     }
 
@@ -432,7 +432,7 @@ public class MergeRevertTests
         repo.Raw("merge", "-q", "--no-ff", "--no-edit", "feature");
         Assert.True(repo.Exists("feature.txt"));
         using var git = await repo.OpenAsync();
-        Assert.IsType<RevertResult.Success>(await git.RevertAsync(Oid.ParseHex(repo.Head())));
+        Assert.IsType<RevertResult.Success>(await git.RevertAsync(Oid.ParseHex(repo.Head()), TestContext.Current.CancellationToken));
         Assert.False(repo.Exists("feature.txt"));
     }
 
@@ -441,7 +441,7 @@ public class MergeRevertTests
     {
         using var repo = TempRepo.WithCommit();
         using var git = await repo.OpenAsync();
-        var e = await Assert.ThrowsAsync<GitOperationException>(() => git.RevertAsync(Oid.ParseHex(new string('1', 40))));
+        var e = await Assert.ThrowsAsync<GitOperationException>(() => git.RevertAsync(Oid.ParseHex(new string('1', 40)), TestContext.Current.CancellationToken));
         Assert.Equal(GitErrorCode.NotFound, e.Code);
     }
 }

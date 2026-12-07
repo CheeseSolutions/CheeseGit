@@ -27,7 +27,7 @@ public class AskpassTests
         server.Configure(git);
 
         // credential.helper= : no helper of the user's may answer first.
-        var result = await git.RunAsync(repo.Path, ["-c", "credential.helper=", "credential", "fill"], stdin: CredentialQuery);
+        var result = await git.RunAsync(repo.Path, ["-c", "credential.helper=", "credential", "fill"], stdin: CredentialQuery, ct: TestContext.Current.CancellationToken);
         Assert.Equal(0, result.ExitCode);
         Assert.Contains("username=alice\n", result.StdoutText);
         Assert.Contains("password=s3cret ü\n", result.StdoutText);
@@ -44,7 +44,7 @@ public class AskpassTests
         var git = new GitRunner();
         server.Configure(git);
 
-        var result = await git.RunAsync(repo.Path, ["-c", "credential.helper=", "credential", "fill"], stdin: CredentialQuery);
+        var result = await git.RunAsync(repo.Path, ["-c", "credential.helper=", "credential", "fill"], stdin: CredentialQuery, ct: TestContext.Current.CancellationToken);
         Assert.NotEqual(0, result.ExitCode);
         Assert.DoesNotContain("password=", result.StdoutText);
     }
@@ -58,7 +58,7 @@ public class AskpassTests
             called = true;
             return Task.FromResult<string?>("secret");
         });
-        Assert.Null(await Askpass.AskAsync(server.SocketPath, "not-the-token", new AskpassRequest("Password: ", AskpassKind.Secret)));
+        Assert.Null(await Askpass.AskAsync(server.SocketPath, "not-the-token", new AskpassRequest("Password: ", AskpassKind.Secret), TestContext.Current.CancellationToken));
         Assert.False(called);
     }
 
@@ -93,7 +93,7 @@ public class AskpassTests
         using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(500));
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
             Askpass.AskAsync(server.SocketPath, server.Environment[Askpass.TokenVariable], new AskpassRequest("Password: ", AskpassKind.Secret), cts.Token));
-        await withdrawn.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await withdrawn.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
     }
 
     [Fact]

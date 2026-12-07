@@ -76,14 +76,14 @@ public class DiffGapsTests
         repo.Write("f.txt", v3);
         using var git = await repo.OpenAsync();
 
-        await AssertFills(git, await git.DiffFileAsync("f.txt", DiffArea.Staged), v1, v2);
-        await AssertFills(git, await git.DiffFileAsync("f.txt", DiffArea.Unstaged), v2, v3);
+        await AssertFills(git, await git.DiffFileAsync("f.txt", DiffArea.Staged, TestContext.Current.CancellationToken), v1, v2);
+        await AssertFills(git, await git.DiffFileAsync("f.txt", DiffArea.Unstaged, TestContext.Current.CancellationToken), v2, v3);
 
         repo.Raw("commit", "-qm", "v2");
-        await AssertFills(git, await git.DiffCommitFileAsync(Git.Oid.ParseHex(repo.Head()), "f.txt"), v1, v2);
+        await AssertFills(git, await git.DiffCommitFileAsync(Git.Oid.ParseHex(repo.Head()), "f.txt", TestContext.Current.CancellationToken), v1, v2);
 
         repo.Raw("stash");
-        await AssertFills(git, await git.DiffStashFileAsync(0, "f.txt"), v2, v3);
+        await AssertFills(git, await git.DiffStashFileAsync(0, "f.txt", TestContext.Current.CancellationToken), v2, v3);
     }
 
     [Theory]
@@ -100,7 +100,7 @@ public class DiffGapsTests
         repo.Write("f.txt", v2);
         using var git = await repo.OpenAsync();
 
-        var diff = await git.DiffFileAsync("f.txt", DiffArea.Unstaged);
+        var diff = await git.DiffFileAsync("f.txt", DiffArea.Unstaged, TestContext.Current.CancellationToken);
         await AssertFills(git, diff, v1, v2);
         var gaps = DiffGaps.Compute(diff, 30);
         Assert.Equal([1], gaps.Select(g => g.Before)); // Only between the two hunks.
@@ -118,7 +118,7 @@ public class DiffGapsTests
         repo.Write("f.txt", v2);
         using var git = await repo.OpenAsync();
 
-        var diff = await git.DiffFileAsync("f.txt", DiffArea.Unstaged);
+        var diff = await git.DiffFileAsync("f.txt", DiffArea.Unstaged, TestContext.Current.CancellationToken);
         Assert.All(diff.Hunks, h => Assert.Equal(0, h.OldCount));
         await AssertFills(git, diff, v1, v2);
     }
@@ -134,8 +134,8 @@ public class DiffGapsTests
         repo.Write("f.txt", v2);
         using var git = await repo.OpenAsync();
 
-        var diff = await git.DiffFileAsync("f.txt", DiffArea.Unstaged);
-        var context = await git.ReadContextAsync(diff);
+        var diff = await git.DiffFileAsync("f.txt", DiffArea.Unstaged, TestContext.Current.CancellationToken);
+        var context = await git.ReadContextAsync(diff, TestContext.Current.CancellationToken);
         Assert.True(context!.LastLineHasNoNewline);
         Assert.Equal("end"u8.ToArray(), context.Lines[^1]);
         await AssertFills(git, diff, v1, v2);
@@ -159,10 +159,10 @@ public class DiffGapsTests
         repo.Raw("-C", "sub", "pull", "-q");
         using var git = await repo.OpenAsync();
 
-        Assert.Null(await git.ReadContextAsync(await git.DiffFileAsync("bin.dat", DiffArea.Unstaged)));
-        Assert.Null(await git.ReadContextAsync(await git.DiffFileAsync("added2.txt", DiffArea.Staged)));
-        Assert.Null(await git.ReadContextAsync(await git.DiffFileAsync("untracked.txt", DiffArea.Unstaged)));
-        Assert.Null(await git.ReadContextAsync(await git.DiffFileAsync("sub", DiffArea.Unstaged)));
+        Assert.Null(await git.ReadContextAsync(await git.DiffFileAsync("bin.dat", DiffArea.Unstaged, TestContext.Current.CancellationToken), TestContext.Current.CancellationToken));
+        Assert.Null(await git.ReadContextAsync(await git.DiffFileAsync("added2.txt", DiffArea.Staged, TestContext.Current.CancellationToken), TestContext.Current.CancellationToken));
+        Assert.Null(await git.ReadContextAsync(await git.DiffFileAsync("untracked.txt", DiffArea.Unstaged, TestContext.Current.CancellationToken), TestContext.Current.CancellationToken));
+        Assert.Null(await git.ReadContextAsync(await git.DiffFileAsync("sub", DiffArea.Unstaged, TestContext.Current.CancellationToken), TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -174,8 +174,8 @@ public class DiffGapsTests
         repo.Delete("f.txt");
         using var git = await repo.OpenAsync();
 
-        var diff = await git.DiffFileAsync("f.txt", DiffArea.Unstaged);
-        var context = await git.ReadContextAsync(diff);
+        var diff = await git.DiffFileAsync("f.txt", DiffArea.Unstaged, TestContext.Current.CancellationToken);
+        var context = await git.ReadContextAsync(diff, TestContext.Current.CancellationToken);
         Assert.Empty(DiffGaps.Compute(diff, context!.Lines.Count));
     }
 }

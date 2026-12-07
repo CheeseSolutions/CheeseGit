@@ -149,7 +149,7 @@ public class HistoryViewTests
         repo.CommitFile("m.txt", "m", "main work");
         repo.Raw("switch", "-q", "--detach", "other~1");
         using var git = await repo.OpenAsync();
-        var graph = await git.LoadHistoryAsync(new HistoryRequest());
+        var graph = await git.LoadHistoryAsync(new HistoryRequest(), TestContext.Current.CancellationToken);
         var head = Oid.ParseHex(repo.Head());
 
         // Browsing main's history while HEAD sits on a commit only "other" has.
@@ -190,11 +190,11 @@ public class HistoryViewTests
         repo.Raw("switch", "-q", main);
         using var git = await repo.OpenAsync();
 
-        var summaries = await git.CommitSummariesAsync([$"refs/heads/{main}", "refs/heads/side"]);
+        var summaries = await git.CommitSummariesAsync([$"refs/heads/{main}", "refs/heads/side"], TestContext.Current.CancellationToken);
         Assert.Equal(2, summaries.Count);
         var side = summaries.Single(s => s.Oid == Oid.ParseHex(repo.Raw("rev-parse", "side").Trim()));
         Assert.Equal("Größe ändern", side.Summary);
         Assert.Equal("Zoë Ünicode", side.Author);
-        Assert.Empty(await git.CommitSummariesAsync([]));
+        Assert.Empty(await git.CommitSummariesAsync([], TestContext.Current.CancellationToken));
     }
 }

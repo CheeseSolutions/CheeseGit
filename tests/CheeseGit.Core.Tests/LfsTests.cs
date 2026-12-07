@@ -81,20 +81,20 @@ public class LfsTests
         repo.Write("notes.txt", "version 2\noid of the thing\n");
         using var git = await repo.OpenAsync();
 
-        var diff = await git.DiffFileAsync("art.bin", DiffArea.Unstaged);
+        var diff = await git.DiffFileAsync("art.bin", DiffArea.Unstaged, TestContext.Current.CancellationToken);
         Assert.False(diff.IsBinary);
         Assert.True(LfsPointer.IsPointerDiff(diff));
-        Assert.False(LfsPointer.IsPointerDiff(await git.DiffFileAsync("notes.txt", DiffArea.Unstaged)));
+        Assert.False(LfsPointer.IsPointerDiff(await git.DiffFileAsync("notes.txt", DiffArea.Unstaged, TestContext.Current.CancellationToken)));
 
         var oidLine = diff.Hunks[0].Lines.Select((l, i) => (l, i)).First(x => x.l.Kind == DiffLineKind.Addition).i;
-        var error = await Assert.ThrowsAsync<GitOperationException>(() => git.StageLinesAsync(diff, [new LineSelection(0, oidLine)]));
+        var error = await Assert.ThrowsAsync<GitOperationException>(() => git.StageLinesAsync(diff, [new LineSelection(0, oidLine)], TestContext.Current.CancellationToken));
         Assert.Equal(GitErrorCode.Unsupported, error.Code);
-        await Assert.ThrowsAsync<GitOperationException>(() => git.DiscardLinesAsync(diff, [new LineSelection(0, oidLine)], DiffArea.Unstaged));
+        await Assert.ThrowsAsync<GitOperationException>(() => git.DiscardLinesAsync(diff, [new LineSelection(0, oidLine)], DiffArea.Unstaged, TestContext.Current.CancellationToken));
         Assert.Equal(PointerBytes(V1), repo.RawBytes("cat-file", "blob", ":art.bin"));
 
         // With diff.context=0 the unchanged version line is not in the diff.
         repo.Raw("config", "diff.context", "0");
-        Assert.True(LfsPointer.IsPointerDiff(await git.DiffFileAsync("art.bin", DiffArea.Unstaged)));
+        Assert.True(LfsPointer.IsPointerDiff(await git.DiffFileAsync("art.bin", DiffArea.Unstaged, TestContext.Current.CancellationToken)));
     }
 
     [Fact]
@@ -106,9 +106,9 @@ public class LfsTests
         repo.Write("art.bin", PointerBytes(V2));
         using var git = await repo.OpenAsync();
 
-        var diff = await git.DiffFileAsync("art.bin", DiffArea.Unstaged);
-        var old = await git.ReadDiffSideAsync(diff, DiffSide.Old, newFromWorkingTree: true, maxBytes: 0);
-        var @new = await git.ReadDiffSideAsync(diff, DiffSide.New, newFromWorkingTree: true, maxBytes: 1 << 20);
+        var diff = await git.DiffFileAsync("art.bin", DiffArea.Unstaged, TestContext.Current.CancellationToken);
+        var old = await git.ReadDiffSideAsync(diff, DiffSide.Old, newFromWorkingTree: true, maxBytes: 0, TestContext.Current.CancellationToken);
+        var @new = await git.ReadDiffSideAsync(diff, DiffSide.New, newFromWorkingTree: true, maxBytes: 1 << 20, TestContext.Current.CancellationToken);
         Assert.True(old!.IsMissing);
         Assert.Equal(V1.Length, old.Size);
         Assert.Equal(Sha256(V1), old.Lfs!.Oid);
@@ -127,34 +127,34 @@ public class LfsTests
         using var git = await repo.OpenAsync();
 
         // git diffs the pointers (the clean filter runs on the working tree file).
-        var unstaged = await git.DiffFileAsync("art.bin", DiffArea.Unstaged);
+        var unstaged = await git.DiffFileAsync("art.bin", DiffArea.Unstaged, TestContext.Current.CancellationToken);
         Assert.True(LfsPointer.IsPointerDiff(unstaged));
-        var old = await git.ReadDiffSideAsync(unstaged, DiffSide.Old, true, 1 << 20);
-        var @new = await git.ReadDiffSideAsync(unstaged, DiffSide.New, true, 1 << 20);
+        var old = await git.ReadDiffSideAsync(unstaged, DiffSide.Old, true, 1 << 20, TestContext.Current.CancellationToken);
+        var @new = await git.ReadDiffSideAsync(unstaged, DiffSide.New, true, 1 << 20, TestContext.Current.CancellationToken);
         Assert.Equal(V1, old!.Bytes);
         Assert.NotNull(old.Lfs);
         Assert.Equal(V2, @new!.Bytes); // the checked-out file itself
         Assert.Null(@new.Lfs);
 
         repo.Raw("add", "art.bin");
-        var staged = await git.DiffFileAsync("art.bin", DiffArea.Staged);
+        var staged = await git.DiffFileAsync("art.bin", DiffArea.Staged, TestContext.Current.CancellationToken);
         Assert.True(LfsPointer.IsPointerDiff(staged));
-        old = await git.ReadDiffSideAsync(staged, DiffSide.Old, false, 1 << 20);
-        @new = await git.ReadDiffSideAsync(staged, DiffSide.New, false, 1 << 20);
+        old = await git.ReadDiffSideAsync(staged, DiffSide.Old, false, 1 << 20, TestContext.Current.CancellationToken);
+        @new = await git.ReadDiffSideAsync(staged, DiffSide.New, false, 1 << 20, TestContext.Current.CancellationToken);
         Assert.Equal(V1, old!.Bytes);
         Assert.Equal(V2, @new!.Bytes);
         Assert.Equal(Sha256(V2), @new.Lfs!.Oid);
 
         // Over the caller's limit: the size of the real content, no bytes.
-        @new = await git.ReadDiffSideAsync(staged, DiffSide.New, false, 4);
+        @new = await git.ReadDiffSideAsync(staged, DiffSide.New, false, 4, TestContext.Current.CancellationToken);
         Assert.Null(@new!.Bytes);
         Assert.False(@new.IsMissing);
         Assert.Equal(V2.Length, @new.Size);
 
         repo.Raw("commit", "-qm", "v2");
-        var commit = await git.DiffCommitFileAsync(Oid.ParseHex(repo.Head()), "art.bin");
-        Assert.Equal(V1, (await git.ReadDiffSideAsync(commit, DiffSide.Old, false, 1 << 20))!.Bytes);
-        Assert.Equal(V2, (await git.ReadDiffSideAsync(commit, DiffSide.New, false, 1 << 20))!.Bytes);
+        var commit = await git.DiffCommitFileAsync(Oid.ParseHex(repo.Head()), "art.bin", TestContext.Current.CancellationToken);
+        Assert.Equal(V1, (await git.ReadDiffSideAsync(commit, DiffSide.Old, false, 1 << 20, TestContext.Current.CancellationToken))!.Bytes);
+        Assert.Equal(V2, (await git.ReadDiffSideAsync(commit, DiffSide.New, false, 1 << 20, TestContext.Current.CancellationToken))!.Bytes);
     }
 
     [Fact]
@@ -170,13 +170,13 @@ public class LfsTests
         repo.Write("new.bin", V1);
         using var git = await repo.OpenAsync();
 
-        var status = await git.StatusAsync();
+        var status = await git.StatusAsync(TestContext.Current.CancellationToken);
         Assert.True(status.Entries.Single(e => e.Path == "art.bin").IsLfs);
         Assert.True(status.Entries.Single(e => e.Path == "new.bin").IsLfs);
         Assert.False(status.Entries.Single(e => e.Path == "readme.txt").IsLfs);
         Assert.True(status.Unstaged.Single(c => c.Path == "art.bin").IsLfs);
 
-        var files = await git.ListCommitFilesAsync(Oid.ParseHex(repo.Head()));
+        var files = await git.ListCommitFilesAsync(Oid.ParseHex(repo.Head()), TestContext.Current.CancellationToken);
         Assert.True(files.Single(f => f.Path == "art.bin").IsLfs);
         Assert.False(files.Single(f => f.Path == "readme.txt").IsLfs);
 
@@ -184,7 +184,7 @@ public class LfsTests
         var tracked = Oid.ParseHex(repo.Head());
         repo.Write(".gitattributes", "");
         repo.CommitAll("no lfs");
-        Assert.Equal(git.Version.CompareTo(new GitVersion(2, 40, 0, "2.40.0")) >= 0, (await git.ListCommitFilesAsync(tracked)).Single(f => f.Path == "art.bin").IsLfs);
+        Assert.Equal(git.Version.CompareTo(new GitVersion(2, 40, 0, "2.40.0")) >= 0, (await git.ListCommitFilesAsync(tracked, TestContext.Current.CancellationToken)).Single(f => f.Path == "art.bin").IsLfs);
     }
 
     [Fact]
@@ -193,8 +193,8 @@ public class LfsTests
         using var repo = TempRepo.Init();
         repo.Write("a.bin", V1);
         using var git = await repo.OpenAsync();
-        Assert.False((await git.StatusAsync()).Entries.Single().IsLfs);
-        Assert.Equal(LfsSetup.NotUsed, await git.LfsSetupAsync());
+        Assert.False((await git.StatusAsync(TestContext.Current.CancellationToken)).Entries.Single().IsLfs);
+        Assert.Equal(LfsSetup.NotUsed, await git.LfsSetupAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -212,13 +212,13 @@ public class LfsTests
         clone.RawWithEnv(new Dictionary<string, string> { ["GIT_LFS_SKIP_SMUDGE"] = "1" }, "clone", "-q", "-b", "main", origin.Path, clone.Path);
         clone.Raw("lfs", "install", "--local");
         using var git = await clone.OpenAsync();
-        var commit = await git.DiffCommitFileAsync(Oid.ParseHex(clone.Head()), "art.bin");
-        var side = await git.ReadDiffSideAsync(commit, DiffSide.New, false, 1 << 20);
+        var commit = await git.DiffCommitFileAsync(Oid.ParseHex(clone.Head()), "art.bin", TestContext.Current.CancellationToken);
+        var side = await git.ReadDiffSideAsync(commit, DiffSide.New, false, 1 << 20, TestContext.Current.CancellationToken);
         Assert.True(side!.IsMissing);
 
-        var downloaded = await git.DownloadLfsObjectAsync(side.Lfs!, 1 << 20);
+        var downloaded = await git.DownloadLfsObjectAsync(side.Lfs!, 1 << 20, TestContext.Current.CancellationToken);
         Assert.Equal(V1, downloaded.Bytes);
-        var again = await git.ReadDiffSideAsync(commit, DiffSide.New, false, 1 << 20);
+        var again = await git.ReadDiffSideAsync(commit, DiffSide.New, false, 1 << 20, TestContext.Current.CancellationToken);
         Assert.False(again!.IsMissing);
         Assert.Equal(V1, again.Bytes);
     }
@@ -229,7 +229,7 @@ public class LfsTests
         if (!LfsInstalled.Value) return;
         using var repo = LfsRepo();
         using var git = await repo.OpenAsync();
-        await Assert.ThrowsAnyAsync<GitException>(() => git.DownloadLfsObjectAsync(LfsPointer.For(Sha256(V2), V2.Length), 1 << 20));
+        await Assert.ThrowsAnyAsync<GitException>(() => git.DownloadLfsObjectAsync(LfsPointer.For(Sha256(V2), V2.Length), 1 << 20, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -240,18 +240,18 @@ public class LfsTests
         repo.Write(".gitattributes", "*.bin filter=lfs diff=lfs merge=lfs -text\n");
         repo.CommitAll("attributes");
         using var git = await repo.OpenAsync();
-        Assert.Equal(LfsSetup.NotConfigured, await git.LfsSetupAsync()); // the test home has no filter
+        Assert.Equal(LfsSetup.NotConfigured, await git.LfsSetupAsync(TestContext.Current.CancellationToken)); // the test home has no filter
 
         repo.Raw("lfs", "install", "--local");
-        Assert.Equal(LfsSetup.Ready, await git.LfsSetupAsync());
+        Assert.Equal(LfsSetup.Ready, await git.LfsSetupAsync(TestContext.Current.CancellationToken));
 
         File.Delete(Path.Combine(repo.Path, ".git", "hooks", "pre-push"));
-        Assert.Equal(LfsSetup.NotConfigured, await git.LfsSetupAsync());
+        Assert.Equal(LfsSetup.NotConfigured, await git.LfsSetupAsync(TestContext.Current.CancellationToken));
         // The filter is there (in the repository's config), so only the hooks are installed:
         // nothing is written to the user config, which the tests share.
-        await git.SetUpLfsAsync();
+        await git.SetUpLfsAsync(TestContext.Current.CancellationToken);
         Assert.DoesNotContain("lfs", File.ReadAllText(TestEnvironment.GlobalConfigPath));
-        Assert.Equal(LfsSetup.Ready, await git.LfsSetupAsync());
+        Assert.Equal(LfsSetup.Ready, await git.LfsSetupAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -262,7 +262,7 @@ public class LfsTests
         repo.Write("assets/.gitattributes", "*.bin filter=lfs diff=lfs merge=lfs -text\n");
         repo.CommitAll("attributes");
         using var git = await repo.OpenAsync();
-        Assert.NotEqual(LfsSetup.NotUsed, await git.LfsSetupAsync());
+        Assert.NotEqual(LfsSetup.NotUsed, await git.LfsSetupAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -276,11 +276,11 @@ public class LfsTests
         Assert.Equal(V1, repo.RawBytes("cat-file", "blob", ":sound.wav"));
         using var git = await repo.OpenAsync();
 
-        await git.TrackWithLfsAsync("*.wav", ["sound.wav"]);
+        await git.TrackWithLfsAsync("*.wav", ["sound.wav"], TestContext.Current.CancellationToken);
         Assert.Equal(PointerBytes(V1), repo.RawBytes("cat-file", "blob", ":sound.wav"));
         Assert.Contains("*.wav filter=lfs", Encoding.UTF8.GetString(repo.RawBytes("cat-file", "blob", ":.gitattributes")));
         Assert.Equal(V1, File.ReadAllBytes(repo.FullPath("sound.wav")));
-        await Assert.ThrowsAsync<GitOperationException>(() => git.TrackWithLfsAsync("--help", []));
+        await Assert.ThrowsAsync<GitOperationException>(() => git.TrackWithLfsAsync("--help", [], TestContext.Current.CancellationToken));
     }
 
     /// <summary>main and feature both change art.bin (an LFS file) and big.txt / blob.dat (not LFS); merging feature conflicts.</summary>
@@ -313,17 +313,17 @@ public class LfsTests
         using var repo = ConflictingBranches();
         using var git = await repo.OpenAsync();
 
-        var infos = (await git.ConflictCountsAsync()).ToDictionary(i => i.Path.ToString());
+        var infos = (await git.ConflictCountsAsync(TestContext.Current.CancellationToken)).ToDictionary(i => i.Path.ToString());
         Assert.Equal((true, false, 0), (infos["art.bin"].IsLfs, infos["art.bin"].IsBinary, infos["art.bin"].ConflictCount)); // git merged the pointers as text
         Assert.Equal((false, true), (infos["blob.dat"].IsLfs, infos["blob.dat"].IsBinary));
         Assert.Equal((false, false, 1), (infos["big.txt"].IsLfs, infos["big.txt"].IsBinary, infos["big.txt"].ConflictCount));
         Assert.True(infos["big.txt"].CanMergeLines);
         Assert.False(infos["art.bin"].CanMergeLines);
 
-        var error = await Assert.ThrowsAsync<GitOperationException>(() => git.ResolveConflictAsync("art.bin", ConflictResolution.AcceptBoth));
+        var error = await Assert.ThrowsAsync<GitOperationException>(() => git.ResolveConflictAsync("art.bin", ConflictResolution.AcceptBoth, TestContext.Current.CancellationToken));
         Assert.Equal(GitErrorCode.Unsupported, error.Code);
 
-        await git.ResolveConflictAsync("art.bin", ConflictResolution.AcceptIncoming);
+        await git.ResolveConflictAsync("art.bin", ConflictResolution.AcceptIncoming, TestContext.Current.CancellationToken);
         Assert.Equal(V2, File.ReadAllBytes(repo.FullPath("art.bin"))); // checked out through git-lfs
         Assert.Equal(PointerBytes(V2), repo.RawBytes("cat-file", "blob", ":art.bin"));
     }
@@ -352,8 +352,8 @@ public class LfsTests
             runner.Environment[$"GIT_CONFIG_VALUE_{i}"] = filter[i][1];
         }
 
-        using var clone = await GitRepository.CloneAsync(origin.Path, parent.Path, runner);
+        using var clone = await GitRepository.CloneAsync(origin.Path, parent.Path, runner, TestContext.Current.CancellationToken);
         Assert.Equal(V1, File.ReadAllBytes(Path.Combine(clone.Root, "art.bin")));
-        Assert.True((await clone.StatusAsync()).Entries.Count == 0);
+        Assert.True((await clone.StatusAsync(TestContext.Current.CancellationToken)).Entries.Count == 0);
     }
 }

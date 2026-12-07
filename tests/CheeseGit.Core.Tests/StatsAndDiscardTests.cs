@@ -17,7 +17,7 @@ public class StatsAndDiscardTests
         using var repo = RepositoryTests.RepoWithCommit();
         repo.Write("hello.txt", "line1\nline2\nline3\n");
         using var git = await repo.OpenAsync();
-        var stats = await git.DiffStatsAsync(DiffArea.Unstaged);
+        var stats = await git.DiffStatsAsync(DiffArea.Unstaged, ct: TestContext.Current.CancellationToken);
         Assert.Equal(new FileStats("hello.txt", 3, 1), Assert.Single(stats));
     }
 
@@ -28,7 +28,7 @@ public class StatsAndDiscardTests
         repo.Write("hello.txt", "changed content\n");
         repo.Raw("add", "hello.txt");
         using var git = await repo.OpenAsync();
-        Assert.Equal(new FileStats("hello.txt", 1, 1), Assert.Single(await git.DiffStatsAsync(DiffArea.Staged)));
+        Assert.Equal(new FileStats("hello.txt", 1, 1), Assert.Single(await git.DiffStatsAsync(DiffArea.Staged, ct: TestContext.Current.CancellationToken)));
     }
 
     [Fact]
@@ -38,7 +38,7 @@ public class StatsAndDiscardTests
         repo.Write("new.txt", "a\nb\nc\n");
         repo.Raw("add", "new.txt");
         using var git = await repo.OpenAsync();
-        Assert.Equal(new FileStats("new.txt", 3, 0), Assert.Single(await git.DiffStatsAsync(DiffArea.Staged)));
+        Assert.Equal(new FileStats("new.txt", 3, 0), Assert.Single(await git.DiffStatsAsync(DiffArea.Staged, ct: TestContext.Current.CancellationToken)));
     }
 
     [Fact]
@@ -48,7 +48,7 @@ public class StatsAndDiscardTests
         repo.Delete("hello.txt");
         repo.Raw("add", "hello.txt");
         using var git = await repo.OpenAsync();
-        Assert.Equal(new FileStats("hello.txt", 0, 1), Assert.Single(await git.DiffStatsAsync(DiffArea.Staged)));
+        Assert.Equal(new FileStats("hello.txt", 0, 1), Assert.Single(await git.DiffStatsAsync(DiffArea.Staged, ct: TestContext.Current.CancellationToken)));
     }
 
     [Fact]
@@ -58,7 +58,7 @@ public class StatsAndDiscardTests
         repo.Write("hello.txt", "modified\n");
         repo.Write("another.txt", "new file\n");
         using var git = await repo.OpenAsync();
-        var stats = await git.DiffStatsAsync(DiffArea.Unstaged);
+        var stats = await git.DiffStatsAsync(DiffArea.Unstaged, ct: TestContext.Current.CancellationToken);
         Stat(stats, "hello.txt");
         Assert.Equal(1, Stat(stats, "another.txt").Additions);
     }
@@ -71,11 +71,11 @@ public class StatsAndDiscardTests
         repo.Write("a.txt", "one\ntwo\n");
         repo.Write("b.txt", "one\n");
         using var git = await repo.OpenAsync();
-        var stats = await git.DiffStatsAsync(DiffArea.Unstaged, [GitPath.FromString("a.txt")]);
+        var stats = await git.DiffStatsAsync(DiffArea.Unstaged, [GitPath.FromString("a.txt")], TestContext.Current.CancellationToken);
         Stat(stats, "hello.txt");
         Assert.Equal(2, Stat(stats, "a.txt").Additions);
         Assert.DoesNotContain(stats, s => s.Path.ToString() == "b.txt");
-        Assert.DoesNotContain(await git.DiffStatsAsync(DiffArea.Unstaged, []), s => s.Path.ToString() == "a.txt");
+        Assert.DoesNotContain(await git.DiffStatsAsync(DiffArea.Unstaged, [], TestContext.Current.CancellationToken), s => s.Path.ToString() == "a.txt");
     }
 
     [Fact]
@@ -83,8 +83,8 @@ public class StatsAndDiscardTests
     {
         using var repo = RepositoryTests.RepoWithCommit();
         using var git = await repo.OpenAsync();
-        Assert.Empty(await git.DiffStatsAsync(DiffArea.Unstaged));
-        Assert.Empty(await git.DiffStatsAsync(DiffArea.Staged));
+        Assert.Empty(await git.DiffStatsAsync(DiffArea.Unstaged, ct: TestContext.Current.CancellationToken));
+        Assert.Empty(await git.DiffStatsAsync(DiffArea.Staged, ct: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -95,7 +95,7 @@ public class StatsAndDiscardTests
         repo.Write("no-final-newline.txt", "a\nb");
         repo.Write("binary.bin", new byte[] { 1, 0, 2 });
         using var git = await repo.OpenAsync();
-        var stats = await git.DiffStatsAsync(DiffArea.Unstaged);
+        var stats = await git.DiffStatsAsync(DiffArea.Unstaged, ct: TestContext.Current.CancellationToken);
         Assert.Equal(new FileStats("new_file.txt", 5, 0), Stat(stats, "new_file.txt"));
         Assert.Equal(2, Stat(stats, "no-final-newline.txt").Additions);
         Assert.True(Stat(stats, "binary.bin").IsBinary);
@@ -107,7 +107,7 @@ public class StatsAndDiscardTests
         using var repo = RepositoryTests.RepoWithCommit();
         repo.Delete("hello.txt");
         using var git = await repo.OpenAsync();
-        var stat = Stat(await git.DiffStatsAsync(DiffArea.Unstaged), "hello.txt");
+        var stat = Stat(await git.DiffStatsAsync(DiffArea.Unstaged, ct: TestContext.Current.CancellationToken), "hello.txt");
         Assert.Equal(0, stat.Additions);
         Assert.True(stat.Deletions > 0);
     }
@@ -119,7 +119,7 @@ public class StatsAndDiscardTests
         repo.Write("hello.txt", "hello\nextra line\n");
         repo.Write("untracked.txt", "one\ntwo\nthree\n");
         using var git = await repo.OpenAsync();
-        var stats = await git.DiffStatsAsync(DiffArea.Unstaged);
+        var stats = await git.DiffStatsAsync(DiffArea.Unstaged, ct: TestContext.Current.CancellationToken);
         Stat(stats, "hello.txt");
         Stat(stats, "untracked.txt");
         Assert.True(stats.Sum(s => s.Additions) >= 4);
@@ -132,7 +132,7 @@ public class StatsAndDiscardTests
     {
         using var repo = RepositoryTests.RepoWithCommit();
         using var git = await repo.OpenAsync();
-        var stats = await git.CommitFileStatsAsync(Oid.ParseHex(repo.Head()));
+        var stats = await git.CommitFileStatsAsync(Oid.ParseHex(repo.Head()), TestContext.Current.CancellationToken);
         Assert.Equal(new FileStats("hello.txt", 1, 0), Assert.Single(stats));
     }
 
@@ -142,7 +142,7 @@ public class StatsAndDiscardTests
         using var repo = RepositoryTests.RepoWithCommit();
         repo.CommitFile("hello.txt", "line1\nline2\n", "modify hello");
         using var git = await repo.OpenAsync();
-        Assert.Equal(new FileStats("hello.txt", 2, 1), Assert.Single(await git.CommitFileStatsAsync(Oid.ParseHex(repo.Head()))));
+        Assert.Equal(new FileStats("hello.txt", 2, 1), Assert.Single(await git.CommitFileStatsAsync(Oid.ParseHex(repo.Head()), TestContext.Current.CancellationToken)));
     }
 
     [Fact]
@@ -154,7 +154,7 @@ public class StatsAndDiscardTests
         repo.Write("b.txt", "bbb\nccc\n");
         repo.CommitAll("multi-file commit");
         using var git = await repo.OpenAsync();
-        var stats = await git.CommitFileStatsAsync(Oid.ParseHex(repo.Head()));
+        var stats = await git.CommitFileStatsAsync(Oid.ParseHex(repo.Head()), TestContext.Current.CancellationToken);
         Assert.Equal(3, stats.Count);
         Assert.Equal((1, 0), (Stat(stats, "a.txt").Additions, Stat(stats, "a.txt").Deletions));
         Assert.Equal((2, 0), (Stat(stats, "b.txt").Additions, Stat(stats, "b.txt").Deletions));
@@ -168,7 +168,7 @@ public class StatsAndDiscardTests
         repo.Delete("hello.txt");
         repo.CommitAll("delete hello");
         using var git = await repo.OpenAsync();
-        Assert.Equal(new FileStats("hello.txt", 0, 1), Assert.Single(await git.CommitFileStatsAsync(Oid.ParseHex(repo.Head()))));
+        Assert.Equal(new FileStats("hello.txt", 0, 1), Assert.Single(await git.CommitFileStatsAsync(Oid.ParseHex(repo.Head()), TestContext.Current.CancellationToken)));
     }
 
     [Fact]
@@ -186,8 +186,8 @@ public class StatsAndDiscardTests
         repo.Raw("stash", "push", "-q");
         using var git = await repo.OpenAsync();
 
-        Assert.Equal(new FileStats("new.txt", 1, 1), Assert.Single(await git.CommitFileStatsAsync(Oid.ParseHex(repo.Head()))));
-        Assert.Equal(new FileStats("stashed.txt", 0, 0), Assert.Single(await git.StashFileStatsAsync(0)));
+        Assert.Equal(new FileStats("new.txt", 1, 1), Assert.Single(await git.CommitFileStatsAsync(Oid.ParseHex(repo.Head()), TestContext.Current.CancellationToken)));
+        Assert.Equal(new FileStats("stashed.txt", 0, 0), Assert.Single(await git.StashFileStatsAsync(0, TestContext.Current.CancellationToken)));
     }
 
     [Fact]
@@ -200,7 +200,7 @@ public class StatsAndDiscardTests
         repo.Write("added.txt", "x\n");
         repo.CommitAll("mixed");
         using var git = await repo.OpenAsync();
-        var files = await git.ListCommitFilesAsync(Oid.ParseHex(repo.Head()));
+        var files = await git.ListCommitFilesAsync(Oid.ParseHex(repo.Head()), TestContext.Current.CancellationToken);
         Assert.Contains(new FileChange("moved.txt", FileStatus.Renamed, "other.txt"), files);
         Assert.Contains(new FileChange("hello.txt", FileStatus.Deleted), files);
         Assert.Contains(new FileChange("added.txt", FileStatus.Added), files);
@@ -212,10 +212,10 @@ public class StatsAndDiscardTests
         using var repo = RepositoryTests.RepoWithCommit();
         repo.CommitFile("hello.txt", "line1\nline2\nline3\n", "add lines");
         using var git = await repo.OpenAsync();
-        var graph = await git.LoadHistoryAsync(new HistoryRequest());
+        var graph = await git.LoadHistoryAsync(new HistoryRequest(), TestContext.Current.CancellationToken);
         var latest = graph.Dag.OidAt(0);
         Assert.Equal("add lines", git.GetCommit(latest)!.Summary);
-        Assert.Equal(new CommitStats(3, 1, 1), (await git.CommitStatsAsync([latest]))[latest]);
+        Assert.Equal(new CommitStats(3, 1, 1), (await git.CommitStatsAsync([latest], TestContext.Current.CancellationToken))[latest]);
     }
 
     [Fact]
@@ -226,7 +226,7 @@ public class StatsAndDiscardTests
         repo.Raw("commit", "-q", "--allow-empty", "-m", "empty");
         var empty = Oid.ParseHex(repo.Head());
         using var git = await repo.OpenAsync();
-        var stats = await git.CommitStatsAsync([initial, empty]);
+        var stats = await git.CommitStatsAsync([initial, empty], TestContext.Current.CancellationToken);
         Assert.Equal(new CommitStats(1, 0, 1), stats[initial]);
         Assert.Equal(new CommitStats(0, 0, 0), stats[empty]);
     }
@@ -237,10 +237,10 @@ public class StatsAndDiscardTests
         using var repo = RepositoryTests.RepoWithCommit();
         for (var i = 1; i < 5; i++) repo.CommitFile("hello.txt", $"content {i}", $"commit {i}");
         using var git = await repo.OpenAsync();
-        var dag = (await git.LoadHistoryAsync(new HistoryRequest())).Dag;
+        var dag = (await git.LoadHistoryAsync(new HistoryRequest(), TestContext.Current.CancellationToken)).Dag;
         Assert.Equal(5, dag.Count);
         var oids = Enumerable.Range(0, dag.Count).Select(dag.OidAt).ToList();
-        var stats = await git.CommitStatsAsync(oids);
+        var stats = await git.CommitStatsAsync(oids, TestContext.Current.CancellationToken);
         Assert.All(oids, o => Assert.True(stats[o].Insertions > 0));
     }
 
@@ -255,8 +255,8 @@ public class StatsAndDiscardTests
         repo.Raw("merge", "-q", "--no-ff", "-m", "merge side", "side");
         using var git = await repo.OpenAsync();
         var merge = Oid.ParseHex(repo.Head());
-        Assert.Equal(new CommitStats(2, 0, 1), (await git.CommitStatsAsync([merge]))[merge]);
-        Assert.Single(await git.DiffCommitAsync(merge));
+        Assert.Equal(new CommitStats(2, 0, 1), (await git.CommitStatsAsync([merge], TestContext.Current.CancellationToken))[merge]);
+        Assert.Single(await git.DiffCommitAsync(merge, TestContext.Current.CancellationToken));
     }
 
     // ── Discarding ────────────────────────────────────────────────────
@@ -267,7 +267,7 @@ public class StatsAndDiscardTests
         using var repo = RepositoryTests.RepoWithCommit();
         repo.Write("hello.txt", "modified");
         using var git = await repo.OpenAsync();
-        await git.DiscardUnstagedAsync(["hello.txt"]);
+        await git.DiscardUnstagedAsync(["hello.txt"], TestContext.Current.CancellationToken);
         Assert.Equal("hello", repo.ReadNormalized("hello.txt"));
     }
 
@@ -277,7 +277,7 @@ public class StatsAndDiscardTests
         using var repo = RepositoryTests.RepoWithCommit();
         repo.Write("new.txt", "new content");
         using var git = await repo.OpenAsync();
-        await git.DiscardUnstagedAsync(["new.txt"]);
+        await git.DiscardUnstagedAsync(["new.txt"], TestContext.Current.CancellationToken);
         Assert.False(repo.Exists("new.txt"));
     }
 
@@ -288,9 +288,9 @@ public class StatsAndDiscardTests
         repo.Write("hello.txt", "staged change");
         repo.Raw("add", "hello.txt");
         using var git = await repo.OpenAsync();
-        await git.DiscardStagedAsync(["hello.txt"]);
+        await git.DiscardStagedAsync(["hello.txt"], TestContext.Current.CancellationToken);
         Assert.Equal("hello", repo.ReadNormalized("hello.txt"));
-        var status = await git.StatusAsync();
+        var status = await git.StatusAsync(TestContext.Current.CancellationToken);
         Assert.Empty(status.Staged);
         Assert.Empty(status.Unstaged);
     }
@@ -302,9 +302,9 @@ public class StatsAndDiscardTests
         repo.Write("new.txt", "new");
         repo.Raw("add", "new.txt");
         using var git = await repo.OpenAsync();
-        await git.DiscardStagedAsync(["new.txt"]);
+        await git.DiscardStagedAsync(["new.txt"], TestContext.Current.CancellationToken);
         Assert.False(repo.Exists("new.txt"));
-        Assert.Empty((await git.StatusAsync()).Entries);
+        Assert.Empty((await git.StatusAsync(TestContext.Current.CancellationToken)).Entries);
     }
 
     [Fact]
@@ -314,9 +314,9 @@ public class StatsAndDiscardTests
         repo.CommitFile("hello.txt", "line1\nline2\nline3\n", "multiline");
         repo.Write("hello.txt", "line1\nline2\nline3\nline4\n");
         using var git = await repo.OpenAsync();
-        var diff = await git.DiffFileAsync("hello.txt", DiffArea.Unstaged);
+        var diff = await git.DiffFileAsync("hello.txt", DiffArea.Unstaged, TestContext.Current.CancellationToken);
         var add = diff.Hunks[0].Lines.ToList().FindIndex(l => l.Kind == DiffLineKind.Addition);
-        await git.DiscardLinesAsync(diff, [new LineSelection(0, add)], DiffArea.Unstaged);
+        await git.DiscardLinesAsync(diff, [new LineSelection(0, add)], DiffArea.Unstaged, TestContext.Current.CancellationToken);
         Assert.Equal("line1\nline2\nline3\n", repo.ReadNormalized("hello.txt"));
     }
 
@@ -328,9 +328,9 @@ public class StatsAndDiscardTests
         repo.Write("hello.txt", "a\nx\nb\ny\n");
         repo.Raw("add", "hello.txt");
         using var git = await repo.OpenAsync();
-        var diff = await git.DiffFileAsync("hello.txt", DiffArea.Staged);
+        var diff = await git.DiffFileAsync("hello.txt", DiffArea.Staged, TestContext.Current.CancellationToken);
         var lines = diff.Hunks[0].Lines.ToList();
-        await git.DiscardLinesAsync(diff, [new LineSelection(0, lines.FindIndex(l => l.Text == "x"))], DiffArea.Staged);
+        await git.DiscardLinesAsync(diff, [new LineSelection(0, lines.FindIndex(l => l.Text == "x"))], DiffArea.Staged, TestContext.Current.CancellationToken);
         Assert.Equal("a\nb\ny\n", repo.Raw("show", ":hello.txt").Replace("\r\n", "\n"));
         Assert.Equal("a\nb\ny\n", repo.ReadNormalized("hello.txt"));
     }
@@ -342,13 +342,13 @@ public class StatsAndDiscardTests
         repo.CommitFile("hello.txt", "a\nb\nc\n", "base");
         repo.Write("hello.txt", "a\nB\nc\nd\n");
         using var git = await repo.OpenAsync();
-        var diff = await git.DiffFileAsync("hello.txt", DiffArea.Unstaged);
+        var diff = await git.DiffFileAsync("hello.txt", DiffArea.Unstaged, TestContext.Current.CancellationToken);
         var lines = diff.Hunks[0].Lines.ToList();
-        await git.StageLinesAsync(diff, [new LineSelection(0, lines.FindIndex(l => l.Text == "d"))]);
+        await git.StageLinesAsync(diff, [new LineSelection(0, lines.FindIndex(l => l.Text == "d"))], TestContext.Current.CancellationToken);
         Assert.Equal("a\nb\nc\nd\n", repo.Raw("show", ":hello.txt").Replace("\r\n", "\n"));
 
-        var staged = await git.DiffFileAsync("hello.txt", DiffArea.Staged);
-        await git.UnstageLinesAsync(staged, [new LineSelection(0, staged.Hunks[0].Lines.ToList().FindIndex(l => l.Text == "d"))]);
+        var staged = await git.DiffFileAsync("hello.txt", DiffArea.Staged, TestContext.Current.CancellationToken);
+        await git.UnstageLinesAsync(staged, [new LineSelection(0, staged.Hunks[0].Lines.ToList().FindIndex(l => l.Text == "d"))], TestContext.Current.CancellationToken);
         Assert.Equal("a\nb\nc\n", repo.Raw("show", ":hello.txt").Replace("\r\n", "\n"));
         Assert.Equal("a\nB\nc\nd\n", repo.ReadNormalized("hello.txt"));
     }
@@ -359,8 +359,8 @@ public class StatsAndDiscardTests
         using var repo = RepositoryTests.RepoWithCommit();
         repo.Write("hello.txt", "changed\n");
         using var git = await repo.OpenAsync();
-        var diff = await git.DiffFileAsync("hello.txt", DiffArea.Unstaged);
-        var e = await Assert.ThrowsAsync<GitOperationException>(() => git.StageLinesAsync(diff, []));
+        var diff = await git.DiffFileAsync("hello.txt", DiffArea.Unstaged, TestContext.Current.CancellationToken);
+        var e = await Assert.ThrowsAsync<GitOperationException>(() => git.StageLinesAsync(diff, [], TestContext.Current.CancellationToken));
         Assert.Equal(GitErrorCode.NothingSelected, e.Code);
     }
 
@@ -371,9 +371,9 @@ public class StatsAndDiscardTests
         repo.Raw("config", "apply.whitespace", "error");
         repo.Write("hello.txt", "hello\ntrailing spaces   \n");
         using var git = await repo.OpenAsync();
-        var diff = await git.DiffFileAsync("hello.txt", DiffArea.Unstaged);
+        var diff = await git.DiffFileAsync("hello.txt", DiffArea.Unstaged, TestContext.Current.CancellationToken);
         var all = diff.Hunks.SelectMany((h, hi) => h.Lines.Select((l, li) => (l, hi, li))).Where(t => t.l.IsChange).Select(t => new LineSelection(t.hi, t.li));
-        await git.StageLinesAsync(diff, all);
+        await git.StageLinesAsync(diff, all, TestContext.Current.CancellationToken);
         Assert.Contains("trailing spaces   ", repo.Raw("show", ":hello.txt"));
     }
 }
