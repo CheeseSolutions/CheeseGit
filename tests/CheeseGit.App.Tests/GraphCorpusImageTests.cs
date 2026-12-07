@@ -35,7 +35,7 @@ public class GraphCorpusImageTests
     private static readonly Color Background = Color.Parse("#1c1c1f");
     // Made per render, not in a static field: xUnit v3 reads Cases during discovery, which runs the static
     // initializer on the discovery thread, and an Avalonia object made there claims the UI dispatcher for it.
-    private static IPen HeadRing() => new Pen(new SolidColorBrush(Color.Parse("#e5e5e5")), 2);
+    private static Pen HeadRing() => new Pen(new SolidColorBrush(Color.Parse("#e5e5e5")), 2);
 
     /// <summary>Every case, plus hover variants: the named commit's dot is under the pointer, so the other chains fade.</summary>
     public static TheoryData<string> Cases => [.. GraphCorpus.Cases.Select(c => c.Name), .. Hovered.Keys];
@@ -102,7 +102,7 @@ public class GraphCorpusImageTests
     }
 
     /// <summary>The whole graph as a PNG, one <see cref="RowHeight"/> row per commit, optionally labelled.</summary>
-    private static byte[] Render(HistoryView view, Oid? head, IReadOnlyList<string>? labels, int highlight = -1)
+    private static byte[] Render(HistoryView view, Oid? head, List<string>? labels, int highlight = -1)
     {
         var graphWidth = GraphCell.ColumnWidth(view.Layout.LaneCount) + 8;
         var width = labels is null ? graphWidth : graphWidth + 460;

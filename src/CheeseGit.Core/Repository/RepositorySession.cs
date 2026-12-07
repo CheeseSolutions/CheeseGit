@@ -154,7 +154,8 @@ public sealed class RepositorySession : IDisposable
             finally
             {
                 SetCurrentOperation(null);
-                await RefreshCoreAsync(invalidates | TakePending(), throwOnError: false);
+                // Not the operation's token: the view refreshes after a cancelled operation too.
+                await RefreshCoreAsync(invalidates | TakePending(), throwOnError: false, CancellationToken.None);
             }
         }
         finally

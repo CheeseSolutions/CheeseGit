@@ -52,7 +52,7 @@ public sealed partial class GitRepository : IDisposable
     {
         git ??= new GitRunner();
         if (!Directory.Exists(path)) throw new GitOperationException(GitErrorCode.NotFound, $"'{path}' does not exist.");
-        var version = await GitVersion.DetectAsync(git, ct, path);
+        var version = await GitVersion.DetectAsync(git, path, ct);
         if (version.CompareTo(GitVersion.Minimum) < 0)
         {
             throw new GitOperationException(GitErrorCode.UnsupportedGitVersion, $"git {version} is too old; CheeseGit needs git {GitVersion.Minimum} or newer.");
@@ -118,18 +118,18 @@ public sealed partial class GitRepository : IDisposable
         return resolved;
     }
 
-    internal Task<GitResult> ReadAsync(string operation, IReadOnlyList<string> args, ReadOnlyMemory<byte> stdin = default, CancellationToken ct = default, bool literalPathspecs = true) =>
-        Git.RunCheckedAsync(operation, Root, args, GitAccess.Read, stdin, ct, literalPathspecs);
+    internal Task<GitResult> ReadAsync(string operation, IReadOnlyList<string> args, ReadOnlyMemory<byte> stdin = default, bool literalPathspecs = true, CancellationToken ct = default) =>
+        Git.RunCheckedAsync(operation, Root, args, GitAccess.Read, stdin, literalPathspecs, ct: ct);
 
-    internal Task<GitResult> WriteAsync(string operation, IReadOnlyList<string> args, ReadOnlyMemory<byte> stdin = default, CancellationToken ct = default, bool literalPathspecs = true, IProgress<GitProgress>? progress = null) =>
-        Git.RunCheckedAsync(operation, Root, args, GitAccess.Write, stdin, ct, literalPathspecs,
-            progress is null ? null : line => progress.Report(GitProgress.Parse(line)));
+    internal Task<GitResult> WriteAsync(string operation, IReadOnlyList<string> args, ReadOnlyMemory<byte> stdin = default, bool literalPathspecs = true, IProgress<GitProgress>? progress = null, CancellationToken ct = default) =>
+        Git.RunCheckedAsync(operation, Root, args, GitAccess.Write, stdin, literalPathspecs,
+            progress is null ? null : line => progress.Report(GitProgress.Parse(line)), ct);
 
     internal Task<GitResult> TryReadAsync(IReadOnlyList<string> args, ReadOnlyMemory<byte> stdin = default, CancellationToken ct = default) =>
-        Git.RunAsync(Root, args, GitAccess.Read, stdin, ct);
+        Git.RunAsync(Root, args, GitAccess.Read, stdin, ct: ct);
 
     internal Task<GitResult> TryWriteAsync(IReadOnlyList<string> args, ReadOnlyMemory<byte> stdin = default, CancellationToken ct = default) =>
-        Git.RunAsync(Root, args, GitAccess.Write, stdin, ct);
+        Git.RunAsync(Root, args, GitAccess.Write, stdin, ct: ct);
 
     /// <summary>Resolves a revision to a commit id, or null if it does not exist.</summary>
     public async Task<Oid?> ResolveAsync(string revision, CancellationToken ct = default)

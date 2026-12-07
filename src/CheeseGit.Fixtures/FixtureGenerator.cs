@@ -515,7 +515,7 @@ public static class FixtureGenerator
         }
 
         public Task<GitResult> TryRunAsync(string cwd, IReadOnlyList<string> args, CancellationToken ct, byte[]? stdin = null, bool literalPathspecs = true) =>
-            _runner.RunAsync(cwd, args, GitAccess.Write, stdin, ct, literalPathspecs);
+            _runner.RunAsync(cwd, args, GitAccess.Write, stdin, literalPathspecs, ct: ct);
 
         public async Task RunAsync(string cwd, IReadOnlyList<string> args, CancellationToken ct, byte[]? stdin = null, bool literalPathspecs = true) =>
             (await TryRunAsync(cwd, args, ct, stdin, literalPathspecs)).EnsureSuccess("Fixture setup: git " + args[0]);

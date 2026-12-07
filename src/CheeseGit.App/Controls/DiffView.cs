@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text;
 using Avalonia;
@@ -31,6 +32,7 @@ public sealed class LinesActivatedEventArgs(IReadOnlyList<LineSelection> selecti
 /// and line actions, which become discard actions while Shift is held.
 /// Hosted in a ScrollViewer as an <see cref="ILogicalScrollable"/>.
 /// </summary>
+[SuppressMessage("Design", "CA1001", Justification = "Each highlighting run disposes its own CancellationTokenSource when it ends; the fields only let the next run cancel it.")]
 public sealed class DiffView : Control, ILogicalScrollable
 {
     public static readonly StyledProperty<FileDiff?> DiffProperty = AvaloniaProperty.Register<DiffView, FileDiff?>(nameof(Diff));
@@ -331,6 +333,11 @@ public sealed class DiffView : Control, ILogicalScrollable
         finally
         {
             timer.Stop();
+            if (_syntaxCancel == cancel)
+            {
+                _syntaxCancel = null;
+            }
+            cancel.Dispose();
         }
         SyntaxProgress(tokens);
     }
@@ -680,7 +687,7 @@ public sealed class DiffView : Control, ILogicalScrollable
         return text;
     }
 
-    private FormattedText Format(string text, IBrush brush, Typeface typeface, double size) =>
+    private static FormattedText Format(string text, IBrush brush, Typeface typeface, double size) =>
         new(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, typeface, size, brush);
 
     // ── Input ─────────────────────────────────────────────────────────
@@ -1068,6 +1075,11 @@ public sealed class DiffView : Control, ILogicalScrollable
         finally
         {
             timer.Stop();
+            if (_contextSyntaxCancel == cancel)
+            {
+                _contextSyntaxCancel = null;
+            }
+            cancel.Dispose();
         }
         SyntaxProgress(tokens);
     }

@@ -362,7 +362,7 @@ public sealed partial class HistoryViewModel : ObservableObject, IDisposable
     private TaskCompletionSource? _idle;
 
     /// <summary>Commits not on <see cref="_localOnlyRemote"/>, drawn hollow; the previous load's set until the new one arrives.</summary>
-    private IReadOnlySet<Oid> _localOnly = new HashSet<Oid>();
+    private HashSet<Oid> _localOnly = new HashSet<Oid>();
     private string? _localOnlyRemote;
     private CancellationTokenSource? _localOnlyCancel;
     private Task _localOnlyTask = Task.CompletedTask;
@@ -445,7 +445,7 @@ public sealed partial class HistoryViewModel : ObservableObject, IDisposable
         }
     }
 
-    private void SetLocalOnly(IReadOnlySet<Oid> commits, string? remote)
+    private void SetLocalOnly(HashSet<Oid> commits, string? remote)
     {
         _localOnlyRemote = remote;
         if (commits.Count == 0 && _localOnly.Count == 0) return;
@@ -485,7 +485,7 @@ public sealed partial class HistoryViewModel : ObservableObject, IDisposable
 
     /// <summary>The default remote (old app): origin, else the first. The remote button can choose another.</summary>
     internal static string? PickRemote(IReadOnlyList<RemoteInfo> remotes) =>
-        remotes.FirstOrDefault(r => r.Name == "origin")?.Name ?? remotes.FirstOrDefault()?.Name;
+        remotes.FirstOrDefault(r => r.Name == "origin")?.Name ?? (remotes.Count > 0 ? remotes[0].Name : null);
 
     /// <summary>Filters and lays out the loaded DAG for the visible branches, off the UI thread.</summary>
     private async Task LayoutAsync()

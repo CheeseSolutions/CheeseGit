@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using CheeseGit.App.Services;
@@ -268,6 +269,7 @@ public sealed partial class SettingsDialogViewModel : DialogViewModel
 
     public static string[] LfsDownloadLabels { get; } = ["Only when I ask", "Up to 1 MB", "Up to 10 MB", "Up to 32 MB"];
 
+    [SuppressMessage("Performance", "CA1822", Justification = "Bound from MainWindow.axaml, which binds instance members.")]
     public IReadOnlyList<string> LfsDownloadChoices => LfsDownloadLabels;
 
     [ObservableProperty]
@@ -284,6 +286,7 @@ public sealed partial class SettingsDialogViewModel : DialogViewModel
     /// <summary>Labels for <see cref="Services.SwitchChanges"/>, in its order.</summary>
     public static string[] SwitchChoices { get; } = ["Ask each time", "Bring them to the new branch", "Leave them on the old branch"];
 
+    [SuppressMessage("Performance", "CA1822", Justification = "Bound from MainWindow.axaml, which binds instance members.")]
     public IReadOnlyList<string> SwitchChangesChoices => SwitchChoices;
 
     [ObservableProperty]
@@ -297,6 +300,7 @@ public sealed partial class SettingsDialogViewModel : DialogViewModel
         this._store.Save();
     }
 
+    [SuppressMessage("Performance", "CA1822", Justification = "Bound from MainWindow.axaml, which binds instance members.")]
     public IReadOnlyList<string> Themes => ThemeManager.Choices;
 
     public IReadOnlyList<string> UiScaleChoices { get; } = MainViewModel.UiScaleChoices.Select(UiScaleLabel).ToList();
@@ -322,8 +326,10 @@ public sealed partial class SettingsDialogViewModel : DialogViewModel
         _syncingUiScale = false;
     }
 
+    [SuppressMessage("Performance", "CA1822", Justification = "Bound from MainWindow.axaml, which binds instance members.")]
     public string ConfigFolder => SettingsStore.DefaultDirectory;
 
+    [SuppressMessage("Performance", "CA1822", Justification = "Bound from MainWindow.axaml, which binds instance members.")]
     public bool IsLinux => OperatingSystem.IsLinux();
 
     [ObservableProperty]
@@ -507,6 +513,7 @@ public sealed partial class CreateRepositoryDialogViewModel(string? parentFolder
     }
 }
 
+[SuppressMessage("Design", "CA1001", Justification = "Each operation disposes its CancellationTokenSource (using var cts); the field only lets Cancel reach the running one.")]
 public sealed partial class CloneRepositoryDialogViewModel(string? parentFolder) : NewRepositoryDialogViewModel(parentFolder)
 {
     private CancellationTokenSource? _cancel;

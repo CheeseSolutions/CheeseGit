@@ -74,7 +74,7 @@ public sealed class MergeToolRegistry
     public MergeTool? Pick(string? preferredId)
     {
         var available = Available();
-        return available.FirstOrDefault(t => t.Id == preferredId) ?? available.FirstOrDefault();
+        return available.FirstOrDefault(t => t.Id == preferredId) ?? (available.Count > 0 ? available[0] : null);
     }
 
     /// <summary>

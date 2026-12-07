@@ -7,6 +7,9 @@ namespace CheeseGit.Core.Repository;
 /// <summary>History topology for the graph view.</summary>
 public sealed partial class GitRepository
 {
+    private static readonly string[] DefaultBranchRefs = ["refs/heads/main", "refs/heads/master"];
+    private static readonly string[] DefaultBranchNames = ["main", "master"];
+
     /// <summary>
     /// Loads the commits reachable from the requested branches (plus the
     /// remote's default branch, to show fork points, and HEAD when detached),
@@ -56,14 +59,14 @@ public sealed partial class GitRepository
     private static List<string> LocalBranches(IEnumerable<string> branches) =>
         branches.Where(b => b.StartsWith("refs/heads/", StringComparison.Ordinal)).ToList();
 
-    private static string? DefaultBranchOf(string? remoteDefault, string? remote, IReadOnlySet<string> locals)
+    private static string? DefaultBranchOf(string? remoteDefault, string? remote, HashSet<string> locals)
     {
         if (remoteDefault is not null && remote is not null && remoteDefault.StartsWith($"refs/remotes/{remote}/", StringComparison.Ordinal))
         {
             var local = "refs/heads/" + remoteDefault[$"refs/remotes/{remote}/".Length..];
             return locals.Contains(local) ? local : remoteDefault;
         }
-        return new[] { "refs/heads/main", "refs/heads/master" }.FirstOrDefault(locals.Contains);
+        return DefaultBranchRefs.FirstOrDefault(locals.Contains);
     }
 
     /// <summary>
@@ -128,7 +131,7 @@ public sealed partial class GitRepository
     {
         var symbolic = await TryReadAsync(["symbolic-ref", "--quiet", $"refs/remotes/{remote}/HEAD"], ct: ct);
         if (symbolic.Success) return symbolic.StdoutText.Trim();
-        return new[] { "main", "master" }.Select(name => $"refs/remotes/{remote}/{name}").FirstOrDefault(refNames.Contains);
+        return DefaultBranchNames.Select(name => $"refs/remotes/{remote}/{name}").FirstOrDefault(refNames.Contains);
     }
 
     /// <summary>

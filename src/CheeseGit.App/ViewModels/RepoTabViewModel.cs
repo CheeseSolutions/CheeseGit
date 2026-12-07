@@ -535,10 +535,10 @@ public sealed partial class RepoTabViewModel : ObservableObject, IDisposable
     /// Runs a mutation on the session's queue. Failures become an error
     /// banner; the session refreshes either way. Returns false on failure.
     /// </summary>
-    public async Task<bool> RunAsync(OperationLabel label, Func<GitRepository, CancellationToken, Task> operation, SnapshotParts invalidates = SnapshotParts.All, CancellationToken ct = default, bool blocking = false)
+    public async Task<bool> RunAsync(OperationLabel label, Func<GitRepository, CancellationToken, Task> operation, SnapshotParts invalidates = SnapshotParts.All, bool blocking = false, CancellationToken ct = default)
     {
         if (Session is not { } session) return false;
-        if (blocking) return await BlockWhileAsync(label, () => RunAsync(label, operation, invalidates, ct));
+        if (blocking) return await BlockWhileAsync(label, () => RunAsync(label, operation, invalidates, ct: ct));
         var started = DateTimeOffset.Now;
         try
         {

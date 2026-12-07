@@ -212,7 +212,7 @@ public sealed partial class FileListViewModel(StagingViewModel owner, DiffArea a
     /// order) with item-level changes when there are few, so the list keeps its
     /// scroll position; a reset otherwise.
     /// </summary>
-    private static void UpdateRows(BulkObservableCollection<FileRow> rows, IReadOnlyList<FileRow> target)
+    private static void UpdateRows(BulkObservableCollection<FileRow> rows, List<FileRow> target)
     {
         var keep = target.ToHashSet();
         var removals = rows.Count(r => !keep.Contains(r));
@@ -618,7 +618,7 @@ public sealed partial class StagingViewModel : ObservableObject
     /// instead (previous, else next), as the old app did for single-file
     /// actions; bulk actions clear the diff.
     /// </summary>
-    private void MoveCurrentAwayFrom(IReadOnlyList<FileRow> rows)
+    private void MoveCurrentAwayFrom(List<FileRow> rows)
     {
         var diff = _tab.Diff;
         if (diff.Path is not { } current || rows.Count == 0 || rows[0].Area != diff.Area || !rows.Any(r => r.Path == current)) return;

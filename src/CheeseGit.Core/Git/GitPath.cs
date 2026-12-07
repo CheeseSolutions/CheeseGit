@@ -64,6 +64,14 @@ public readonly struct GitPath : IEquatable<GitPath>, IComparable<GitPath>
 
     public static bool operator !=(GitPath left, GitPath right) => !left.Equals(right);
 
+    public static bool operator <(GitPath left, GitPath right) => left.CompareTo(right) < 0;
+
+    public static bool operator <=(GitPath left, GitPath right) => left.CompareTo(right) <= 0;
+
+    public static bool operator >(GitPath left, GitPath right) => left.CompareTo(right) > 0;
+
+    public static bool operator >=(GitPath left, GitPath right) => left.CompareTo(right) >= 0;
+
     /// <summary>
     /// The path as a command-line pathspec. Arguments reach git as UTF-8, so a
     /// path that is not valid UTF-8 cannot be passed literally; it becomes a
@@ -86,7 +94,7 @@ public readonly struct GitPath : IEquatable<GitPath>, IComparable<GitPath>
             else
             {
                 if (rune.Value is '*' or '?' or '[' or '\\') sb.Append('\\');
-                sb.Append(rune.ToString());
+                sb.Append(rune);
             }
             rest = rest[consumed..];
         }

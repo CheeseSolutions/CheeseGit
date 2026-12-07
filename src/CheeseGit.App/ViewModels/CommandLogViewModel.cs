@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using Avalonia.Threading;
 using CheeseGit.Core.Diagnostics;
@@ -251,6 +252,7 @@ public sealed partial class CommandLogViewModel : ObservableObject, IDisposable
     private void Toggle() => IsOpen = !IsOpen;
 
     [RelayCommand]
+    [SuppressMessage("Performance", "CA1822", Justification = "[RelayCommand] generates an instance command from it.")]
     private void ToggleEntry(OperationEntry entry) => entry.IsExpanded = !entry.IsExpanded;
 
     [RelayCommand]

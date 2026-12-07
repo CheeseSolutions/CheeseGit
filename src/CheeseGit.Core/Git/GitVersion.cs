@@ -20,6 +20,16 @@ public sealed record GitVersion(int Major, int Minor, int Patch, string Raw) : I
     public int CompareTo(GitVersion? other) =>
         other is null ? 1 : (Major, Minor, Patch).CompareTo((other.Major, other.Minor, other.Patch));
 
+    public static bool operator <(GitVersion? left, GitVersion? right) => Compare(left, right) < 0;
+
+    public static bool operator <=(GitVersion? left, GitVersion? right) => Compare(left, right) <= 0;
+
+    public static bool operator >(GitVersion? left, GitVersion? right) => Compare(left, right) > 0;
+
+    public static bool operator >=(GitVersion? left, GitVersion? right) => Compare(left, right) >= 0;
+
+    private static int Compare(GitVersion? left, GitVersion? right) => left is null ? (right is null ? 0 : -1) : left.CompareTo(right);
+
     /// <summary>Parses <c>git version 2.43.0</c>, <c>git version 2.39.3 (Apple Git-146)</c>, <c>git version 2.45.1.windows.1</c>.</summary>
     public static GitVersion? TryParse(string output)
     {
@@ -35,7 +45,7 @@ public sealed record GitVersion(int Major, int Minor, int Patch, string Raw) : I
 
     /// <summary>Runs <c>git version</c>.</summary>
     /// <param name="directory">Where to run it; the command log names the repository after it (default: the current directory).</param>
-    public static async Task<GitVersion> DetectAsync(GitRunner git, CancellationToken ct = default, string? directory = null)
+    public static async Task<GitVersion> DetectAsync(GitRunner git, string? directory = null, CancellationToken ct = default)
     {
         var result = await git.RunCheckedAsync("Detect git version", directory ?? Directory.GetCurrentDirectory(), ["version"], ct: ct);
         return TryParse(Encoding.UTF8.GetString(result.Stdout))
