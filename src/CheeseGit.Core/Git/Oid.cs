@@ -76,6 +76,14 @@ public readonly struct Oid : IEquatable<Oid>, IComparable<Oid>
 
     public static bool operator !=(Oid left, Oid right) => !left.Equals(right);
 
+    public static bool operator <(Oid left, Oid right) => left.CompareTo(right) < 0;
+
+    public static bool operator <=(Oid left, Oid right) => left.CompareTo(right) <= 0;
+
+    public static bool operator >(Oid left, Oid right) => left.CompareTo(right) > 0;
+
+    public static bool operator >=(Oid left, Oid right) => left.CompareTo(right) >= 0;
+
     public override string ToString() => ToHex();
 
     private static int HexValue(byte ch) => ch switch

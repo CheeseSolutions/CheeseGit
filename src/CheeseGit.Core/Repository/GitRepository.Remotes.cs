@@ -58,7 +58,7 @@ public sealed partial class GitRepository
                 stdin.AddRange(name);
                 stdin.Add((byte)'\n');
             }
-            await WriteAsync("Prune remote branches", ["update-ref", "--stdin"], stdin.ToArray(), ct);
+            await WriteAsync("Prune remote branches", ["update-ref", "--stdin"], stdin.ToArray(), ct: ct);
         }
         return true;
     }

@@ -88,7 +88,7 @@ public sealed partial class GitRepository
             "Read commit stats",
             ["diff-tree", "--stdin", "-r", "--root", "--diff-merges=first-parent", "--no-renames", "--numstat", "-z"],
             stdin,
-            ct);
+            ct: ct);
 
         // "<oid>\0" starts a commit; "<add>\t<del>\t<path>\0" records follow.
         var records = new Records(result.Stdout, 0);
@@ -206,7 +206,7 @@ public sealed partial class GitRepository
         if (list.Count == 0) return;
         if (list.Count > PathspecCover.Threshold) list = Cover(list, await StatusAsync(ct));
         // "add <path>" also stages deletions of tracked files.
-        await WriteAsync("Stage files", ["add", .. PathspecStdin], GitPath.ToNulSeparated(list), ct);
+        await WriteAsync("Stage files", ["add", .. PathspecStdin], GitPath.ToNulSeparated(list), ct: ct);
     }
 
     /// <summary>See <see cref="PathspecCover"/>.</summary>
@@ -229,10 +229,10 @@ public sealed partial class GitRepository
         if (status.Branch.IsUnborn)
         {
             // No HEAD to reset to: unstaging means removing from the index.
-            await WriteAsync("Unstage files", ["rm", "-q", "--cached", "-r", "--ignore-unmatch", .. PathspecStdin], stdin, ct);
+            await WriteAsync("Unstage files", ["rm", "-q", "--cached", "-r", "--ignore-unmatch", .. PathspecStdin], stdin, ct: ct);
             return;
         }
-        await WriteAsync("Unstage files", ["reset", "-q", .. PathspecStdin], stdin, ct);
+        await WriteAsync("Unstage files", ["reset", "-q", .. PathspecStdin], stdin, ct: ct);
     }
 
     /// <summary>
@@ -249,7 +249,7 @@ public sealed partial class GitRepository
         if (tracked.Count > PathspecCover.Threshold) tracked = Cover(tracked, status);
         if (tracked.Count > 0)
         {
-            await WriteAsync("Discard changes", ["checkout", "-q", .. PathspecStdin], GitPath.ToNulSeparated(tracked), ct);
+            await WriteAsync("Discard changes", ["checkout", "-q", .. PathspecStdin], GitPath.ToNulSeparated(tracked), ct: ct);
         }
         foreach (var path in list.Where(untracked.Contains))
         {
@@ -310,7 +310,7 @@ public sealed partial class GitRepository
         if (patch is null) throw new GitOperationException(GitErrorCode.NothingSelected, "No changed lines are selected.");
         // --whitespace=nowarn: apply.whitespace=error in the user's config
         // must not reject their own lines. --unidiff-zero: diff.context=0.
-        await WriteAsync(operation, ["apply", "--whitespace=nowarn", "--unidiff-zero", .. args], patch, ct);
+        await WriteAsync(operation, ["apply", "--whitespace=nowarn", "--unidiff-zero", .. args], patch, ct: ct);
     }
 
     /// <summary>Commits the index. Returns the new commit.</summary>
@@ -320,7 +320,7 @@ public sealed partial class GitRepository
         // The message goes through stdin: no quoting, no option injection.
         List<string> args = ["commit", "-q", "-F", "-"];
         if (allowEmpty) args.Add("--allow-empty");
-        await WriteAsync("Commit", args, Encoding.UTF8.GetBytes(message), ct);
+        await WriteAsync("Commit", args, Encoding.UTF8.GetBytes(message), ct: ct);
         return await ResolveAsync("HEAD", ct) ?? throw new GitOperationException(GitErrorCode.NotFound, "HEAD does not exist after committing.");
     }
 
@@ -446,8 +446,9 @@ public sealed partial class GitRepository
         var rest = record[(t1 + 1)..];
         var t2 = rest.IndexOf((byte)'\t');
         if (t2 < 0) return false;
-        int.TryParse(record[..t1], out add); // "-" for binary files
-        int.TryParse(rest[..t2], out del);
+        // "-" for binary files: no line counts.
+        add = int.TryParse(record[..t1], out var a) ? a : 0;
+        del = int.TryParse(rest[..t2], out var d) ? d : 0;
         path = rest[(t2 + 1)..];
         return true;
     }

@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics.CodeAnalysis;
 using CheeseGit.Core.Git;
 using CheeseGit.Core.Platform;
 using CheeseGit.Core.Repository;
@@ -258,6 +259,7 @@ public sealed partial class ConflictDialogViewModel : DialogViewModel
 
     public bool HasToolIcon => ToolIcon is not null;
 
+    [SuppressMessage("Performance", "CA1822", Justification = "Bound from MainWindow.axaml, which binds instance members.")]
     public string NoToolTip => "No supported merge tool found (VS Code, Rider, IntelliJ, Meld, KDiff3, Beyond Compare, Vim)";
 
     private void UpdateTools()

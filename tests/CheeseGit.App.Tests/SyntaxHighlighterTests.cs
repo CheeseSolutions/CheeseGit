@@ -38,7 +38,7 @@ public class SyntaxHighlighterTests
         var result = Tokenize("app.js", "const x = \"hello\";\n// comment\n");
 
         Assert.Contains(SyntaxCategory.Keyword, Categories(result[0]));
-        Assert.Contains(SyntaxCategory.String, Categories(result[0]));
+        Assert.Contains(SyntaxCategory.StringLiteral, Categories(result[0]));
         Assert.Contains(SyntaxCategory.Comment, Categories(result[1]));
     }
 
@@ -53,7 +53,7 @@ public class SyntaxHighlighterTests
         var lines = new[] { "\"hello world, a longer string\" + y;", "// comment" };
         new SyntaxHighlighter().Tokenize("app.js", lines); // JIT and grammar loading outside the budget below.
         var result = new SyntaxHighlighter(TimeSpan.FromTicks(1)).Tokenize("app.js", lines);
-        Assert.DoesNotContain(SyntaxCategory.String, Categories(result[1]));
+        Assert.DoesNotContain(SyntaxCategory.StringLiteral, Categories(result[1]));
     }
 
     [Fact]
@@ -158,7 +158,7 @@ public class SyntaxHighlighterTests
         // Tabs are expanded for display; spans must line up with the expanded text, not the raw bytes.
         var diff = Diff("a.py", Line(DiffLineKind.Addition, "\tx = \"s\""));
 
-        var span = Assert.Single(Highlighter.TokenizeDiff(diff, TestContext.Current.CancellationToken)[0][0], s => s.Category == SyntaxCategory.String);
+        var span = Assert.Single(Highlighter.TokenizeDiff(diff, TestContext.Current.CancellationToken)[0][0], s => s.Category == SyntaxCategory.StringLiteral);
 
         Assert.Equal("\"s\"", "    x = \"s\"".Substring(span.Start, span.Length));
     }

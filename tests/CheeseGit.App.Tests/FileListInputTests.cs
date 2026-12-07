@@ -40,7 +40,7 @@ public class FileListInputTests
     private static FileListView ListView(MainWindow window, FileListViewModel list) =>
         window.GetVisualDescendants().OfType<FileListView>().Single(v => v.DataContext == list);
 
-    private static Control RowBorder(Control view, string path) =>
+    private static Border RowBorder(Control view, string path) =>
         view.GetVisualDescendants().OfType<Border>().Single(b => b.Classes.Contains("file-row") && b.DataContext is FileRow r && r.DisplayPath == path);
 
     private static Point Center(Control control, MainWindow window) =>

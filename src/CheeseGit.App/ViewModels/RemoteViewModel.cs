@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text.RegularExpressions;
 using CheeseGit.Core.Git;
 using CheeseGit.Core.Repository;
@@ -54,6 +55,7 @@ public sealed partial class RemoteRow(RemoteViewModel owner, RemoteInfo info, bo
 /// chooses the remote, removes remotes and adds new ones. The chosen remote also decides which
 /// commits the history marks as local-only.
 /// </summary>
+[SuppressMessage("Design", "CA1001", Justification = "Each operation disposes its CancellationTokenSource (using var cts); the field only lets Cancel reach the running one.")]
 public sealed partial class RemoteViewModel(RepoTabViewModel tab) : ObservableObject
 {
     private CancellationTokenSource? _running;

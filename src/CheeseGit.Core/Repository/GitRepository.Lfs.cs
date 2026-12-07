@@ -61,7 +61,7 @@ public sealed partial class GitRepository
         List<string> args = ["check-attr", "-z", "--stdin"];
         if (source is not null && Version.CompareTo(new GitVersion(2, 40, 0, "2.40.0")) >= 0) args.AddRange(["--source", source]);
         args.Add("filter");
-        var result = await ReadAsync("Read attributes", args, GitPath.ToNulSeparated(paths), ct);
+        var result = await ReadAsync("Read attributes", args, GitPath.ToNulSeparated(paths), ct: ct);
         // "<path>\0filter\0<value>\0" per path.
         var records = new Records(result.Stdout, 0);
         while (records.Next(out var path) && records.Next(out _) && records.Next(out var value))
@@ -104,9 +104,9 @@ public sealed partial class GitRepository
     /// it into the local store. Uses the repository's LFS endpoint and credentials as git-lfs would;
     /// concurrent requests for one object share a download. Throws when it cannot be downloaded.
     /// </summary>
-    public async Task<FileContent> DownloadLfsObjectAsync(LfsPointer pointer, long maxBytes, CancellationToken ct = default)
+    public async Task<FileContent> DownloadLfsObjectAsync(LfsPointer lfs, long maxBytes, CancellationToken ct = default)
     {
-        var download = _lfsDownloads.GetOrAdd(pointer.Oid, _ => Git.RunAsync(Root, ["lfs", "smudge"], GitAccess.Read, pointer.Raw));
+        var download = _lfsDownloads.GetOrAdd(lfs.Oid, _ => Git.RunAsync(Root, ["lfs", "smudge"], GitAccess.Read, lfs.Raw));
         GitResult result;
         try
         {
@@ -114,15 +114,15 @@ public sealed partial class GitRepository
         }
         finally
         {
-            if (download.IsCompleted) _lfsDownloads.TryRemove(new KeyValuePair<string, Task<GitResult>>(pointer.Oid, download));
+            if (download.IsCompleted) _lfsDownloads.TryRemove(new KeyValuePair<string, Task<GitResult>>(lfs.Oid, download));
         }
         result.EnsureSuccess("Download from Git LFS");
         // GIT_LFS_SKIP_SMUDGE in the environment makes smudge echo the pointer instead.
-        if (result.Stdout.LongLength != pointer.Size)
+        if (result.Stdout.LongLength != lfs.Size)
         {
-            throw new GitOperationException(GitErrorCode.UnexpectedOutput, $"Git LFS returned {result.Stdout.LongLength} bytes for an object of {pointer.Size} bytes.");
+            throw new GitOperationException(GitErrorCode.UnexpectedOutput, $"Git LFS returned {result.Stdout.LongLength} bytes for an object of {lfs.Size} bytes.");
         }
-        return new FileContent(pointer.Size, pointer.Size <= maxBytes ? result.Stdout : null) { Lfs = pointer };
+        return new FileContent(lfs.Size, lfs.Size <= maxBytes ? result.Stdout : null) { Lfs = lfs };
     }
 
     /// <summary>Whether <c>git lfs</c> runs (git-lfs is installed where git finds it).</summary>
@@ -209,7 +209,7 @@ public sealed partial class GitRepository
         }
         await WriteAsync("Track with Git LFS", ["lfs", "track", pattern], ct: ct);
         if (staged.Count == 0) return;
-        await WriteAsync("Stage as Git LFS files", ["add", "--renormalize", .. PathspecStdin], GitPath.ToNulSeparated(staged), ct);
-        await WriteAsync("Stage .gitattributes", ["add", .. PathspecStdin], GitPath.ToNulSeparated([GitPath.FromString(".gitattributes")]), ct);
+        await WriteAsync("Stage as Git LFS files", ["add", "--renormalize", .. PathspecStdin], GitPath.ToNulSeparated(staged), ct: ct);
+        await WriteAsync("Stage .gitattributes", ["add", .. PathspecStdin], GitPath.ToNulSeparated([GitPath.FromString(".gitattributes")]), ct: ct);
     }
 }

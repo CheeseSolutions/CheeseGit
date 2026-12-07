@@ -4,7 +4,5 @@
   <PropertyGroup>
     <CheeseAppName>CheeseGit</CheeseAppName>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <!-- Exception until the AnalysisLevel PR fixes the ~100 code-analysis findings (CheeseHub work/migrations/cheesegit.md). -->
-    <AnalysisLevel>latest</AnalysisLevel>
   </PropertyGroup>
 </Project>

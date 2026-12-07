@@ -1,5 +1,0 @@
-{
-  "exceptions": {
-    "sdk-override:AnalysisLevel": "latest instead of latest-recommended until about 100 code-analysis findings are fixed in their own PR (CheeseHub work/migrations/cheesegit.md)."
-  }
-}

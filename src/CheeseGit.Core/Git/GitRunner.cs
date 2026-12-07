@@ -187,9 +187,9 @@ public sealed class GitRunner(string gitExecutable = "git")
         IReadOnlyList<string> args,
         GitAccess access = GitAccess.Read,
         ReadOnlyMemory<byte> stdin = default,
-        CancellationToken ct = default,
         bool literalPathspecs = true,
-        Action<string>? stderrLine = null)
+        Action<string>? stderrLine = null,
+        CancellationToken ct = default)
     {
         var started = DateTimeOffset.Now;
         var sw = Stopwatch.StartNew();
@@ -218,11 +218,11 @@ public sealed class GitRunner(string gitExecutable = "git")
         IReadOnlyList<string> args,
         GitAccess access = GitAccess.Read,
         ReadOnlyMemory<byte> stdin = default,
-        CancellationToken ct = default,
         bool literalPathspecs = true,
-        Action<string>? stderrLine = null)
+        Action<string>? stderrLine = null,
+        CancellationToken ct = default)
     {
-        var result = await RunAsync(workingDirectory, args, access, stdin, ct, literalPathspecs, stderrLine);
+        var result = await RunAsync(workingDirectory, args, access, stdin, literalPathspecs, stderrLine, ct);
         return result.EnsureSuccess(operation);
     }
 
@@ -239,8 +239,8 @@ public sealed class GitRunner(string gitExecutable = "git")
         GitRecordHandler handler,
         GitAccess access = GitAccess.Read,
         ReadOnlyMemory<byte> stdin = default,
-        CancellationToken ct = default,
-        bool literalPathspecs = true)
+        bool literalPathspecs = true,
+        CancellationToken ct = default)
     {
         var started = DateTimeOffset.Now;
         var sw = Stopwatch.StartNew();

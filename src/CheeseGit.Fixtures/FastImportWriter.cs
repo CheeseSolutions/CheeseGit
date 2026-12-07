@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text;
 
 namespace CheeseGit.Fixtures;
@@ -18,6 +19,7 @@ public sealed record FileOp(byte[] Path, byte[]? Content, string Mode = "100644"
 /// identities, dates and parents), stores paths as raw bytes, and imports
 /// 100k commits in seconds.
 /// </summary>
+[SuppressMessage("Design", "CA1001", Justification = "A MemoryStream holds no resource to release.")]
 public sealed class FastImportWriter
 {
     /// <summary>Commit times start here and advance one minute per commit, so topo and date order agree.</summary>

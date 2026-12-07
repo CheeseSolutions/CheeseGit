@@ -106,7 +106,7 @@ public class ConflictTests
     [Fact]
     public void Many_predicted_conflicts_are_summarised()
     {
-        var files = new[] { "a", "b", "c", "d", "e" }.Select(p => (Core.Git.GitPath)p).ToList();
+        List<Core.Git.GitPath> files = ["a", "b", "c", "d", "e"];
         Assert.Equal("Conflicts expected in 5 files: a, b, c and 2 more", MergeableBranchRow.Describe(new MergePrediction.Conflicts(files)));
         Assert.Equal("Conflicts expected in 1 file: a", MergeableBranchRow.Describe(new MergePrediction.Conflicts(files[..1])));
         Assert.Null(MergeableBranchRow.Describe(new MergePrediction.Unknown()));

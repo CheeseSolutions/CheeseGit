@@ -97,7 +97,6 @@ public sealed partial class MainViewModel : ObservableObject, IAppShell, IDispos
 
     public bool HasTabs => Tabs.Count > 0;
 
-    public IReadOnlyList<string> ThemeChoices => ThemeManager.Choices;
 
     public string ThemeChoice => Themes.Choice;
 

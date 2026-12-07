@@ -113,11 +113,17 @@ public static class DiffParser
         var at = text.IndexOf(sign);
         if (at < 0) throw new GitOperationException(GitErrorCode.UnexpectedOutput, "Bad hunk header in diff output.");
         text = text[(at + 1)..];
-        Utf8Parser.TryParse(text, out start, out var consumed);
+        if (!Utf8Parser.TryParse(text, out start, out var consumed))
+        {
+            throw new GitOperationException(GitErrorCode.UnexpectedOutput, "Bad hunk header in diff output.");
+        }
         text = text[consumed..];
         if (!text.IsEmpty && text[0] == (byte)',')
         {
-            Utf8Parser.TryParse(text[1..], out count, out consumed);
+            if (!Utf8Parser.TryParse(text[1..], out count, out consumed))
+            {
+                throw new GitOperationException(GitErrorCode.UnexpectedOutput, "Bad hunk header in diff output.");
+            }
             text = text[(consumed + 1)..];
         }
     }

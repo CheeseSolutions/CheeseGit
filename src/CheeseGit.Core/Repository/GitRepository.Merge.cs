@@ -49,7 +49,7 @@ public sealed partial class GitRepository
         var what = source.StartsWith("refs/heads/", StringComparison.Ordinal) ? $"branch '{ShortBranchName(source)}'"
             : source.StartsWith("refs/remotes/", StringComparison.Ordinal) ? $"remote-tracking branch '{ShortBranchName(source)}'"
             : $"commit '{branch}'";
-        var result = await ReadAsync("Merge message", ["fmt-merge-msg"], Encoding.UTF8.GetBytes($"{oid.ToHex()}\t\t{what} of .\n"), ct);
+        var result = await ReadAsync("Merge message", ["fmt-merge-msg"], Encoding.UTF8.GetBytes($"{oid.ToHex()}\t\t{what} of .\n"), ct: ct);
         return result.StdoutText.Trim();
     }
 
@@ -65,7 +65,7 @@ public sealed partial class GitRepository
         if (!await StateFileExistsAsync("MERGE_HEAD", ct)) throw new GitOperationException(GitErrorCode.NotInProgress, "No merge is in progress.");
         var before = await ResolveAsync("HEAD", ct);
         var incoming = await ResolveAsync("MERGE_HEAD", ct);
-        await WriteAsync("Complete merge", ["commit", "-q", "-F", "-"], Encoding.UTF8.GetBytes(message), ct);
+        await WriteAsync("Complete merge", ["commit", "-q", "-F", "-"], Encoding.UTF8.GetBytes(message), ct: ct);
         return incoming is { } i ? await CountCommitsAsync(before, i, ct) : 0;
     }
 
@@ -240,7 +240,7 @@ public sealed partial class GitRepository
                 var stages = await ConflictStagesAsync(path, ct);
                 if ((resolution == ConflictResolution.AcceptCurrent ? stages.Ours : stages.Theirs) is null)
                 {
-                    await WriteAsync("Resolve conflict", ["rm", "-q", "--cached", "--ignore-unmatch", "--pathspec-from-file=-", "--pathspec-file-nul"], stdinPath, ct);
+                    await WriteAsync("Resolve conflict", ["rm", "-q", "--cached", "--ignore-unmatch", "--pathspec-from-file=-", "--pathspec-file-nul"], stdinPath, ct: ct);
                     var full = path.ToFullPath(Root);
                     if (File.Exists(full)) File.Delete(full);
                     return;
@@ -303,10 +303,10 @@ public sealed partial class GitRepository
             // Store the result as a blob in repository form, stage it (which
             // drops the conflict stages), then check it out so the working
             // tree gets the user's filters (autocrlf, ...) applied.
-            var blob = await WriteAsync("Store resolution", ["hash-object", "-w", "--stdin", "--no-filters"], merged.Stdout, ct);
+            var blob = await WriteAsync("Store resolution", ["hash-object", "-w", "--stdin", "--no-filters"], merged.Stdout, ct: ct);
             byte[] entry = [.. Encoding.ASCII.GetBytes($"{mode} {blob.StdoutText.Trim()}\t"), .. path.Bytes, 0];
-            await WriteAsync("Stage resolution", ["update-index", "-z", "--index-info"], entry, ct);
-            await WriteAsync("Write resolution", ["checkout-index", "-f", "-z", "--stdin"], GitPath.ToNulSeparated([path]), ct);
+            await WriteAsync("Stage resolution", ["update-index", "-z", "--index-info"], entry, ct: ct);
+            await WriteAsync("Write resolution", ["checkout-index", "-f", "-z", "--stdin"], GitPath.ToNulSeparated([path]), ct: ct);
         }
         finally
         {
