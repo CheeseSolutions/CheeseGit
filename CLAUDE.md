@@ -23,7 +23,7 @@ Read these first. They hold the design, the reasons behind it and the measuremen
 | `tests/` | Tests | `CheeseGit.Core.Tests`, `CheeseGit.App.Tests` (headless view-model tests against real repos). |
 | `tools/` | Dev tools and scripts | `test-matrix.sh`, `playground.sh`/`.ps1`. Publishing, packaging and the size budget are the CheeseHub `cheese` tool's (`dotnet cheese`, pinned in `dotnet-tools.json`; settings in `cheese.json`). |
 | `packaging/` | Package metadata | Linux desktop file, AppStream metainfo, nfpm (deb/rpm), Flatpak, AUR and winget templates (`*.in`, filled by `dotnet cheese manifests`). |
-| `.github/workflows/` | CI | Thin callers of CheeseHub's reusable workflows: `ci.yml` (style, doctor, fragment check, tests on three OSes, size budget), `release.yml` (release PR, dry run, release). Releases go to GitHub, which the updater reads. |
+| `.github/workflows/` | CI | Thin callers of CheeseHub's reusable workflows: `ci.yml` (style, doctor, fragment check, tests on three OSes, size budget), `release.yml` (release PR, dry run, release), `nightly.yml` (daily prerelease when `main` changed). Releases go to GitHub, which the updater reads. |
 | `docs/` | Documentation | Describes the app as it is: keep it up to date when facts change, and record new measurements, decisions and open items in the matching file rather than as dated history. `docs/screenshots/` holds the README's images. |
 
 **Current state:** every feature in `docs/features.md` is built and tested on Linux; both test suites also pass in CI
