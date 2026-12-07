@@ -23,7 +23,7 @@ public class HeadStashRemoteTests
     {
         using var repo = RepositoryTests.RepoWithCommit();
         using var git = await repo.OpenAsync();
-        var state = await git.HeadAsync();
+        var state = await git.HeadAsync(TestContext.Current.CancellationToken);
         Assert.False(state.BrowsingHistory);
         Assert.Equal(repo.CurrentBranch(), state.Branch);
         Assert.Equal(repo.Head(), state.Commit!.Value.ToHex());
@@ -34,7 +34,7 @@ public class HeadStashRemoteTests
     {
         using var repo = TempRepo.Init();
         using var git = await repo.OpenAsync();
-        var state = await git.HeadAsync();
+        var state = await git.HeadAsync(TestContext.Current.CancellationToken);
         Assert.True(state.IsUnborn);
         Assert.False(state.BrowsingHistory);
         Assert.NotNull(state.Branch);
@@ -45,9 +45,9 @@ public class HeadStashRemoteTests
     {
         using var repo = RepoWithTwoCommits(out var first);
         using var git = await repo.OpenAsync();
-        await git.CheckoutCommitAsync(first);
-        Assert.True((await git.HeadAsync()).BrowsingHistory);
-        Assert.Null(await git.CurrentBranchAsync());
+        await git.CheckoutCommitAsync(first, TestContext.Current.CancellationToken);
+        Assert.True((await git.HeadAsync(TestContext.Current.CancellationToken)).BrowsingHistory);
+        Assert.Null(await git.CurrentBranchAsync(TestContext.Current.CancellationToken));
         Assert.Equal("HEAD", repo.CurrentBranch());
     }
 
@@ -57,10 +57,10 @@ public class HeadStashRemoteTests
         using var repo = RepoWithTwoCommits(out var first);
         using var git = await repo.OpenAsync();
         var original = repo.CurrentBranch();
-        await git.CheckoutCommitAsync(first);
-        Assert.True((await git.HeadAsync()).BrowsingHistory);
-        await git.SwitchBranchAsync(original);
-        var state = await git.HeadAsync();
+        await git.CheckoutCommitAsync(first, TestContext.Current.CancellationToken);
+        Assert.True((await git.HeadAsync(TestContext.Current.CancellationToken)).BrowsingHistory);
+        await git.SwitchBranchAsync(original, TestContext.Current.CancellationToken);
+        var state = await git.HeadAsync(TestContext.Current.CancellationToken);
         Assert.False(state.BrowsingHistory);
         Assert.Equal(original, state.Branch);
     }
@@ -71,8 +71,8 @@ public class HeadStashRemoteTests
         using var repo = RepoWithTwoCommits(out var first);
         repo.Write("hello.txt", "dirty changes");
         using var git = await repo.OpenAsync();
-        await Assert.ThrowsAsync<GitCommandException>(() => git.CheckoutCommitAsync(first));
-        Assert.False((await git.HeadAsync()).BrowsingHistory);
+        await Assert.ThrowsAsync<GitCommandException>(() => git.CheckoutCommitAsync(first, TestContext.Current.CancellationToken));
+        Assert.False((await git.HeadAsync(TestContext.Current.CancellationToken)).BrowsingHistory);
     }
 
     [Fact]
@@ -80,9 +80,9 @@ public class HeadStashRemoteTests
     {
         using var repo = RepoWithTwoCommits(out var first);
         using var git = await repo.OpenAsync();
-        await git.CheckoutCommitAsync(first);
-        await git.CreateBranchAsync("new-feature");
-        var state = await git.HeadAsync();
+        await git.CheckoutCommitAsync(first, TestContext.Current.CancellationToken);
+        await git.CreateBranchAsync("new-feature", ct: TestContext.Current.CancellationToken);
+        var state = await git.HeadAsync(TestContext.Current.CancellationToken);
         Assert.False(state.BrowsingHistory);
         Assert.Equal("new-feature", state.Branch);
         Assert.Equal(first, state.Commit);
@@ -94,11 +94,11 @@ public class HeadStashRemoteTests
         using var repo = RepositoryTests.RepoWithCommit();
         using var git = await repo.OpenAsync();
         var main = repo.CurrentBranch();
-        await git.CreateBranchAsync("feature/my-thing");
-        Assert.Equal("feature/my-thing", await git.CurrentBranchAsync());
-        await git.SwitchBranchAsync(main);
-        await git.SwitchBranchAsync("feature/my-thing");
-        var state = await git.HeadAsync();
+        await git.CreateBranchAsync("feature/my-thing", ct: TestContext.Current.CancellationToken);
+        Assert.Equal("feature/my-thing", await git.CurrentBranchAsync(TestContext.Current.CancellationToken));
+        await git.SwitchBranchAsync(main, TestContext.Current.CancellationToken);
+        await git.SwitchBranchAsync("feature/my-thing", TestContext.Current.CancellationToken);
+        var state = await git.HeadAsync(TestContext.Current.CancellationToken);
         Assert.False(state.BrowsingHistory);
         Assert.Equal("feature/my-thing", state.Branch);
     }
@@ -109,13 +109,13 @@ public class HeadStashRemoteTests
         using var repo = RepositoryTests.RepoWithCommit();
         using var git = await repo.OpenAsync();
         var main = repo.CurrentBranch();
-        await git.CreateBranchAsync("feature/xyz");
+        await git.CreateBranchAsync("feature/xyz", ct: TestContext.Current.CancellationToken);
         var tip = repo.CommitFile("feature.txt", "feature work", "feature commit");
-        await git.SwitchBranchAsync(main);
-        Assert.Contains(await git.ListBranchesAsync(), b => b.Name == "feature/xyz");
+        await git.SwitchBranchAsync(main, TestContext.Current.CancellationToken);
+        Assert.Contains(await git.ListBranchesAsync(TestContext.Current.CancellationToken), b => b.Name == "feature/xyz");
 
-        await git.SwitchBranchAsync("feature/xyz");
-        var state = await git.HeadAsync();
+        await git.SwitchBranchAsync("feature/xyz", TestContext.Current.CancellationToken);
+        var state = await git.HeadAsync(TestContext.Current.CancellationToken);
         Assert.False(state.BrowsingHistory);
         Assert.Equal("feature/xyz", state.Branch);
         Assert.Equal(tip, state.Commit!.Value.ToHex());
@@ -126,8 +126,8 @@ public class HeadStashRemoteTests
     {
         using var repo = RepositoryTests.RepoWithCommit();
         using var git = await repo.OpenAsync();
-        await git.CheckoutCommitAsync(Oid.ParseHex(repo.Head()));
-        var state = await git.HeadAsync();
+        await git.CheckoutCommitAsync(Oid.ParseHex(repo.Head()), TestContext.Current.CancellationToken);
+        var state = await git.HeadAsync(TestContext.Current.CancellationToken);
         Assert.True(state.BrowsingHistory);
         Assert.Equal(repo.Raw("for-each-ref", "--format=%(refname:short)", "refs/heads/").Trim(), state.Branch);
     }
@@ -138,11 +138,11 @@ public class HeadStashRemoteTests
         using var repo = RepositoryTests.RepoWithCommit();
         using var git = await repo.OpenAsync();
         var main = repo.CurrentBranch();
-        await git.CreateBranchAsync("feature/dashboard");
+        await git.CreateBranchAsync("feature/dashboard", ct: TestContext.Current.CancellationToken);
         var tip = repo.CommitFile("dash.txt", "d", "dashboard commit");
-        await git.SwitchBranchAsync(main);
-        await git.CheckoutCommitAsync(Oid.ParseHex(tip));
-        var state = await git.HeadAsync();
+        await git.SwitchBranchAsync(main, TestContext.Current.CancellationToken);
+        await git.CheckoutCommitAsync(Oid.ParseHex(tip), TestContext.Current.CancellationToken);
+        var state = await git.HeadAsync(TestContext.Current.CancellationToken);
         Assert.True(state.BrowsingHistory);
         Assert.Equal("feature/dashboard", state.Branch);
     }
@@ -153,10 +153,10 @@ public class HeadStashRemoteTests
         using var repo = RepositoryTests.RepoWithCommit();
         var initial = Oid.ParseHex(repo.Head());
         using var git = await repo.OpenAsync();
-        await git.CreateBranchAsync("other-branch");
+        await git.CreateBranchAsync("other-branch", ct: TestContext.Current.CancellationToken);
         repo.CommitFile("other.txt", "other", "other commit");
-        await git.CheckoutCommitAsync(initial);
-        var state = await git.HeadAsync();
+        await git.CheckoutCommitAsync(initial, TestContext.Current.CancellationToken);
+        var state = await git.HeadAsync(TestContext.Current.CancellationToken);
         Assert.True(state.BrowsingHistory);
         Assert.False(string.IsNullOrEmpty(state.Branch));
         Assert.DoesNotContain("(", state.Branch);
@@ -170,7 +170,7 @@ public class HeadStashRemoteTests
         using var repo = RepositoryTests.RepoWithCommit();
         repo.Write("hello.txt", "world\n");
         using var git = await repo.OpenAsync();
-        var lines = (await git.DiffFileAsync("hello.txt", DiffArea.Unstaged)).Hunks[0].Lines;
+        var lines = (await git.DiffFileAsync("hello.txt", DiffArea.Unstaged, TestContext.Current.CancellationToken)).Hunks[0].Lines;
         Assert.Equal(["hello"], lines.Where(l => l.Kind == DiffLineKind.Deletion).Select(l => l.Text));
         Assert.Equal(["world"], lines.Where(l => l.Kind == DiffLineKind.Addition).Select(l => l.Text));
         Assert.True(lines.Single(l => l.Kind == DiffLineKind.Deletion).NoNewlineAtEnd);
@@ -182,7 +182,7 @@ public class HeadStashRemoteTests
         using var repo = RepositoryTests.RepoWithCommit();
         var hash = repo.CommitFile("hello.txt", "world\n", "change hello to world");
         using var git = await repo.OpenAsync();
-        var lines = (await git.DiffCommitFileAsync(Oid.ParseHex(hash), "hello.txt")).Hunks[0].Lines;
+        var lines = (await git.DiffCommitFileAsync(Oid.ParseHex(hash), "hello.txt", TestContext.Current.CancellationToken)).Hunks[0].Lines;
         Assert.Equal(["hello"], lines.Where(l => l.Kind == DiffLineKind.Deletion).Select(l => l.Text));
         Assert.Equal(["world"], lines.Where(l => l.Kind == DiffLineKind.Addition).Select(l => l.Text));
     }
@@ -194,8 +194,8 @@ public class HeadStashRemoteTests
         var first = repo.Head();
         repo.CommitFile("hello.txt", "changed", "second");
         using var git = await repo.OpenAsync();
-        Assert.Equal("hello", Encoding.UTF8.GetString((await git.ShowFileAsync(first, "hello.txt"))!));
-        Assert.Null(await git.ShowFileAsync(first, "missing.txt"));
+        Assert.Equal("hello", Encoding.UTF8.GetString((await git.ShowFileAsync(first, "hello.txt", TestContext.Current.CancellationToken))!));
+        Assert.Null(await git.ShowFileAsync(first, "missing.txt", TestContext.Current.CancellationToken));
     }
 
     // ── Stashes ───────────────────────────────────────────────────────
@@ -213,12 +213,12 @@ public class HeadStashRemoteTests
         using var repo = RepositoryTests.RepoWithCommit();
         using var git = await repo.OpenAsync();
         await StashChange(git, repo, "stashed content", "my stash message");
-        var stash = Assert.Single(await git.ListStashesAsync());
+        var stash = Assert.Single(await git.ListStashesAsync(TestContext.Current.CancellationToken));
         Assert.Equal(0, stash.Index);
         Assert.Contains("my stash message", stash.Message);
         Assert.Equal("Test User", stash.Author);
         Assert.Equal(repo.Raw("rev-parse", "stash@{0}").Trim(), stash.Oid.ToHex());
-        Assert.Empty((await git.StatusAsync()).Staged);
+        Assert.Empty((await git.StatusAsync(TestContext.Current.CancellationToken)).Staged);
     }
 
     [Fact]
@@ -237,7 +237,7 @@ public class HeadStashRemoteTests
     {
         using var repo = RepositoryTests.RepoWithCommit();
         using var git = await repo.OpenAsync();
-        Assert.Empty(await git.ListStashesAsync());
+        Assert.Empty(await git.ListStashesAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -246,8 +246,8 @@ public class HeadStashRemoteTests
         using var repo = RepositoryTests.RepoWithCommit();
         using var git = await repo.OpenAsync();
         await StashChange(git, repo, "stashed", "test stash");
-        await git.StashApplyAsync(0);
-        Assert.Single(await git.ListStashesAsync());
+        await git.StashApplyAsync(0, TestContext.Current.CancellationToken);
+        Assert.Single(await git.ListStashesAsync(TestContext.Current.CancellationToken));
         Assert.Equal("stashed", repo.ReadNormalized("hello.txt"));
     }
 
@@ -257,8 +257,8 @@ public class HeadStashRemoteTests
         using var repo = RepositoryTests.RepoWithCommit();
         using var git = await repo.OpenAsync();
         await StashChange(git, repo, "stashed", "test stash");
-        await git.StashPopAsync(0);
-        Assert.Empty(await git.ListStashesAsync());
+        await git.StashPopAsync(0, TestContext.Current.CancellationToken);
+        Assert.Empty(await git.ListStashesAsync(TestContext.Current.CancellationToken));
         Assert.Equal("stashed", repo.ReadNormalized("hello.txt"));
     }
 
@@ -269,9 +269,9 @@ public class HeadStashRemoteTests
         using var git = await repo.OpenAsync();
         await StashChange(git, repo, "one", "stash one");
         await StashChange(git, repo, "two", "stash two");
-        Assert.Equal(2, (await git.ListStashesAsync()).Count);
-        await git.StashDropAsync(0);
-        Assert.Contains("stash one", Assert.Single(await git.ListStashesAsync()).Message);
+        Assert.Equal(2, (await git.ListStashesAsync(TestContext.Current.CancellationToken)).Count);
+        await git.StashDropAsync(0, TestContext.Current.CancellationToken);
+        Assert.Contains("stash one", Assert.Single(await git.ListStashesAsync(TestContext.Current.CancellationToken)).Message);
     }
 
     [Fact]
@@ -280,9 +280,9 @@ public class HeadStashRemoteTests
         using var repo = RepositoryTests.RepoWithCommit();
         repo.Write("new.txt", "new");
         using var git = await repo.OpenAsync();
-        await git.StageAsync(["new.txt"]);
+        await git.StageAsync(["new.txt"], TestContext.Current.CancellationToken);
         await StashChange(git, repo, "changed", "multi file stash");
-        var files = await git.ListStashFilesAsync(0);
+        var files = await git.ListStashFilesAsync(0, TestContext.Current.CancellationToken);
         Assert.Contains(new FileChange("hello.txt", FileStatus.Modified), files);
         Assert.Contains(new FileChange("new.txt", FileStatus.Added), files);
     }
@@ -294,11 +294,11 @@ public class HeadStashRemoteTests
         using var git = await repo.OpenAsync();
         await StashChange(git, repo, "stash file content\n", "content stash");
 
-        var diff = await git.DiffStashFileAsync(0, "hello.txt");
+        var diff = await git.DiffStashFileAsync(0, "hello.txt", TestContext.Current.CancellationToken);
         Assert.Equal("hello.txt", diff.Path.ToString());
         Assert.NotEmpty(diff.Hunks);
-        Assert.Contains(await git.StashFileStatsAsync(0), s => s.Path.ToString() == "hello.txt");
-        Assert.Equal("stash file content", Encoding.UTF8.GetString((await git.ShowFileAtStashAsync(0, "hello.txt"))!).Trim());
+        Assert.Contains(await git.StashFileStatsAsync(0, TestContext.Current.CancellationToken), s => s.Path.ToString() == "hello.txt");
+        Assert.Equal("stash file content", Encoding.UTF8.GetString((await git.ShowFileAtStashAsync(0, "hello.txt", TestContext.Current.CancellationToken))!).Trim());
     }
 
     [Fact]
@@ -309,7 +309,7 @@ public class HeadStashRemoteTests
         repo.Raw("config", "stash.showStat", "true");
         using var git = await repo.OpenAsync();
         await StashChange(git, repo, "x\n", "s");
-        Assert.Equal([new FileChange("hello.txt", FileStatus.Modified)], await git.ListStashFilesAsync(0));
+        Assert.Equal([new FileChange("hello.txt", FileStatus.Modified)], await git.ListStashFilesAsync(0, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -319,7 +319,7 @@ public class HeadStashRemoteTests
         using var git = await repo.OpenAsync();
         await StashChange(git, repo, "first", "first stash");
         await StashChange(git, repo, "second", "second stash");
-        var stashes = await git.ListStashesAsync();
+        var stashes = await git.ListStashesAsync(TestContext.Current.CancellationToken);
         Assert.Equal(2, stashes.Count);
         Assert.Contains("second stash", stashes[0].Message);
         Assert.Equal(0, stashes[0].Index);
@@ -336,18 +336,18 @@ public class HeadStashRemoteTests
         repo.Write("notes/new.md", "one\ntwo\n");
         repo.Raw("stash", "push", "-q", "--include-untracked", "-m", "with untracked");
         using var git = await repo.OpenAsync();
-        var stash = Assert.Single(await git.ListStashesAsync()).Oid;
+        var stash = Assert.Single(await git.ListStashesAsync(TestContext.Current.CancellationToken)).Oid;
 
-        var files = await git.ListStashFilesAsync(stash);
+        var files = await git.ListStashFilesAsync(stash, TestContext.Current.CancellationToken);
         Assert.Equal(2, files.Count);
         Assert.Contains(new FileChange("hello.txt", FileStatus.Modified), files);
         Assert.Contains(new FileChange("notes/new.md", FileStatus.Untracked), files);
-        Assert.Equal(files, await git.ListStashFilesAsync(0));
+        Assert.Equal(files, await git.ListStashFilesAsync(0, TestContext.Current.CancellationToken));
 
-        var diff = await git.DiffStashFileAsync(stash, "notes/new.md");
+        var diff = await git.DiffStashFileAsync(stash, "notes/new.md", TestContext.Current.CancellationToken);
         Assert.Equal("notes/new.md", diff.Path.ToString());
         Assert.Equal(2, diff.Hunks.Sum(h => h.Lines.Count(l => l.Kind == DiffLineKind.Addition)));
-        Assert.Contains(await git.StashFileStatsAsync(stash), s => s.Path.ToString() == "notes/new.md" && s.Additions == 2);
+        Assert.Contains(await git.StashFileStatsAsync(stash, TestContext.Current.CancellationToken), s => s.Path.ToString() == "notes/new.md" && s.Additions == 2);
     }
 
     [Fact]
@@ -357,8 +357,8 @@ public class HeadStashRemoteTests
         repo.Write("loose.txt", "not stashed");
         using var git = await repo.OpenAsync();
         await StashChange(git, repo, "x\n", "s");
-        var stash = Assert.Single(await git.ListStashesAsync()).Oid;
-        Assert.Equal([new FileChange("hello.txt", FileStatus.Modified)], await git.ListStashFilesAsync(stash));
+        var stash = Assert.Single(await git.ListStashesAsync(TestContext.Current.CancellationToken)).Oid;
+        Assert.Equal([new FileChange("hello.txt", FileStatus.Modified)], await git.ListStashFilesAsync(stash, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -369,11 +369,11 @@ public class HeadStashRemoteTests
         await StashChange(git, repo, "stashed\n", "s");
         repo.CommitFile("hello.txt", "committed meanwhile\n", "meanwhile");
 
-        Assert.Equal(StashApplyResult.Conflicts, await git.StashPopAsync(0));
-        var entry = Assert.Single(await git.ListStashesAsync());
+        Assert.Equal(StashApplyResult.Conflicts, await git.StashPopAsync(0, TestContext.Current.CancellationToken));
+        var entry = Assert.Single(await git.ListStashesAsync(TestContext.Current.CancellationToken));
         Assert.Contains("hello.txt", repo.Raw("diff", "--name-only", "--diff-filter=U"));
         // Paused, like a merge: the banner and the conflict dialog take it from here.
-        Assert.Equal(new OperationState(OperationKind.StashApply, entry.Message, 1), await git.OperationStateAsync());
+        Assert.Equal(new OperationState(OperationKind.StashApply, entry.Message, 1), await git.OperationStateAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -385,14 +385,14 @@ public class HeadStashRemoteTests
             using var git = await repo.OpenAsync();
             await StashChange(git, repo, "stashed\n", "s");
             repo.CommitFile("hello.txt", "committed meanwhile\n", "meanwhile");
-            Assert.Equal(StashApplyResult.Conflicts, pop ? await git.StashPopAsync(0) : await git.StashApplyAsync(0));
+            Assert.Equal(StashApplyResult.Conflicts, pop ? await git.StashPopAsync(0, TestContext.Current.CancellationToken) : await git.StashApplyAsync(0, TestContext.Current.CancellationToken));
 
-            await git.ResolveConflictAsync("hello.txt", ConflictResolution.AcceptIncoming);
-            await git.ContinueOperationAsync(OperationKind.StashApply, "");
+            await git.ResolveConflictAsync("hello.txt", ConflictResolution.AcceptIncoming, TestContext.Current.CancellationToken);
+            await git.ContinueOperationAsync(OperationKind.StashApply, "", TestContext.Current.CancellationToken);
 
             Assert.Equal("stashed\n", File.ReadAllText(Path.Combine(repo.Path, "hello.txt")).Replace("\r", ""));
-            Assert.Equal(pop ? 0 : 1, (await git.ListStashesAsync()).Count);
-            Assert.Equal(OperationState.None, await git.OperationStateAsync());
+            Assert.Equal(pop ? 0 : 1, (await git.ListStashesAsync(TestContext.Current.CancellationToken)).Count);
+            Assert.Equal(OperationState.None, await git.OperationStateAsync(TestContext.Current.CancellationToken));
         }
     }
 
@@ -406,14 +406,14 @@ public class HeadStashRemoteTests
         repo.Raw("stash", "push", "-q", "-u");
         repo.CommitFile("hello.txt", "committed meanwhile\n", "meanwhile");
         repo.Write("mine.txt", "untracked, not the stash's\n");
-        Assert.Equal(StashApplyResult.Conflicts, await git.StashPopAsync(0));
+        Assert.Equal(StashApplyResult.Conflicts, await git.StashPopAsync(0, TestContext.Current.CancellationToken));
         Assert.True(repo.Exists("new.txt"));
 
-        await git.AbortOperationAsync(OperationKind.StashApply);
+        await git.AbortOperationAsync(OperationKind.StashApply, TestContext.Current.CancellationToken);
 
         Assert.Equal("?? mine.txt\n", repo.Raw("status", "--porcelain", "--untracked-files=all").Replace("\r", ""));
-        Assert.Single(await git.ListStashesAsync());
-        Assert.Equal(OperationState.None, await git.OperationStateAsync());
+        Assert.Single(await git.ListStashesAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(OperationState.None, await git.OperationStateAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -425,17 +425,17 @@ public class HeadStashRemoteTests
         repo.CommitFile("hello.txt", "committed meanwhile\n", "meanwhile");
         repo.CommitFile("other.txt", "one\n", "other");
         repo.Write("other.txt", "my change\n");
-        Assert.Equal(StashApplyResult.Conflicts, await git.StashApplyAsync(0));
-        Assert.False((await git.OperationStateAsync()).CanAbort);
+        Assert.Equal(StashApplyResult.Conflicts, await git.StashApplyAsync(0, TestContext.Current.CancellationToken));
+        Assert.False((await git.OperationStateAsync(TestContext.Current.CancellationToken)).CanAbort);
 
         // A reset would throw the change to other.txt away too.
-        await Assert.ThrowsAsync<GitOperationException>(() => git.AbortOperationAsync(OperationKind.StashApply));
+        await Assert.ThrowsAsync<GitOperationException>(() => git.AbortOperationAsync(OperationKind.StashApply, TestContext.Current.CancellationToken));
         Assert.Equal("my change\n", File.ReadAllText(Path.Combine(repo.Path, "other.txt")).Replace("\r", ""));
 
         // Resolved outside the dialog (a terminal, the staging list): nothing is paused any more.
         repo.Write("hello.txt", "resolved\n");
         repo.Raw("add", "hello.txt");
-        Assert.Equal(OperationState.None, await git.OperationStateAsync());
+        Assert.Equal(OperationState.None, await git.OperationStateAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -444,7 +444,7 @@ public class HeadStashRemoteTests
         using var repo = RepositoryTests.RepoWithCommit();
         using var git = await repo.OpenAsync();
         await StashChange(git, repo, "stashed\n", "s");
-        Assert.Equal(StashApplyResult.Applied, await git.StashApplyAsync(0));
+        Assert.Equal(StashApplyResult.Applied, await git.StashApplyAsync(0, TestContext.Current.CancellationToken));
     }
 
     // ── Remote management ─────────────────────────────────────────────
@@ -455,8 +455,8 @@ public class HeadStashRemoteTests
         using var bare = TempRepo.InitBare();
         using var repo = RepositoryTests.RepoWithCommit();
         using var git = await repo.OpenAsync();
-        await git.AddRemoteAsync("origin", bare.Path);
-        Assert.Equal([new RemoteInfo("origin", bare.Path)], await git.ListRemotesAsync());
+        await git.AddRemoteAsync("origin", bare.Path, TestContext.Current.CancellationToken);
+        Assert.Equal([new RemoteInfo("origin", bare.Path)], await git.ListRemotesAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -464,8 +464,8 @@ public class HeadStashRemoteTests
     {
         using var repo = RepositoryTests.RepoWithCommit();
         using var git = await repo.OpenAsync();
-        await Assert.ThrowsAsync<GitCommandException>(() => git.AddRemoteAsync("broken", Path.Combine(repo.Path, "no-such-repo")));
-        Assert.Empty(await git.ListRemotesAsync());
+        await Assert.ThrowsAsync<GitCommandException>(() => git.AddRemoteAsync("broken", Path.Combine(repo.Path, "no-such-repo"), TestContext.Current.CancellationToken));
+        Assert.Empty(await git.ListRemotesAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -474,7 +474,7 @@ public class HeadStashRemoteTests
         using var bare = TempRepo.InitBare();
         using var clone = TempRepo.CloneOf(bare);
         using var git = await clone.OpenAsync();
-        await Assert.ThrowsAsync<GitCommandException>(() => git.AddRemoteAsync("origin", "https://example.com/dup.git"));
+        await Assert.ThrowsAsync<GitCommandException>(() => git.AddRemoteAsync("origin", "https://example.com/dup.git", TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -483,9 +483,9 @@ public class HeadStashRemoteTests
         using var bare = TempRepo.InitBare();
         using var clone = TempRepo.CloneOf(bare);
         using var git = await clone.OpenAsync();
-        Assert.Equal("origin", Assert.Single(await git.ListRemotesAsync()).Name);
-        await git.RemoveRemoteAsync("origin");
-        Assert.Empty(await git.ListRemotesAsync());
+        Assert.Equal("origin", Assert.Single(await git.ListRemotesAsync(TestContext.Current.CancellationToken)).Name);
+        await git.RemoveRemoteAsync("origin", TestContext.Current.CancellationToken);
+        Assert.Empty(await git.ListRemotesAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -493,7 +493,7 @@ public class HeadStashRemoteTests
     {
         using var repo = RepositoryTests.RepoWithCommit();
         using var git = await repo.OpenAsync();
-        await Assert.ThrowsAsync<GitCommandException>(() => git.RemoveRemoteAsync("nonexistent"));
+        await Assert.ThrowsAsync<GitCommandException>(() => git.RemoveRemoteAsync("nonexistent", TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -503,9 +503,9 @@ public class HeadStashRemoteTests
         using var bare2 = TempRepo.InitBare();
         using var repo = RepositoryTests.RepoWithCommit();
         using var git = await repo.OpenAsync();
-        await git.AddRemoteAsync("origin", bare1.Path);
-        await git.AddRemoteAsync("mirror", bare2.Path);
-        Assert.Equal(["origin", "mirror"], (await git.ListRemotesAsync()).Select(r => r.Name));
+        await git.AddRemoteAsync("origin", bare1.Path, TestContext.Current.CancellationToken);
+        await git.AddRemoteAsync("mirror", bare2.Path, TestContext.Current.CancellationToken);
+        Assert.Equal(["origin", "mirror"], (await git.ListRemotesAsync(TestContext.Current.CancellationToken)).Select(r => r.Name));
     }
 
     [Fact]
@@ -513,7 +513,7 @@ public class HeadStashRemoteTests
     {
         using var repo = RepositoryTests.RepoWithCommit();
         using var git = await repo.OpenAsync();
-        var e = await Assert.ThrowsAsync<GitOperationException>(() => git.FetchAsync("--upload-pack=touch pwned"));
+        var e = await Assert.ThrowsAsync<GitOperationException>(() => git.FetchAsync("--upload-pack=touch pwned", ct: TestContext.Current.CancellationToken));
         Assert.Equal(GitErrorCode.InvalidName, e.Code);
     }
 
@@ -543,13 +543,13 @@ public class HeadStashRemoteTests
         var log = new List<GitInvocation>();
         repo.Git.Invoked += log.Add;
 
-        await git.StageAsync(names.Select(GitPath.FromString));
+        await git.StageAsync(names.Select(GitPath.FromString), TestContext.Current.CancellationToken);
         Assert.Single(log, e => e.Args.Contains("add"));
-        Assert.Equal(500, (await git.StatusAsync()).Staged.Count());
+        Assert.Equal(500, (await git.StatusAsync(TestContext.Current.CancellationToken)).Staged.Count());
 
-        await git.UnstageAsync(names.Select(GitPath.FromString));
+        await git.UnstageAsync(names.Select(GitPath.FromString), TestContext.Current.CancellationToken);
         Assert.Single(log, e => e.Args.Contains("reset"));
-        Assert.Empty((await git.StatusAsync()).Staged);
+        Assert.Empty((await git.StatusAsync(TestContext.Current.CancellationToken)).Staged);
     }
 
     [Fact]
@@ -559,8 +559,8 @@ public class HeadStashRemoteTests
         var names = ManyFiles(repo);
         repo.Write("hello.txt", "modified");
         using var git = await repo.OpenAsync();
-        await git.DiscardUnstagedAsync([.. names.Select(GitPath.FromString), "hello.txt"]);
-        Assert.Empty((await git.StatusAsync()).Unstaged);
+        await git.DiscardUnstagedAsync([.. names.Select(GitPath.FromString), "hello.txt"], TestContext.Current.CancellationToken);
+        Assert.Empty((await git.StatusAsync(TestContext.Current.CancellationToken)).Unstaged);
         Assert.False(repo.Exists(names[0]));
         Assert.Equal("hello", repo.ReadNormalized("hello.txt"));
     }

@@ -60,7 +60,7 @@ public class SessionTests
         var changes = new List<SnapshotChange>();
         session.SnapshotChanged += changes.Add;
 
-        await session.RunAsync("Stage", (git, ct) => git.StageAsync(["new.txt"], ct));
+        await session.RunAsync("Stage", (git, ct) => git.StageAsync(["new.txt"], ct), ct: TestContext.Current.CancellationToken);
 
         var change = Assert.Single(changes);
         Assert.Equal(SnapshotParts.Status, change.Changed);
@@ -79,7 +79,7 @@ public class SessionTests
         var changes = 0;
         session.SnapshotChanged += _ => changes++;
 
-        await session.RefreshAsync();
+        await session.RefreshAsync(ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(0, changes);
         Assert.Same(before, session.Snapshot);
@@ -96,7 +96,7 @@ public class SessionTests
 
         // A second edit keeps the file "modified": the snapshot stays the same, the diff does not.
         repo.Write("hello.txt", "second edit\n");
-        await session.RefreshAsync(SnapshotParts.Status);
+        await session.RefreshAsync(SnapshotParts.Status, TestContext.Current.CancellationToken);
 
         Assert.Equal([SnapshotParts.Status], refreshed);
     }
@@ -122,9 +122,9 @@ public class SessionTests
         {
             // Exit 1 is the answer, not an error.
             await session.RunAsync("Probe", async (git, ct) =>
-                (await git.Git.RunAsync(git.Root, ["rev-parse", "--verify", "--quiet", "refs/heads/nope"], ct: ct)).Args);
+                (await git.Git.RunAsync(git.Root, ["rev-parse", "--verify", "--quiet", "refs/heads/nope"], ct: ct)).Args, ct: TestContext.Current.CancellationToken);
             await Assert.ThrowsAsync<GitCommandException>(() => session.RunAsync("Checkout", (git, ct) =>
-                git.Git.RunCheckedAsync("Checkout", git.Root, ["checkout", "--end-of-options", "refs/heads/nope"], GitAccess.Write, ct: ct)));
+                git.Git.RunCheckedAsync("Checkout", git.Root, ["checkout", "--end-of-options", "refs/heads/nope"], GitAccess.Write, ct: ct), ct: TestContext.Current.CancellationToken));
         }
         finally
         {
@@ -192,7 +192,7 @@ public class SessionTests
             while (!File.Exists(Path.Combine(gitDir, "started")))
             {
                 Assert.True(DateTime.UtcNow < deadline, "the background status never reached the hook");
-                await Task.Delay(20);
+                await Task.Delay(20, TestContext.Current.CancellationToken);
             }
 
             var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -200,11 +200,11 @@ public class SessionTests
             {
                 started.TrySetResult();
                 return Task.CompletedTask;
-            }, SnapshotParts.None);
+            }, SnapshotParts.None, TestContext.Current.CancellationToken);
 
             // The hook would hold the refresh for 60 s.
-            await started.Task.WaitAsync(Timeout);
-            await mutation.WaitAsync(Timeout);
+            await started.Task.WaitAsync(Timeout, TestContext.Current.CancellationToken);
+            await mutation.WaitAsync(Timeout, TestContext.Current.CancellationToken);
             Assert.True(HasEntry(session.Snapshot, "new.txt"));
         }
         finally
@@ -230,7 +230,7 @@ public class SessionTests
         {
             await git.StageAsync(["new.txt"], ct);
             throw new InvalidOperationException("boom");
-        }));
+        }, ct: TestContext.Current.CancellationToken));
 
         Assert.Contains(session.Snapshot.Status.Staged, c => c.Path == "new.txt");
         Assert.Null(session.CurrentOperation);
@@ -248,7 +248,7 @@ public class SessionTests
         {
             inside = session.CurrentOperation;
             return Task.CompletedTask;
-        }, SnapshotParts.None);
+        }, SnapshotParts.None, TestContext.Current.CancellationToken);
         Assert.Equal("Commit", inside);
         Assert.Equal(["Commit", null], seen);
     }
@@ -261,7 +261,7 @@ public class SessionTests
         using var session = await OpenSession(repo, new SessionOptions { Watch = false });
         var log = new List<GitInvocation>();
         repo.Git.Invoked += e => { lock (log) log.Add(e); };
-        await session.RunAsync("Stage new.txt", (git, ct) => git.StageAsync(["new.txt"], ct));
+        await session.RunAsync("Stage new.txt", (git, ct) => git.StageAsync(["new.txt"], ct), ct: TestContext.Current.CancellationToken);
         lock (log)
         {
             Assert.Contains(log, e => e.Operation?.Label == "Stage new.txt" && e.Args.Contains("add"));
@@ -386,9 +386,9 @@ public class SessionTests
 
         for (var i = 0; i < 50; i++) repo.Write($"build/out/deep/{i}.bin", "x");
         repo.Write("src.o", "x");
-        await settled.Task.WaitAsync(Timeout);
+        await settled.Task.WaitAsync(Timeout, TestContext.Current.CancellationToken);
         // Give events that straddled the first batch time to arrive.
-        await Task.Delay(300);
+        await Task.Delay(300, TestContext.Current.CancellationToken);
 
         lock (batches)
         {
@@ -426,7 +426,7 @@ public class SessionTests
             if (raw > 0 && kept == 0) batch.TrySetResult();
         };
         repo.Write("logs/a.log", "x");
-        await batch.Task.WaitAsync(Timeout);
+        await batch.Task.WaitAsync(Timeout, TestContext.Current.CancellationToken);
 
         repo.Write(".gitignore", "");
         repo.Write("logs/b.log", "x");
@@ -441,12 +441,12 @@ public class SessionTests
         using var repo = RepositoryTests.RepoWithCommit();
         repo.Write("new.txt", "x");
         using var session = await OpenSession(repo);
-        await session.RunAsync("Stage", (git, ct) => git.StageAsync(["new.txt"], ct));
-        await Task.Delay(800);
+        await session.RunAsync("Stage", (git, ct) => git.StageAsync(["new.txt"], ct), ct: TestContext.Current.CancellationToken);
+        await Task.Delay(800, TestContext.Current.CancellationToken);
 
         var calls = 0;
         repo.Git.Invoked += _ => Interlocked.Increment(ref calls);
-        await Task.Delay(1000);
+        await Task.Delay(1000, TestContext.Current.CancellationToken);
         Assert.Equal(0, Volatile.Read(ref calls));
     }
 
@@ -474,7 +474,7 @@ public class SessionTests
         repo.CommitFile(".gitignore", "build/\nx.o\n", "ignore");
         repo.Write("build/a.txt", "x");
         using var git = await repo.OpenAsync();
-        var ignored = await git.CheckIgnoredAsync(["build/", "build/a.txt", "x.o", "*.o", ":(top)x.o", "hello.txt"]);
+        var ignored = await git.CheckIgnoredAsync(["build/", "build/a.txt", "x.o", "*.o", ":(top)x.o", "hello.txt"], TestContext.Current.CancellationToken);
         Assert.Equal(["build/", "build/a.txt", "x.o"], ignored.Select(p => p.ToString()).Order(StringComparer.Ordinal));
     }
 

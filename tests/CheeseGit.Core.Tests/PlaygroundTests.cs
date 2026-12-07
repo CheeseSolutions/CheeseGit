@@ -16,7 +16,7 @@ public class PlaygroundTests
     {
         using var dir = TempRepo.EmptyDirectory();
         using var git = await OpenAsync(dir);
-        var status = await git.StatusAsync();
+        var status = await git.StatusAsync(TestContext.Current.CancellationToken);
 
         string[] Paths(IEnumerable<FileChange> changes) => [.. changes.Select(c => c.Path.ToString()).Order(StringComparer.Ordinal)];
         Assert.Contains("README.md", Paths(status.Staged));
@@ -26,7 +26,7 @@ public class PlaygroundTests
             Paths(status.Unstaged.Where(c => c.Status != FileStatus.Untracked)));
         if (!TestEnvironment.Has("status.renames=false")) Assert.Contains(status.Staged, c => c.Status == FileStatus.Renamed && c.Path.ToString() == "src/Util/Helpers.cs");
         if (!TestEnvironment.Has("status.showUntrackedFiles=no")) Assert.Contains(status.Unstaged, c => c.Path.ToString() == "assets/mascot.png");
-        Assert.Equal(5, (await git.DiffFileAsync(GitPath.FromString("src/Catalog.cs"), DiffArea.Unstaged)).Hunks.Count);
+        Assert.Equal(5, (await git.DiffFileAsync(GitPath.FromString("src/Catalog.cs"), DiffArea.Unstaged, TestContext.Current.CancellationToken)).Hunks.Count);
 
         Assert.Equal((1, 2), (status.Branch.Ahead, status.Branch.Behind));
         var branches = await AheadBehindAsync(dir, git);
@@ -34,13 +34,13 @@ public class PlaygroundTests
         Assert.Equal("0 2", branches["release/0.1"]);
         Assert.Equal("0 0", branches["feature/inventory"]);
         Assert.Equal("", branches["feature/gift-cards"]);
-        var refs = (await git.ListRefsAsync()).Select(r => r.FullName).ToHashSet();
+        var refs = (await git.ListRefsAsync(TestContext.Current.CancellationToken)).Select(r => r.FullName).ToHashSet();
         Assert.Contains("refs/remotes/origin/feature/loyalty-cards", refs);
         Assert.DoesNotContain("refs/heads/feature/loyalty-cards", refs);
         Assert.Contains("refs/tags/v0.1.0", refs);
         Assert.Contains("refs/tags/v0.2.0-beta", refs);
 
-        Assert.Equal(["Discount codes", "Try banker's rounding"], (await git.ListStashesAsync()).Select(s => s.Message.Split(": ", 2)[^1]));
+        Assert.Equal(["Discount codes", "Try banker's rounding"], (await git.ListStashesAsync(TestContext.Current.CancellationToken)).Select(s => s.Message.Split(": ", 2)[^1]));
     }
 
     [Fact]
@@ -49,18 +49,18 @@ public class PlaygroundTests
         using var dir = TempRepo.EmptyDirectory();
         using var git = await OpenAsync(dir);
         // git refuses to merge with staged changes, as the guide warns.
-        await dir.Git.RunAsync(git.Root, ["reset", "-q"], GitAccess.Write);
+        await dir.Git.RunAsync(git.Root, ["reset", "-q"], GitAccess.Write, ct: TestContext.Current.CancellationToken);
 
-        var one = Assert.IsType<MergeResult.Conflict>(await git.MergeAsync("conflict/one-file"));
+        var one = Assert.IsType<MergeResult.Conflict>(await git.MergeAsync("conflict/one-file", TestContext.Current.CancellationToken));
         Assert.Equal(["src/Pricing.cs"], one.Info.ConflictedFiles.Select(p => p.ToString()));
-        await git.MergeAbortAsync();
+        await git.MergeAbortAsync(TestContext.Current.CancellationToken);
 
-        var every = Assert.IsType<MergeResult.Conflict>(await git.MergeAsync("conflict/every-kind"));
+        var every = Assert.IsType<MergeResult.Conflict>(await git.MergeAsync("conflict/every-kind", TestContext.Current.CancellationToken));
         Assert.Equal(["assets/banner.png", "docs/faq.md", "src/Config.cs", "src/Inventory.cs"], every.Info.ConflictedFiles.Select(p => p.ToString()).Order(StringComparer.Ordinal));
-        await git.MergeAbortAsync();
+        await git.MergeAbortAsync(TestContext.Current.CancellationToken);
 
-        Assert.True(await git.PullAsync("origin") == false, "the pull merges without conflicts");
-        Assert.IsType<MergeResult.Success>(await git.MergeAsync("feature/gift-cards"));
+        Assert.True(await git.PullAsync("origin", ct: TestContext.Current.CancellationToken) == false, "the pull merges without conflicts");
+        Assert.IsType<MergeResult.Success>(await git.MergeAsync("feature/gift-cards", TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -68,14 +68,14 @@ public class PlaygroundTests
     {
         using var dir = TempRepo.EmptyDirectory();
         using var git = await OpenAsync(dir);
-        await dir.Git.RunAsync(git.Root, ["reset", "-q"], GitAccess.Write);
+        await dir.Git.RunAsync(git.Root, ["reset", "-q"], GitAccess.Write, ct: TestContext.Current.CancellationToken);
 
         var raise = await CommitWithSubjectAsync(dir, git, "Raise prices by 10%");
-        Assert.IsType<RevertResult.Conflict>(await git.RevertAsync(raise));
-        await git.RevertAbortAsync();
+        Assert.IsType<RevertResult.Conflict>(await git.RevertAsync(raise, TestContext.Current.CancellationToken));
+        await git.RevertAbortAsync(TestContext.Current.CancellationToken);
 
-        var picks = (await dir.Git.RunAsync(git.Root, ["rev-list", "--reverse", "main..feature/tasting-notes"])).StdoutText.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(Oid.ParseHex).ToList();
-        Assert.Equal(new CherryPickResult.Success(2), await git.CherryPickAsync(picks, "main", createBranch: false));
+        var picks = (await dir.Git.RunAsync(git.Root, ["rev-list", "--reverse", "main..feature/tasting-notes"], ct: TestContext.Current.CancellationToken)).StdoutText.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(Oid.ParseHex).ToList();
+        Assert.Equal(new CherryPickResult.Success(2), await git.CherryPickAsync(picks, "main", createBranch: false, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -83,10 +83,10 @@ public class PlaygroundTests
     {
         using var dir = TempRepo.EmptyDirectory();
         using var git = await OpenAsync(dir);
-        Assert.Equal(StashApplyResult.Applied, await git.StashApplyAsync(0));
+        Assert.Equal(StashApplyResult.Applied, await git.StashApplyAsync(0, TestContext.Current.CancellationToken));
         Assert.True(File.Exists(Path.Combine(git.Root, "src", "Discounts.cs")));
-        Assert.Equal(StashApplyResult.Conflicts, await git.StashApplyAsync(1));
-        Assert.Equal(["src/Pricing.cs"], (await git.ConflictedFilesAsync()).Select(p => p.ToString()));
+        Assert.Equal(StashApplyResult.Conflicts, await git.StashApplyAsync(1, TestContext.Current.CancellationToken));
+        Assert.Equal(["src/Pricing.cs"], (await git.ConflictedFilesAsync(TestContext.Current.CancellationToken)).Select(p => p.ToString()));
     }
 
     [Fact]
@@ -94,9 +94,9 @@ public class PlaygroundTests
     {
         using var dir = TempRepo.EmptyDirectory();
         using var git = await OpenAsync(dir);
-        var outcome = await git.SwitchKeepingChangesAsync(false, ct => git.SwitchBranchAsync("conflict/on-switch", ct));
+        var outcome = await git.SwitchKeepingChangesAsync(false, ct => git.SwitchBranchAsync("conflict/on-switch", ct), TestContext.Current.CancellationToken);
         Assert.Equal(BringOutcome.Conflicts, outcome.Brought);
-        Assert.Equal(["src/Shop.cs"], (await git.ConflictedFilesAsync()).Select(p => p.ToString()));
+        Assert.Equal(["src/Shop.cs"], (await git.ConflictedFilesAsync(TestContext.Current.CancellationToken)).Select(p => p.ToString()));
     }
 
     private static async Task<GitRepository> OpenAsync(TempRepo dir)

@@ -82,7 +82,7 @@ public class ProgressTests
         };
         using var git = await clone.OpenAsync();
         var recorder = new Recorder();
-        await git.PublishAsync("origin", recorder);
+        await git.PublishAsync("origin", recorder, TestContext.Current.CancellationToken);
 
         var writing = recorder.Reports.Where(p => p.Phase == "Writing objects" && !p.Remote).ToList();
         Assert.True(writing.Count > 1, $"several Writing objects meters (got {writing.Count})");
@@ -127,12 +127,12 @@ public class ProgressTests
         // The first round arrives by fetch, the second by pull.
         PushRound(0);
         var fetched = new Recorder();
-        await git.FetchAsync("origin", fetched);
+        await git.FetchAsync("origin", fetched, TestContext.Current.CancellationToken);
         Assert.Contains(fetched.Reports, p => p.Phase == "Receiving objects" && p.Percent == 100 && !p.Remote);
 
         PushRound(1);
         var pulled = new Recorder();
-        await git.PullAsync("origin", pulled);
+        await git.PullAsync("origin", pulled, TestContext.Current.CancellationToken);
         // A merge commit under merge.ff=false (the merge profile), else a fast-forward.
         other.Raw("merge-base", "--is-ancestor", clone.Head(), "HEAD");
         Assert.Equal(branch, other.CurrentBranch());
@@ -151,7 +151,7 @@ public class ProgressTests
             lock (logged) logged.Add(i);
         };
         using var git = await clone.OpenAsync();
-        await git.PublishAsync("origin");
+        await git.PublishAsync("origin", ct: TestContext.Current.CancellationToken);
         lock (logged) Assert.DoesNotContain("--progress", logged.Single(i => i.Args.Contains("push")).Args);
     }
 }

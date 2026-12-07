@@ -32,7 +32,7 @@ public class HistoryAndRemoteTests
     {
         using var repo = RepositoryTests.RepoWithCommit();
         using var git = await repo.OpenAsync();
-        var graph = await git.LoadHistoryAsync(new HistoryRequest());
+        var graph = await git.LoadHistoryAsync(new HistoryRequest(), TestContext.Current.CancellationToken);
         Assert.Equal(1, graph.Dag.Count);
         Assert.Equal("initial commit", git.GetCommit(graph.Dag.OidAt(0))!.Summary);
         Assert.NotEmpty(graph.Branches);
@@ -45,10 +45,10 @@ public class HistoryAndRemoteTests
         using var repo = RepositoryTests.RepoWithCommit();
         using var git = await repo.OpenAsync();
         var main = repo.CurrentBranch();
-        await git.CreateBranchAsync("feature");
+        await git.CreateBranchAsync("feature", ct: TestContext.Current.CancellationToken);
         repo.CommitFile("feat.txt", "feat", "feature commit");
-        await git.SwitchBranchAsync(main);
-        var graph = await git.LoadHistoryAsync(new HistoryRequest());
+        await git.SwitchBranchAsync(main, TestContext.Current.CancellationToken);
+        var graph = await git.LoadHistoryAsync(new HistoryRequest(), TestContext.Current.CancellationToken);
         Assert.Equal(2, graph.Dag.Count);
         Assert.Contains("refs/heads/feature", graph.Branches);
     }
@@ -60,10 +60,10 @@ public class HistoryAndRemoteTests
         using var git = await repo.OpenAsync();
         var main = repo.CurrentBranch();
         repo.CommitFile("main-only.txt", "m", "main only");
-        await git.CreateBranchAsync("feature", startPoint: "HEAD~1");
+        await git.CreateBranchAsync("feature", startPoint: "HEAD~1", TestContext.Current.CancellationToken);
         repo.CommitFile("feat.txt", "feat", "feature commit");
 
-        var graph = await git.LoadHistoryAsync(new HistoryRequest(["feature"]));
+        var graph = await git.LoadHistoryAsync(new HistoryRequest(["feature"]), TestContext.Current.CancellationToken);
         Assert.Equal(["refs/heads/feature"], graph.Branches);
         // Hiding a branch filters by reachability: main's own commit is gone.
         Assert.Equal(2, graph.Dag.Count);
@@ -79,7 +79,7 @@ public class HistoryAndRemoteTests
     {
         using var repo = RepoWithCommits(total);
         using var git = await repo.OpenAsync();
-        var graph = await git.LoadHistoryAsync(new HistoryRequest(MaxCommits: max));
+        var graph = await git.LoadHistoryAsync(new HistoryRequest(MaxCommits: max), TestContext.Current.CancellationToken);
         Assert.Equal(expected, graph.Dag.Count);
     }
 
@@ -88,7 +88,7 @@ public class HistoryAndRemoteTests
     {
         using var repo = RepoWithCommits(3);
         using var git = await repo.OpenAsync();
-        var dag = (await git.LoadHistoryAsync(new HistoryRequest())).Dag;
+        var dag = (await git.LoadHistoryAsync(new HistoryRequest(), TestContext.Current.CancellationToken)).Dag;
         Assert.Equal(1, dag.ParentsOf(0).Length);
         Assert.Equal(0, dag.ParentsOf(dag.Count - 1).Length);
     }
@@ -99,7 +99,7 @@ public class HistoryAndRemoteTests
         using var repo = RepositoryTests.RepoWithCommit();
         repo.Raw("tag", "-a", "v1", "-m", "annotated");
         using var git = await repo.OpenAsync();
-        var graph = await git.LoadHistoryAsync(new HistoryRequest());
+        var graph = await git.LoadHistoryAsync(new HistoryRequest(), TestContext.Current.CancellationToken);
         var refs = graph.RefsOf(graph.Dag.OidAt(0)).Select(r => r.ShortName).ToList();
         Assert.Contains(repo.CurrentBranch(), refs);
         Assert.Contains("v1", refs); // annotated tags are peeled to their commit
@@ -111,13 +111,13 @@ public class HistoryAndRemoteTests
         using var repo = RepositoryTests.RepoWithCommit();
         using var git = await repo.OpenAsync();
         var main = repo.CurrentBranch();
-        await git.CreateBranchAsync("side");
+        await git.CreateBranchAsync("side", ct: TestContext.Current.CancellationToken);
         repo.CommitFile("s.txt", "s", "side");
-        await git.SwitchBranchAsync(main);
+        await git.SwitchBranchAsync(main, TestContext.Current.CancellationToken);
         repo.CommitFile("m.txt", "m", "main");
         repo.Raw("merge", "-q", "--no-ff", "-m", "merge", "side");
 
-        var graph = await git.LoadHistoryAsync(new HistoryRequest());
+        var graph = await git.LoadHistoryAsync(new HistoryRequest(), TestContext.Current.CancellationToken);
         var head = graph.Dag.IndexOf(Oid.ParseHex(repo.Head()));
         var layout = GraphLayout.Compute(graph.Dag, head);
         Assert.Null(LayoutValidator.Validate(graph.Dag, layout));
@@ -131,7 +131,7 @@ public class HistoryAndRemoteTests
         using var git = await repo.OpenAsync();
         repo.Raw("switch", "-q", "--detach");
         var detached = repo.CommitFile("d.txt", "d", "detached work");
-        var graph = await git.LoadHistoryAsync(new HistoryRequest());
+        var graph = await git.LoadHistoryAsync(new HistoryRequest(), TestContext.Current.CancellationToken);
         Assert.True(graph.Dag.IndexOf(Oid.ParseHex(detached)) >= 0);
     }
 
@@ -143,11 +143,11 @@ public class HistoryAndRemoteTests
         repo.Raw("commit", "-q", "--allow-empty", "-m", "empty");
         var empty = repo.Head();
         using var git = await repo.OpenAsync();
-        var first = (await git.ResolveAsync("HEAD~2"))!.Value;
+        var first = (await git.ResolveAsync("HEAD~2", TestContext.Current.CancellationToken))!.Value;
         var log = new List<GitInvocation>();
         repo.Git.Invoked += log.Add;
 
-        var stats = await git.CommitStatsAsync([first, Oid.ParseHex(second), Oid.ParseHex(empty)]);
+        var stats = await git.CommitStatsAsync([first, Oid.ParseHex(second), Oid.ParseHex(empty)], TestContext.Current.CancellationToken);
 
         Assert.Single(log);
         Assert.Equal(new CommitStats(1, 0, 1), stats[first]);
@@ -165,7 +165,7 @@ public class HistoryAndRemoteTests
         clone.Raw("remote", "add", "abc-mirror", "https://example.com/mirror.git");
         clone.Raw("remote", "add", "dotted.name", "https://example.com/dotted.git");
         using var git = await clone.OpenAsync();
-        var remotes = await git.ListRemotesAsync();
+        var remotes = await git.ListRemotesAsync(TestContext.Current.CancellationToken);
         Assert.Equal(["origin", "abc-mirror", "dotted.name"], remotes.Select(r => r.Name));
         Assert.Equal("https://example.com/dotted.git", remotes[2].Url);
     }
@@ -180,10 +180,10 @@ public class HistoryAndRemoteTests
         clone.Raw("remote", "add", "mirror", mirror.Path);
         using var git = await clone.OpenAsync();
 
-        var originStatus = await git.RemoteBranchStatusAsync("origin");
+        var originStatus = await git.RemoteBranchStatusAsync("origin", TestContext.Current.CancellationToken);
         Assert.NotNull(originStatus);
         Assert.Equal(0, originStatus.Ahead);
-        Assert.Null(await git.RemoteBranchStatusAsync("mirror"));
+        Assert.Null(await git.RemoteBranchStatusAsync("mirror", TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -195,7 +195,7 @@ public class HistoryAndRemoteTests
         clone.Write("new.txt", "new");
         clone.CommitAll("local commit");
         using var git = await clone.OpenAsync();
-        var status = await git.RemoteBranchStatusAsync("origin");
+        var status = await git.RemoteBranchStatusAsync("origin", TestContext.Current.CancellationToken);
         Assert.Equal((1, 0), (status!.Ahead, status.Behind));
     }
 
@@ -206,12 +206,12 @@ public class HistoryAndRemoteTests
         using var _o = origin;
         using var _c = clone;
         using var git = await clone.OpenAsync();
-        await git.CreateBranchAsync("topic");
-        Assert.Null(await git.TrackingStatusAsync()); // a new branch has no upstream
-        await git.PublishAsync("origin");
+        await git.CreateBranchAsync("topic", ct: TestContext.Current.CancellationToken);
+        Assert.Null(await git.TrackingStatusAsync(TestContext.Current.CancellationToken)); // a new branch has no upstream
+        await git.PublishAsync("origin", ct: TestContext.Current.CancellationToken);
         clone.Write("n.txt", "n");
         clone.CommitAll("ahead");
-        var tracking = await git.TrackingStatusAsync();
+        var tracking = await git.TrackingStatusAsync(TestContext.Current.CancellationToken);
         Assert.Equal(new TrackingStatus(1, 0, "origin/" + clone.CurrentBranch()), tracking);
     }
 
@@ -224,7 +224,7 @@ public class HistoryAndRemoteTests
         using var mirror = TempRepo.InitBare();
         clone.Raw("remote", "add", "mirror", mirror.Path);
         using var git = await clone.OpenAsync();
-        await git.PushAsync("mirror");
+        await git.PushAsync("mirror", ct: TestContext.Current.CancellationToken);
         Assert.Contains("initial", mirror.Raw("log", "--format=%s", "-1"));
     }
 
@@ -244,7 +244,7 @@ public class HistoryAndRemoteTests
             other.Raw("push", "-q");
         }
         using var git = await clone.OpenAsync();
-        await git.FetchAsync("mirror");
+        await git.FetchAsync("mirror", ct: TestContext.Current.CancellationToken);
         Assert.Contains("mirror-only commit", clone.Raw("log", "--format=%s", "refs/remotes/mirror/" + clone.CurrentBranch()));
     }
 
@@ -261,7 +261,7 @@ public class HistoryAndRemoteTests
             other.Raw("push", "-q");
         }
         using var git = await clone.OpenAsync();
-        await git.PullAsync("origin");
+        await git.PullAsync("origin", ct: TestContext.Current.CancellationToken);
         Assert.True(clone.Exists("other.txt"));
     }
 
@@ -272,12 +272,12 @@ public class HistoryAndRemoteTests
         using var _o = origin;
         using var _c = clone;
         using var git = await clone.OpenAsync();
-        await git.CreateBranchAsync("topic");
-        await git.PublishAsync("origin");
-        Assert.Equal(new BranchDeleteInfo(true, "origin", "topic"), await git.BranchDeleteInfoAsync("topic"));
+        await git.CreateBranchAsync("topic", ct: TestContext.Current.CancellationToken);
+        await git.PublishAsync("origin", ct: TestContext.Current.CancellationToken);
+        Assert.Equal(new BranchDeleteInfo(true, "origin", "topic"), await git.BranchDeleteInfoAsync("topic", TestContext.Current.CancellationToken));
 
-        await git.DeleteRemoteBranchAsync("origin", "topic");
-        Assert.Equal(new BranchDeleteInfo(false, "origin", "topic"), await git.BranchDeleteInfoAsync("topic"));
+        await git.DeleteRemoteBranchAsync("origin", "topic", TestContext.Current.CancellationToken);
+        Assert.Equal(new BranchDeleteInfo(false, "origin", "topic"), await git.BranchDeleteInfoAsync("topic", TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -293,13 +293,13 @@ public class HistoryAndRemoteTests
         clone.CommitFile("ours.txt", "ours", "ours");
 
         using var git = await clone.OpenAsync();
-        Assert.Equal(2, await git.PushAsync("origin"));
+        Assert.Equal(2, await git.PushAsync("origin", ct: TestContext.Current.CancellationToken));
         // Fetched: the tracking branch knows the remote's commits, so the branch is now behind.
         clone.Raw("merge-base", "--is-ancestor", other.Head(), "refs/remotes/origin/" + clone.Raw("branch", "--show-current").Trim());
         Assert.NotEqual(clone.Head(), origin.Raw("rev-parse", "HEAD").Trim());
 
-        await git.PullAsync("origin");
-        Assert.Equal(0, await git.PushAsync("origin"));
+        await git.PullAsync("origin", ct: TestContext.Current.CancellationToken);
+        Assert.Equal(0, await git.PushAsync("origin", ct: TestContext.Current.CancellationToken));
         Assert.Equal(clone.Head(), origin.Raw("rev-parse", "HEAD").Trim());
     }
 
@@ -315,7 +315,7 @@ public class HistoryAndRemoteTests
         clone.CommitFile("ours.txt", "ours", "ours");
 
         using var git = await clone.OpenAsync();
-        await Assert.ThrowsAnyAsync<GitCommandException>(() => git.PushAsync("origin"));
+        await Assert.ThrowsAnyAsync<GitCommandException>(() => git.PushAsync("origin", ct: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -326,7 +326,7 @@ public class HistoryAndRemoteTests
         using var _c = clone;
         clone.Raw("switch", "-q", "--detach");
         using var git = await clone.OpenAsync();
-        var e = await Assert.ThrowsAsync<GitOperationException>(() => git.PushAsync("origin"));
+        var e = await Assert.ThrowsAsync<GitOperationException>(() => git.PushAsync("origin", ct: TestContext.Current.CancellationToken));
         Assert.Equal(GitErrorCode.DetachedHead, e.Code);
     }
 
@@ -345,9 +345,9 @@ public class HistoryAndRemoteTests
         clone.Raw("fetch", "-q", "mirror");
         using var git = await clone.OpenAsync();
 
-        var vsOrigin = await git.LoadHistoryAsync(new HistoryRequest(Remote: "origin"));
+        var vsOrigin = await git.LoadHistoryAsync(new HistoryRequest(Remote: "origin"), TestContext.Current.CancellationToken);
         Assert.Equal([Oid.ParseHex(clone.Head())], vsOrigin.LocalOnly);
-        var vsMirror = await git.LoadHistoryAsync(new HistoryRequest(Remote: "mirror"));
+        var vsMirror = await git.LoadHistoryAsync(new HistoryRequest(Remote: "mirror"), TestContext.Current.CancellationToken);
         Assert.Empty(vsMirror.LocalOnly);
     }
 
@@ -368,8 +368,8 @@ public class HistoryAndRemoteTests
         clone.Raw("fetch", "-q", "origin");
         using var git = await clone.OpenAsync();
 
-        Assert.Empty((await git.LoadHistoryAsync(new HistoryRequest(Remote: "origin"))).LocalOnly);
-        Assert.Equal([Oid.ParseHex(clone.Head())], (await git.LoadHistoryAsync(new HistoryRequest(Remote: "mirror"))).LocalOnly);
+        Assert.Empty((await git.LoadHistoryAsync(new HistoryRequest(Remote: "origin"), TestContext.Current.CancellationToken)).LocalOnly);
+        Assert.Equal([Oid.ParseHex(clone.Head())], (await git.LoadHistoryAsync(new HistoryRequest(Remote: "mirror"), TestContext.Current.CancellationToken)).LocalOnly);
     }
 
     [Fact]
@@ -382,7 +382,7 @@ public class HistoryAndRemoteTests
         clone.Write("local.txt", "local");
         clone.CommitAll("local commit");
         using var git = await clone.OpenAsync();
-        var graph = await git.LoadHistoryAsync(new HistoryRequest(Remote: "origin"));
+        var graph = await git.LoadHistoryAsync(new HistoryRequest(Remote: "origin"), TestContext.Current.CancellationToken);
         Assert.True(graph.Dag.Count >= 2);
         Assert.Contains("refs/heads/local-only-branch", graph.Branches);
         Assert.Equal([Oid.ParseHex(clone.Head())], graph.LocalOnly);
@@ -399,9 +399,9 @@ public class HistoryAndRemoteTests
         clone.CommitAll("local commit");
         using var git = await clone.OpenAsync();
 
-        var graph = await git.LoadHistoryAsync(new HistoryRequest(Remote: "origin", LocalOnly: false));
+        var graph = await git.LoadHistoryAsync(new HistoryRequest(Remote: "origin", LocalOnly: false), TestContext.Current.CancellationToken);
         Assert.Empty(graph.LocalOnly);
-        Assert.Equal([Oid.ParseHex(clone.Head())], await git.LocalOnlyCommitsAsync(graph, "origin"));
+        Assert.Equal([Oid.ParseHex(clone.Head())], await git.LocalOnlyCommitsAsync(graph, "origin", TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -431,7 +431,7 @@ public class HistoryAndRemoteTests
         var calls = 0;
         clone.Git.Invoked += _ => Interlocked.Increment(ref calls);
 
-        var graph = await git.LoadHistoryAsync(new HistoryRequest(Remote: "origin"));
+        var graph = await git.LoadHistoryAsync(new HistoryRequest(Remote: "origin"), TestContext.Current.CancellationToken);
 
         Assert.InRange(calls, 1, 8);
         // Every branch tip is local-only: unpublished branches with their one
@@ -452,7 +452,7 @@ public class HistoryAndRemoteTests
         clone.Raw("switch", "-q", "-c", "topic");
         clone.Raw("branch", "-q", "-D", main);
         using var git = await clone.OpenAsync();
-        var graph = await git.LoadHistoryAsync(new HistoryRequest(["topic"], Remote: "origin"));
+        var graph = await git.LoadHistoryAsync(new HistoryRequest(["topic"], Remote: "origin"), TestContext.Current.CancellationToken);
         Assert.Contains($"refs/remotes/origin/{main}", graph.Branches);
     }
 
@@ -472,7 +472,7 @@ public class HistoryAndRemoteTests
         clone.Raw("switch", "-q", main);
 
         using var git = await clone.OpenAsync();
-        await git.FetchAsync("origin");
+        await git.FetchAsync("origin", ct: TestContext.Current.CancellationToken);
         Assert.NotEqual(0, clone.TryRaw("rev-parse", "--verify", "refs/remotes/origin/feature-branch").ExitCode);
     }
 
@@ -537,7 +537,7 @@ public class HistoryAndRemoteTests
         Assert.NotEqual(0, clone.TryRaw("fetch", "--prune", "origin").ExitCode);
 
         using var git = await clone.OpenAsync();
-        await git.FetchAsync("origin");
+        await git.FetchAsync("origin", ct: TestContext.Current.CancellationToken);
         var refs = clone.Raw("for-each-ref", "--format=%(refname)", "refs/remotes/origin/").Split('\n', StringSplitOptions.RemoveEmptyEntries);
         Assert.DoesNotContain(refs, r => r.Contains("Release/", StringComparison.OrdinalIgnoreCase));
         Assert.Contains("refs/remotes/origin/keep", refs);
@@ -566,10 +566,10 @@ public class HistoryAndRemoteTests
         clone.CommitAll("feature commit");
         clone.Raw("push", "-q", "origin", "my-feature");
         using var git = await clone.OpenAsync();
-        Assert.NotNull(await git.RemoteBranchStatusAsync("origin"));
+        Assert.NotNull(await git.RemoteBranchStatusAsync("origin", TestContext.Current.CancellationToken));
 
         origin.Raw("branch", "-D", "my-feature");
-        await git.FetchAsync("origin");
-        Assert.Null(await git.RemoteBranchStatusAsync("origin"));
+        await git.FetchAsync("origin", ct: TestContext.Current.CancellationToken);
+        Assert.Null(await git.RemoteBranchStatusAsync("origin", TestContext.Current.CancellationToken));
     }
 }

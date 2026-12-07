@@ -34,7 +34,7 @@ public class GitRunnerTests
         repo.Raw("mv", "--", "plain.txt", "renamed plain.txt");
         repo.Write("untracked ✓.txt", "new\n");
 
-        var result = await repo.Git.RunCheckedAsync("status", repo.Path, StatusParser.Args);
+        var result = await repo.Git.RunCheckedAsync("status", repo.Path, StatusParser.Args, ct: TestContext.Current.CancellationToken);
         var status = StatusParser.Parse(result.Stdout);
 
         Assert.Equal(repo.CurrentBranch(), status.Branch.Branch);
@@ -59,10 +59,10 @@ public class GitRunnerTests
         repo.CommitFile("f.txt", "theirs\n", "theirs");
         repo.Raw("switch", "-q", main);
         repo.CommitFile("f.txt", "ours\n", "ours");
-        var merge = await repo.Git.RunAsync(repo.Path, ["merge", "--end-of-options", "refs/heads/other"], GitAccess.Write);
+        var merge = await repo.Git.RunAsync(repo.Path, ["merge", "--end-of-options", "refs/heads/other"], GitAccess.Write, ct: TestContext.Current.CancellationToken);
         Assert.False(merge.Success);
 
-        var status = StatusParser.Parse((await repo.Git.RunAsync(repo.Path, StatusParser.Args)).Stdout);
+        var status = StatusParser.Parse((await repo.Git.RunAsync(repo.Path, StatusParser.Args, ct: TestContext.Current.CancellationToken)).Stdout);
         var entry = Assert.Single(status.Entries);
         Assert.Equal(EntryKind.Unmerged, entry.Kind);
         Assert.Equal(('U', 'U'), (entry.IndexState, entry.WorktreeState));
@@ -80,7 +80,7 @@ public class GitRunnerTests
         remote.CommitFile("c.txt", "3\n", "remote");
         clone.Raw("fetch", "-q");
 
-        var status = StatusParser.Parse((await clone.Git.RunCheckedAsync("status", clone.Path, StatusParser.Args)).Stdout);
+        var status = StatusParser.Parse((await clone.Git.RunCheckedAsync("status", clone.Path, StatusParser.Args, ct: TestContext.Current.CancellationToken)).Stdout);
         Assert.Equal((1, 1), (status.Branch.Ahead, status.Branch.Behind));
         Assert.Equal($"origin/{remote.CurrentBranch()}", status.Branch.Upstream);
     }
@@ -92,7 +92,7 @@ public class GitRunnerTests
         repo.CommitFile("a.txt", "one\n", "init");
         repo.Write("a.txt", "two\n");
 
-        var diff = Encoding.UTF8.GetString((await repo.Git.RunCheckedAsync("diff", repo.Path, ["diff", "--no-ext-diff"])).Stdout);
+        var diff = Encoding.UTF8.GetString((await repo.Git.RunCheckedAsync("diff", repo.Path, ["diff", "--no-ext-diff"], ct: TestContext.Current.CancellationToken)).Stdout);
         Assert.StartsWith("diff --git a/a.txt b/a.txt\n", diff);
         Assert.DoesNotContain("\u001b[", diff);
     }
@@ -107,7 +107,7 @@ public class GitRunnerTests
         // Raw() pins color.ui only; color.diff=always must still win there,
         // and the runner must override it.
         Assert.Contains("\u001b[", repo.Raw("diff", "--no-ext-diff"));
-        var hardened = await repo.Git.RunCheckedAsync("diff", repo.Path, ["diff", "--no-ext-diff"]);
+        var hardened = await repo.Git.RunCheckedAsync("diff", repo.Path, ["diff", "--no-ext-diff"], ct: TestContext.Current.CancellationToken);
         Assert.DoesNotContain("\u001b[", hardened.StdoutText);
     }
 
@@ -119,7 +119,7 @@ public class GitRunnerTests
         repo.CommitFile("feature", "file named like the branch\n", "init");
         repo.Raw("branch", "feature");
 
-        var log = await repo.Git.RunAsync(repo.Path, ["log", "--format=%H", "--end-of-options", "refs/heads/feature", "--"]);
+        var log = await repo.Git.RunAsync(repo.Path, ["log", "--format=%H", "--end-of-options", "refs/heads/feature", "--"], ct: TestContext.Current.CancellationToken);
         Assert.True(log.Success, log.StderrText);
     }
 
@@ -132,7 +132,7 @@ public class GitRunnerTests
         repo.Write("glob*.txt", "x\n");
         repo.Write("other.txt", "y\n");
 
-        await repo.Git.RunCheckedAsync("add", repo.Path, ["add", "--pathspec-from-file=-", "--pathspec-file-nul"], GitAccess.Write, GitPath.ToNulSeparated(["glob*.txt"]));
+        await repo.Git.RunCheckedAsync("add", repo.Path, ["add", "--pathspec-from-file=-", "--pathspec-file-nul"], GitAccess.Write, GitPath.ToNulSeparated(["glob*.txt"]), ct: TestContext.Current.CancellationToken);
 
         var staged = repo.Raw("diff", "--cached", "--name-only").Split('\n', StringSplitOptions.RemoveEmptyEntries);
         Assert.Equal(["glob*.txt"], staged);
@@ -142,7 +142,7 @@ public class GitRunnerTests
     public async Task Failure_is_reported_by_exit_code_with_stderr_for_display()
     {
         using var repo = TempRepo.Init();
-        var result = await repo.Git.RunAsync(repo.Path, ["rev-parse", "--verify", "--end-of-options", "refs/heads/nope"]);
+        var result = await repo.Git.RunAsync(repo.Path, ["rev-parse", "--verify", "--end-of-options", "refs/heads/nope"], ct: TestContext.Current.CancellationToken);
         Assert.False(result.Success);
         var e = Assert.Throws<GitCommandException>(() => result.EnsureSuccess("Resolve"));
         Assert.Equal("Resolve", e.Operation);
@@ -156,9 +156,9 @@ public class GitRunnerTests
         repo.Git.Invoked += log.Add;
         using (GitRunner.BeginOperation("Refresh"))
         {
-            await repo.Git.RunAsync(repo.Path, ["status", "--porcelain=v2"]);
+            await repo.Git.RunAsync(repo.Path, ["status", "--porcelain=v2"], ct: TestContext.Current.CancellationToken);
         }
-        await repo.Git.RunAsync(repo.Path, ["rev-parse", "--git-dir"]);
+        await repo.Git.RunAsync(repo.Path, ["rev-parse", "--git-dir"], ct: TestContext.Current.CancellationToken);
 
         Assert.Equal(2, log.Count);
         Assert.Equal("Refresh", log[0].Operation?.Label);
@@ -174,16 +174,16 @@ public class GitRunnerTests
         repo.Git.Invoked += log.Add;
         using (GitRunner.BeginOperation("Stage"))
         {
-            await repo.Git.RunAsync(repo.Path, ["rev-parse", "--git-dir"]);
+            await repo.Git.RunAsync(repo.Path, ["rev-parse", "--git-dir"], ct: TestContext.Current.CancellationToken);
             using (GitRunner.BeginOperation("Refresh", background: true))
             {
-                await repo.Git.RunAsync(repo.Path, ["status", "--porcelain=v2"]);
+                await repo.Git.RunAsync(repo.Path, ["status", "--porcelain=v2"], ct: TestContext.Current.CancellationToken);
             }
-            await repo.Git.RunAsync(repo.Path, ["rev-parse", "--git-dir"]);
+            await repo.Git.RunAsync(repo.Path, ["rev-parse", "--git-dir"], ct: TestContext.Current.CancellationToken);
         }
         using (GitRunner.BeginOperation("Stage"))
         {
-            await repo.Git.RunAsync(repo.Path, ["rev-parse", "--git-dir"]);
+            await repo.Git.RunAsync(repo.Path, ["rev-parse", "--git-dir"], ct: TestContext.Current.CancellationToken);
         }
 
         Assert.Equal(4, log.Count);
@@ -198,7 +198,7 @@ public class GitRunnerTests
     public async Task Missing_git_executable_is_a_clear_error()
     {
         var runner = new GitRunner("/nonexistent/git-binary");
-        await Assert.ThrowsAsync<GitNotFoundException>(() => runner.RunAsync(Path.GetTempPath(), ["version"]));
+        await Assert.ThrowsAsync<GitNotFoundException>(() => runner.RunAsync(Path.GetTempPath(), ["version"], ct: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -226,7 +226,7 @@ public class GitRunnerTests
             using var cts = new CancellationTokenSource();
             var sw = System.Diagnostics.Stopwatch.StartNew();
             var task = repo.Git.RunCheckedAsync("Slow", repo.Path, ["-c", "alias.slow=!sleep 5", "slow"], ct: cts.Token);
-            await Task.Delay(i % 8 * 5);
+            await Task.Delay(i % 8 * 5, TestContext.Current.CancellationToken);
             cts.Cancel();
             var e = await Record.ExceptionAsync(() => task);
             Assert.True(e is OperationCanceledException, $"Attempt {i}: {e?.GetType().Name}: {e?.Message}");
@@ -272,7 +272,7 @@ public class GitRunnerTests
     [Fact]
     public async Task Version_is_detected_and_meets_the_minimum()
     {
-        var version = await GitVersion.DetectAsync(new GitRunner());
+        var version = await GitVersion.DetectAsync(new GitRunner(), ct: TestContext.Current.CancellationToken);
         Assert.True(version.CompareTo(GitVersion.Minimum) >= 0, $"git {version} is older than {GitVersion.Minimum}");
     }
 
@@ -321,7 +321,7 @@ public class InheritedEnvironmentTests
         Environment.SetEnvironmentVariable("GIT_DIR", Path.Combine(other.Path, ".git"));
         try
         {
-            var result = await runner.RunCheckedAsync("rev-parse", repo.Path, ["rev-parse", "--show-toplevel"]);
+            var result = await runner.RunCheckedAsync("rev-parse", repo.Path, ["rev-parse", "--show-toplevel"], ct: TestContext.Current.CancellationToken);
             Assert.Equal(Path.GetFullPath(repo.Path), Path.GetFullPath(result.StdoutText.Trim()));
         }
         finally

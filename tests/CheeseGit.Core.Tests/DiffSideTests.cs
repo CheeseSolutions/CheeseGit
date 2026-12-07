@@ -23,14 +23,14 @@ public class DiffSideTests
         repo.Write("a.bin", [.. V2, 7]);
         using var git = await repo.OpenAsync();
 
-        var staged = await git.DiffFileAsync("a.bin", DiffArea.Staged);
+        var staged = await git.DiffFileAsync("a.bin", DiffArea.Staged, TestContext.Current.CancellationToken);
         Assert.True(staged.IsBinary);
         Assert.NotNull(staged.OldBlob);
         var (old, @new) = await SidesAsync(git, staged, fromDisk: false);
         Assert.Equal(V1, old!.Bytes);
         Assert.Equal(V2, @new!.Bytes);
 
-        var unstaged = await git.DiffFileAsync("a.bin", DiffArea.Unstaged);
+        var unstaged = await git.DiffFileAsync("a.bin", DiffArea.Unstaged, TestContext.Current.CancellationToken);
         Assert.Equal(staged.NewBlob, unstaged.OldBlob);
         Assert.NotNull(unstaged.NewBlob); // git hashes the working tree file
         (old, @new) = await SidesAsync(git, unstaged, fromDisk: true);
@@ -38,7 +38,7 @@ public class DiffSideTests
         Assert.Equal([.. V2, 7], @new!.Bytes);
 
         repo.Raw("commit", "-qm", "v2"); // the index (V2), not the working tree
-        var commit = await git.DiffCommitFileAsync(Git.Oid.ParseHex(repo.Head()), "a.bin");
+        var commit = await git.DiffCommitFileAsync(Git.Oid.ParseHex(repo.Head()), "a.bin", TestContext.Current.CancellationToken);
         (old, @new) = await SidesAsync(git, commit, fromDisk: false);
         Assert.Equal(V1, old!.Bytes);
         Assert.Equal(V2, @new!.Bytes);
@@ -54,14 +54,14 @@ public class DiffSideTests
         repo.Write("new.bin", V2);
         using var git = await repo.OpenAsync();
 
-        var untracked = await git.DiffFileAsync("new.bin", DiffArea.Unstaged);
+        var untracked = await git.DiffFileAsync("new.bin", DiffArea.Unstaged, TestContext.Current.CancellationToken);
         Assert.Equal(DiffChange.Added, untracked.Change);
         Assert.Null(untracked.OldBlob);
         var (old, @new) = await SidesAsync(git, untracked, fromDisk: true);
         Assert.Null(old);
         Assert.Equal(V2, @new!.Bytes);
 
-        var deleted = await git.DiffFileAsync("gone.bin", DiffArea.Unstaged);
+        var deleted = await git.DiffFileAsync("gone.bin", DiffArea.Unstaged, TestContext.Current.CancellationToken);
         Assert.Null(deleted.NewBlob);
         (old, @new) = await SidesAsync(git, deleted, fromDisk: true);
         Assert.Equal(V1, old!.Bytes);
@@ -80,12 +80,12 @@ public class DiffSideTests
         repo.Write("big.bin", V1);
         using var git = await repo.OpenAsync();
 
-        var diff = await git.DiffFileAsync("big.bin", DiffArea.Unstaged);
+        var diff = await git.DiffFileAsync("big.bin", DiffArea.Unstaged, TestContext.Current.CancellationToken);
         var (old, @new) = await SidesAsync(git, diff, fromDisk: true, max: 1000);
         Assert.Equal(200_000, old!.Size);
         Assert.Null(old.Bytes);
         Assert.Equal(V1, @new!.Bytes);
         // The skipped content was drained: the next read through the same cat-file process is intact.
-        Assert.Equal(big, (await git.ReadDiffSideAsync(diff, DiffSide.Old, true, 1 << 20))!.Bytes);
+        Assert.Equal(big, (await git.ReadDiffSideAsync(diff, DiffSide.Old, true, 1 << 20, TestContext.Current.CancellationToken))!.Bytes);
     }
 }

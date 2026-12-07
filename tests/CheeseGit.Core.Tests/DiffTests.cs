@@ -374,7 +374,7 @@ public class DiffTests
         repo.CommitFile("base.txt", "x\n", "init");
         repo.Write("new.txt", "a\nb\nc\n");
 
-        var result = await repo.Git.RunAsync(repo.Path, ["diff", .. DiffParser.PatchArgs, "--no-index", "--", "/dev/null", "new.txt"]);
+        var result = await repo.Git.RunAsync(repo.Path, ["diff", .. DiffParser.PatchArgs, "--no-index", "--", "/dev/null", "new.txt"], ct: TestContext.Current.CancellationToken);
         var diff = DiffParser.Parse(result.Stdout).Single();
         Assert.Equal(DiffChange.Added, diff.Change);
         await Apply(repo, PartialPatch.Build(diff, Changes(diff, l => l.Text != "b"), PatchBase.OldSide)!, "--cached");

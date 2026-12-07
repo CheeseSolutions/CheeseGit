@@ -73,7 +73,7 @@ public class PathspecCoverTests
         var selected = before.Unstaged.Select(c => c.Path).Where(p => p.ToString() != "a/keep.txt").ToList();
         Assert.True(selected.Count > PathspecCover.Threshold);
 
-        await git.StageAsync(selected);
+        await git.StageAsync(selected, TestContext.Current.CancellationToken);
 
         var status = await Status(git);
         Assert.Equal(["a/keep.txt"], status.Unstaged.Select(c => c.Path.ToString()));
@@ -91,7 +91,7 @@ public class PathspecCoverTests
         var all = (await Status(git)).Staged.Select(c => c.Path).ToList();
         var selected = all.Where(p => p.ToString() != "a/keep.txt").ToList();
 
-        await git.UnstageAsync(selected);
+        await git.UnstageAsync(selected, TestContext.Current.CancellationToken);
 
         var status = await Status(git);
         Assert.Equal(["a/keep.txt"], status.Staged.Select(c => c.Path.ToString()));
@@ -107,7 +107,7 @@ public class PathspecCoverTests
         using var git = await repo.OpenAsync();
         var selected = (await Status(git)).Unstaged.Select(c => c.Path).Where(p => p.ToString() != "a/keep.txt").ToList();
 
-        await git.DiscardUnstagedAsync(selected);
+        await git.DiscardUnstagedAsync(selected, TestContext.Current.CancellationToken);
 
         var status = await Status(git);
         Assert.Equal(["a/keep.txt"], status.Unstaged.Select(c => c.Path.ToString()));

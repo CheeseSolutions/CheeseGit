@@ -25,8 +25,8 @@ public class FixtureTests(ITestOutputHelper output)
     public async Task Engine_invariants_hold(FixtureKind kind)
     {
         using var dir = TempRepo.EmptyDirectory();
-        var fixture = await FixtureGenerator.CreateAsync(kind, dir.Path, SmallOptions);
-        using var session = await RepositorySession.OpenAsync(fixture.Path, new SessionOptions { Watch = false }, dir.Git);
+        var fixture = await FixtureGenerator.CreateAsync(kind, dir.Path, SmallOptions, TestContext.Current.CancellationToken);
+        using var session = await RepositorySession.OpenAsync(fixture.Path, new SessionOptions { Watch = false }, dir.Git, TestContext.Current.CancellationToken);
 
         await StatusAgreesWithDiffs(session);
         await HistoryLoadsAndLaysOut(session);
@@ -39,9 +39,9 @@ public class FixtureTests(ITestOutputHelper output)
     public async Task Hostile_paths_fixture_has_every_change_kind()
     {
         using var dir = TempRepo.EmptyDirectory();
-        var fixture = await FixtureGenerator.CreateAsync(FixtureKind.HostilePaths, dir.Path);
-        using var git = await GitRepository.OpenAsync(fixture.Path, dir.Git);
-        var status = await git.StatusAsync();
+        var fixture = await FixtureGenerator.CreateAsync(FixtureKind.HostilePaths, dir.Path, ct: TestContext.Current.CancellationToken);
+        using var git = await GitRepository.OpenAsync(fixture.Path, dir.Git, TestContext.Current.CancellationToken);
+        var status = await git.StatusAsync(TestContext.Current.CancellationToken);
 
         var paths = status.Entries.Select(e => e.Path).ToHashSet();
         foreach (var name in HostileNames.ForThisOs().Take(4)) Assert.Contains(GitPath.FromBytes([.. "untracked/"u8, .. name]), paths);
@@ -57,20 +57,20 @@ public class FixtureTests(ITestOutputHelper output)
     {
         if (!OperatingSystem.IsLinux()) return;
         using var dir = TempRepo.EmptyDirectory();
-        var fixture = await FixtureGenerator.CreateAsync(FixtureKind.HostilePaths, dir.Path);
-        using var git = await GitRepository.OpenAsync(fixture.Path, dir.Git);
-        var path = (await git.StatusAsync()).Entries.Single(e => e.Path.Bytes.IndexOf((byte)0xFF) >= 0).Path;
+        var fixture = await FixtureGenerator.CreateAsync(FixtureKind.HostilePaths, dir.Path, ct: TestContext.Current.CancellationToken);
+        using var git = await GitRepository.OpenAsync(fixture.Path, dir.Git, TestContext.Current.CancellationToken);
+        var path = (await git.StatusAsync(TestContext.Current.CancellationToken)).Entries.Single(e => e.Path.Bytes.IndexOf((byte)0xFF) >= 0).Path;
         Assert.False(path.ToPathspec().Literal);
 
-        var diff = await git.DiffFileAsync(path, DiffArea.Unstaged);
+        var diff = await git.DiffFileAsync(path, DiffArea.Unstaged, TestContext.Current.CancellationToken);
         Assert.Equal(path, diff.Path);
         Assert.Equal(["changed"], diff.Hunks.SelectMany(h => h.Lines).Where(l => l.Kind == DiffLineKind.Addition).Select(l => l.Text));
-        Assert.Equal("v1\nv2\n", Encoding.UTF8.GetString((await git.ShowFileAsync("HEAD", path))!));
-        Assert.Equal(path, (await git.DiffCommitFileAsync((await git.ResolveAsync("HEAD"))!.Value, path)).Path);
+        Assert.Equal("v1\nv2\n", Encoding.UTF8.GetString((await git.ShowFileAsync("HEAD", path, TestContext.Current.CancellationToken))!));
+        Assert.Equal(path, (await git.DiffCommitFileAsync((await git.ResolveAsync("HEAD", TestContext.Current.CancellationToken))!.Value, path, TestContext.Current.CancellationToken)).Path);
 
-        await git.StageAsync([path]);
-        Assert.Equal(path, (await git.DiffFileAsync(path, DiffArea.Staged)).Path);
-        Assert.True(await git.IsTrackedAsync(path));
+        await git.StageAsync([path], TestContext.Current.CancellationToken);
+        Assert.Equal(path, (await git.DiffFileAsync(path, DiffArea.Staged, TestContext.Current.CancellationToken)).Path);
+        Assert.True(await git.IsTrackedAsync(path, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -84,19 +84,19 @@ public class FixtureTests(ITestOutputHelper output)
     public async Task Paused_merge_fixture_reports_every_conflict()
     {
         using var dir = TempRepo.EmptyDirectory();
-        var fixture = await FixtureGenerator.CreateAsync(FixtureKind.PausedMerge, dir.Path);
-        using var git = await GitRepository.OpenAsync(fixture.Path, dir.Git);
-        var state = await git.OperationStateAsync();
+        var fixture = await FixtureGenerator.CreateAsync(FixtureKind.PausedMerge, dir.Path, ct: TestContext.Current.CancellationToken);
+        using var git = await GitRepository.OpenAsync(fixture.Path, dir.Git, TestContext.Current.CancellationToken);
+        var state = await git.OperationStateAsync(TestContext.Current.CancellationToken);
         Assert.Equal(OperationKind.Merge, state.Kind);
         Assert.Equal("theirs", state.Incoming);
         Assert.Equal(
             ["add-add.txt", "content.txt", "crlf.txt", "modify-delete.txt"],
-            (await git.ConflictedFilesAsync()).Select(p => p.ToString()));
+            (await git.ConflictedFilesAsync(TestContext.Current.CancellationToken)).Select(p => p.ToString()));
 
-        foreach (var path in await git.ConflictedFilesAsync()) await git.ResolveConflictAsync(path, ConflictResolution.AcceptBoth);
-        Assert.Empty(await git.ConflictedFilesAsync());
-        await git.MergeContinueAsync("merge theirs");
-        Assert.Equal(OperationState.None, await git.OperationStateAsync());
+        foreach (var path in await git.ConflictedFilesAsync(TestContext.Current.CancellationToken)) await git.ResolveConflictAsync(path, ConflictResolution.AcceptBoth, TestContext.Current.CancellationToken);
+        Assert.Empty(await git.ConflictedFilesAsync(TestContext.Current.CancellationToken));
+        await git.MergeContinueAsync("merge theirs", TestContext.Current.CancellationToken);
+        Assert.Equal(OperationState.None, await git.OperationStateAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -104,8 +104,8 @@ public class FixtureTests(ITestOutputHelper output)
     {
         using var a = TempRepo.EmptyDirectory();
         using var b = TempRepo.EmptyDirectory();
-        var fa = await FixtureGenerator.CreateAsync(FixtureKind.MergeShapes, a.Path);
-        var fb = await FixtureGenerator.CreateAsync(FixtureKind.MergeShapes, b.Path);
+        var fa = await FixtureGenerator.CreateAsync(FixtureKind.MergeShapes, a.Path, ct: TestContext.Current.CancellationToken);
+        var fb = await FixtureGenerator.CreateAsync(FixtureKind.MergeShapes, b.Path, ct: TestContext.Current.CancellationToken);
         string Refs(TempRepo r, Fixture f) => r.Git.RunCheckedAsync("refs", f.Path, ["for-each-ref", "--format=%(refname) %(objectname)"]).Result.StdoutText;
         Assert.Equal(Refs(a, fa), Refs(b, fb));
     }
@@ -118,12 +118,12 @@ public class FixtureTests(ITestOutputHelper output)
         var fixture = await FixtureCache.GetReadOnlyAsync(FixtureKind.LargeHistory, new FixtureOptions());
         var generate = sw.Elapsed;
 
-        using var git = await GitRepository.OpenAsync(fixture.Path);
+        using var git = await GitRepository.OpenAsync(fixture.Path, ct: TestContext.Current.CancellationToken);
         sw.Restart();
-        var history = await git.LoadHistoryAsync(new HistoryRequest());
+        var history = await git.LoadHistoryAsync(new HistoryRequest(), TestContext.Current.CancellationToken);
         var load = sw.Elapsed;
         sw.Restart();
-        var mainTip = history.Dag.IndexOf((await git.ResolveAsync("HEAD"))!.Value);
+        var mainTip = history.Dag.IndexOf((await git.ResolveAsync("HEAD", TestContext.Current.CancellationToken))!.Value);
         var layout = GraphLayout.Compute(history.Dag, mainTip);
         var compute = sw.Elapsed;
 

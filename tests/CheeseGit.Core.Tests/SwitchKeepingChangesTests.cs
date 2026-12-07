@@ -31,17 +31,17 @@ public class SwitchKeepingChangesTests
         var dirty = Porcelain(repo);
         using var git = await repo.OpenAsync();
 
-        var outcome = await git.SwitchKeepingChangesAsync(true, ct => git.SwitchBranchAsync("feature/ü", ct));
+        var outcome = await git.SwitchKeepingChangesAsync(true, ct => git.SwitchBranchAsync("feature/ü", ct), TestContext.Current.CancellationToken);
         Assert.Equal(new SwitchOutcome(true, false, false, false), outcome);
         Assert.Equal("feature/ü", repo.CurrentBranch());
         Assert.Equal("", Porcelain(repo));
-        Assert.EndsWith(": " + GitRepository.LeftChangesMessage + main, Assert.Single(await git.ListStashesAsync()).Message);
+        Assert.EndsWith(": " + GitRepository.LeftChangesMessage + main, Assert.Single(await git.ListStashesAsync(TestContext.Current.CancellationToken)).Message);
 
-        outcome = await git.SwitchKeepingChangesAsync(false, ct => git.SwitchBranchAsync(main, ct));
+        outcome = await git.SwitchKeepingChangesAsync(false, ct => git.SwitchBranchAsync(main, ct), TestContext.Current.CancellationToken);
         Assert.Equal(new SwitchOutcome(false, true, false, false), outcome);
         // Staged stays staged, untracked comes back, and the stash entry is gone.
         Assert.Equal(dirty, Porcelain(repo));
-        Assert.Empty(await git.ListStashesAsync());
+        Assert.Empty(await git.ListStashesAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -52,10 +52,10 @@ public class SwitchKeepingChangesTests
         var dirty = Porcelain(repo);
         using var git = await repo.OpenAsync();
 
-        var outcome = await git.SwitchKeepingChangesAsync(false, ct => git.SwitchBranchAsync("feature/ü", ct));
+        var outcome = await git.SwitchKeepingChangesAsync(false, ct => git.SwitchBranchAsync("feature/ü", ct), TestContext.Current.CancellationToken);
         Assert.Equal(SwitchOutcome.Nothing, outcome);
         Assert.Equal(dirty, Porcelain(repo));
-        Assert.Empty(await git.ListStashesAsync());
+        Assert.Empty(await git.ListStashesAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -66,10 +66,10 @@ public class SwitchKeepingChangesTests
         var dirty = Porcelain(repo);
         using var git = await repo.OpenAsync();
 
-        await Assert.ThrowsAnyAsync<GitException>(() => git.SwitchKeepingChangesAsync(true, ct => git.SwitchBranchAsync("no-such-branch", ct)));
+        await Assert.ThrowsAnyAsync<GitException>(() => git.SwitchKeepingChangesAsync(true, ct => git.SwitchBranchAsync("no-such-branch", ct), TestContext.Current.CancellationToken));
         Assert.Equal(main, repo.CurrentBranch());
         Assert.Equal(dirty, Porcelain(repo));
-        Assert.Empty(await git.ListStashesAsync());
+        Assert.Empty(await git.ListStashesAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -78,12 +78,12 @@ public class SwitchKeepingChangesTests
         var (repo, main) = DirtyRepo();
         using var _ = repo;
         using var git = await repo.OpenAsync();
-        await git.SwitchKeepingChangesAsync(true, ct => git.SwitchBranchAsync("feature/ü", ct));
+        await git.SwitchKeepingChangesAsync(true, ct => git.SwitchBranchAsync("feature/ü", ct), TestContext.Current.CancellationToken);
 
         repo.Write("other.txt", "made on feature\n");
-        var outcome = await git.SwitchKeepingChangesAsync(false, ct => git.SwitchBranchAsync(main, ct));
+        var outcome = await git.SwitchKeepingChangesAsync(false, ct => git.SwitchBranchAsync(main, ct), TestContext.Current.CancellationToken);
         Assert.Equal(new SwitchOutcome(false, false, true, false), outcome);
-        Assert.Single(await git.ListStashesAsync());
+        Assert.Single(await git.ListStashesAsync(TestContext.Current.CancellationToken));
         Assert.Equal("?? other.txt\n", Porcelain(repo));
     }
 
@@ -96,9 +96,9 @@ public class SwitchKeepingChangesTests
         repo.Raw("branch", "other");
         using var git = await repo.OpenAsync();
 
-        var outcome = await git.SwitchKeepingChangesAsync(true, ct => git.SwitchBranchAsync("other", ct));
+        var outcome = await git.SwitchKeepingChangesAsync(true, ct => git.SwitchBranchAsync("other", ct), TestContext.Current.CancellationToken);
         Assert.Equal(SwitchOutcome.Nothing, outcome);
-        Assert.Empty(await git.ListStashesAsync());
+        Assert.Empty(await git.ListStashesAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -108,11 +108,11 @@ public class SwitchKeepingChangesTests
         using var _ = repo;
         repo.Raw("stash", "push", "-q", "--include-untracked", "-m", "notes about " + main);
         using var git = await repo.OpenAsync();
-        await git.SwitchBranchAsync("feature/ü");
+        await git.SwitchBranchAsync("feature/ü", TestContext.Current.CancellationToken);
 
-        var outcome = await git.SwitchKeepingChangesAsync(false, ct => git.SwitchBranchAsync(main, ct));
+        var outcome = await git.SwitchKeepingChangesAsync(false, ct => git.SwitchBranchAsync(main, ct), TestContext.Current.CancellationToken);
         Assert.Equal(SwitchOutcome.Nothing, outcome);
-        Assert.Single(await git.ListStashesAsync());
+        Assert.Single(await git.ListStashesAsync(TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -151,9 +151,9 @@ public class SwitchKeepingChangesTests
         using var _r = repo;
         using var git = await repo.OpenAsync();
         // The precondition the fallback exists for.
-        await Assert.ThrowsAnyAsync<GitException>(() => git.SwitchBranchAsync("other"));
+        await Assert.ThrowsAnyAsync<GitException>(() => git.SwitchBranchAsync("other", TestContext.Current.CancellationToken));
 
-        var outcome = await git.SwitchKeepingChangesAsync(false, ct => git.SwitchBranchAsync("other", ct));
+        var outcome = await git.SwitchKeepingChangesAsync(false, ct => git.SwitchBranchAsync("other", ct), TestContext.Current.CancellationToken);
 
         Assert.Equal(BringOutcome.Merged, outcome.Brought);
         Assert.Equal("other", repo.CurrentBranch());
@@ -162,7 +162,7 @@ public class SwitchKeepingChangesTests
         Assert.Contains("line 10 on other\n", text);
         // Staged stays staged, untracked stays untracked, and nothing is left in the stash.
         Assert.Equal("M  b.txt\n M lines.txt\n?? new.txt\n", Porcelain(repo));
-        Assert.Empty(await git.ListStashesAsync());
+        Assert.Empty(await git.ListStashesAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -172,15 +172,15 @@ public class SwitchKeepingChangesTests
         using var _r = repo;
         using var git = await repo.OpenAsync();
 
-        var outcome = await git.SwitchKeepingChangesAsync(false, ct => git.SwitchBranchAsync("other", ct));
+        var outcome = await git.SwitchKeepingChangesAsync(false, ct => git.SwitchBranchAsync("other", ct), TestContext.Current.CancellationToken);
 
         Assert.Equal(BringOutcome.Conflicts, outcome.Brought);
         Assert.Equal("other", repo.CurrentBranch());
         Assert.Contains("UU lines.txt", Porcelain(repo));
-        var kept = Assert.Single(await git.ListStashesAsync());
+        var kept = Assert.Single(await git.ListStashesAsync(TestContext.Current.CancellationToken));
         Assert.EndsWith(GitRepository.BroughtChangesMessage + main, kept.Message);
         // The switch is paused, as a merge would be: the banner and the conflict dialog take it from here.
-        Assert.Equal(new OperationState(OperationKind.Switch, main, 1), await git.OperationStateAsync());
+        Assert.Equal(new OperationState(OperationKind.Switch, main, 1), await git.OperationStateAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -191,18 +191,18 @@ public class SwitchKeepingChangesTests
         using var git = await repo.OpenAsync();
         var before = Porcelain(repo);
         var lines = File.ReadAllText(Path.Combine(repo.Path, "lines.txt")).Replace("\r", "");
-        await git.SwitchKeepingChangesAsync(false, ct => git.SwitchBranchAsync("other", ct));
+        await git.SwitchKeepingChangesAsync(false, ct => git.SwitchBranchAsync("other", ct), TestContext.Current.CancellationToken);
         // An edit made while resolving is dropped too.
         repo.Write("lines.txt", "half resolved\n");
 
-        await git.AbortOperationAsync(OperationKind.Switch);
+        await git.AbortOperationAsync(OperationKind.Switch, TestContext.Current.CancellationToken);
 
         Assert.Equal(main, repo.CurrentBranch());
         Assert.Equal(before, Porcelain(repo));
         // core.autocrlf (crlf profile) checks the popped file out with CRLF, as any stash round trip does.
         Assert.Equal(lines, File.ReadAllText(Path.Combine(repo.Path, "lines.txt")).Replace("\r", ""));
-        Assert.Empty(await git.ListStashesAsync());
-        Assert.Equal(OperationState.None, await git.OperationStateAsync());
+        Assert.Empty(await git.ListStashesAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(OperationState.None, await git.OperationStateAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -211,17 +211,17 @@ public class SwitchKeepingChangesTests
         var (repo, _) = RefusedRepo(line10: "line 10 on main");
         using var _r = repo;
         using var git = await repo.OpenAsync();
-        await git.SwitchKeepingChangesAsync(false, ct => git.SwitchBranchAsync("other", ct));
-        await Assert.ThrowsAsync<GitOperationException>(() => git.ContinueOperationAsync(OperationKind.Switch, ""));
+        await git.SwitchKeepingChangesAsync(false, ct => git.SwitchBranchAsync("other", ct), TestContext.Current.CancellationToken);
+        await Assert.ThrowsAsync<GitOperationException>(() => git.ContinueOperationAsync(OperationKind.Switch, "", TestContext.Current.CancellationToken));
 
-        await git.ResolveConflictAsync(GitPath.FromString("lines.txt"), ConflictResolution.AcceptIncoming);
-        await git.ContinueOperationAsync(OperationKind.Switch, "");
+        await git.ResolveConflictAsync(GitPath.FromString("lines.txt"), ConflictResolution.AcceptIncoming, TestContext.Current.CancellationToken);
+        await git.ContinueOperationAsync(OperationKind.Switch, "", TestContext.Current.CancellationToken);
 
         Assert.Equal("other", repo.CurrentBranch());
         Assert.Contains("line 10 on main\n", File.ReadAllText(Path.Combine(repo.Path, "lines.txt")).Replace("\r", ""));
         Assert.Contains("?? new.txt", Porcelain(repo));
-        Assert.Empty(await git.ListStashesAsync());
-        Assert.Equal(OperationState.None, await git.OperationStateAsync());
+        Assert.Empty(await git.ListStashesAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(OperationState.None, await git.OperationStateAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -230,12 +230,12 @@ public class SwitchKeepingChangesTests
         var (repo, _) = RefusedRepo(line10: "line 10 on main");
         using var _r = repo;
         using var git = await repo.OpenAsync();
-        await git.SwitchKeepingChangesAsync(false, ct => git.SwitchBranchAsync("other", ct));
+        await git.SwitchKeepingChangesAsync(false, ct => git.SwitchBranchAsync("other", ct), TestContext.Current.CancellationToken);
 
         repo.Raw("stash", "drop", "-q");
 
-        Assert.Equal(OperationState.None, await git.OperationStateAsync());
-        await Assert.ThrowsAsync<GitOperationException>(() => git.AbortOperationAsync(OperationKind.Switch));
+        Assert.Equal(OperationState.None, await git.OperationStateAsync(TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<GitOperationException>(() => git.AbortOperationAsync(OperationKind.Switch, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -246,10 +246,10 @@ public class SwitchKeepingChangesTests
         using var git = await repo.OpenAsync();
         var before = Porcelain(repo);
 
-        await Assert.ThrowsAnyAsync<GitException>(() => git.SwitchKeepingChangesAsync(false, ct => git.SwitchBranchAsync("no-such-branch", ct)));
+        await Assert.ThrowsAnyAsync<GitException>(() => git.SwitchKeepingChangesAsync(false, ct => git.SwitchBranchAsync("no-such-branch", ct), TestContext.Current.CancellationToken));
 
         Assert.Equal(main, repo.CurrentBranch());
         Assert.Equal(before, Porcelain(repo));
-        Assert.Empty(await git.ListStashesAsync());
+        Assert.Empty(await git.ListStashesAsync(TestContext.Current.CancellationToken));
     }
 }

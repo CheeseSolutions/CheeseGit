@@ -2,9 +2,6 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>
-    <!-- xUnit1051 (pass TestContext.Current.CancellationToken): about 650 calls written for xUnit v2. Off until a
-         separate change threads the token through, so the v3 move stays a runner change only. -->
-    <NoWarn>$(NoWarn);xUnit1051</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="xunit.v3" />

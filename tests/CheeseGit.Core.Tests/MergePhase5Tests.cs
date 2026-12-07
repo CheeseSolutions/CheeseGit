@@ -25,13 +25,13 @@ public class MergePhase5Tests
     {
         using var repo = ConflictingBranches();
         using var git = await repo.OpenAsync();
-        Assert.IsType<MergeResult.Conflict>(await git.MergeAsync("feature"));
+        Assert.IsType<MergeResult.Conflict>(await git.MergeAsync("feature", TestContext.Current.CancellationToken));
         // Edited in an editor: neither side, no markers, CRLF and no final newline.
         repo.Write("file.txt", "hand made\r\nresult");
-        await git.ResolveConflictAsync("file.txt", ConflictResolution.KeepWorkingTree);
-        Assert.Empty(await git.ConflictedFilesAsync());
+        await git.ResolveConflictAsync("file.txt", ConflictResolution.KeepWorkingTree, TestContext.Current.CancellationToken);
+        Assert.Empty(await git.ConflictedFilesAsync(TestContext.Current.CancellationToken));
         Assert.Equal("hand made\r\nresult", repo.Read("file.txt"));
-        await git.MergeContinueAsync("Merge feature");
+        await git.MergeContinueAsync("Merge feature", TestContext.Current.CancellationToken);
         // The commit holds the edit (after the user's CRLF filters): nothing differs from HEAD.
         Assert.Equal(0, repo.TryRaw("diff", "--quiet", "HEAD", "--", "file.txt").ExitCode);
         Assert.Contains("hand made", repo.Raw("show", "HEAD:file.txt"));
@@ -42,11 +42,11 @@ public class MergePhase5Tests
     {
         using var repo = ConflictingBranches();
         using var git = await repo.OpenAsync();
-        Assert.IsType<MergeResult.Conflict>(await git.MergeAsync("feature"));
+        Assert.IsType<MergeResult.Conflict>(await git.MergeAsync("feature", TestContext.Current.CancellationToken));
         repo.Delete("file.txt");
-        await git.ResolveConflictAsync("file.txt", ConflictResolution.KeepWorkingTree);
-        Assert.Empty(await git.ConflictedFilesAsync());
-        await git.MergeContinueAsync("Merge feature");
+        await git.ResolveConflictAsync("file.txt", ConflictResolution.KeepWorkingTree, TestContext.Current.CancellationToken);
+        Assert.Empty(await git.ConflictedFilesAsync(TestContext.Current.CancellationToken));
+        await git.MergeContinueAsync("Merge feature", TestContext.Current.CancellationToken);
         Assert.Equal("", repo.Raw("ls-tree", "--name-only", "HEAD").Trim());
     }
 
@@ -65,16 +65,16 @@ public class MergePhase5Tests
         repo.Raw("fetch", "-q");
         using var git = await repo.OpenAsync();
 
-        Assert.IsType<MergeResult.Success>(await git.MergeAsync("feature/x"));
+        Assert.IsType<MergeResult.Success>(await git.MergeAsync("feature/x", TestContext.Current.CancellationToken));
         Assert.Matches(@"^Merge branch 'feature/x'( into .*)?$", repo.Raw("log", "-1", "--format=%s").Trim());
-        Assert.IsType<MergeResult.Success>(await git.MergeAsync($"origin/{main}"));
+        Assert.IsType<MergeResult.Success>(await git.MergeAsync($"origin/{main}", TestContext.Current.CancellationToken));
         Assert.Matches($@"^Merge remote-tracking branch 'origin/{main}'( into .*)?$", repo.Raw("log", "-1", "--format=%s").Trim());
 
         // With conflicts git prepares the same name for the commit the user completes.
         using var conflicting = ConflictingBranches();
         using var git2 = await conflicting.OpenAsync();
-        Assert.IsType<MergeResult.Conflict>(await git2.MergeAsync("feature"));
-        Assert.StartsWith("Merge branch 'feature'", await git2.PreparedMessageAsync(), StringComparison.Ordinal);
+        Assert.IsType<MergeResult.Conflict>(await git2.MergeAsync("feature", TestContext.Current.CancellationToken));
+        Assert.StartsWith("Merge branch 'feature'", await git2.PreparedMessageAsync(TestContext.Current.CancellationToken), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -85,17 +85,17 @@ public class MergePhase5Tests
         var toRevert = Oid.ParseHex(repo.CommitFile("file.txt", "line1\nchanged\nline3\n", "modify line2"));
         repo.CommitFile("file.txt", "line1\ndifferent\nline3\n", "modify again");
         using var git = await repo.OpenAsync();
-        Assert.IsType<RevertResult.Conflict>(await git.RevertAsync(toRevert));
-        await git.ResolveConflictAsync("file.txt", ConflictResolution.AcceptIncoming);
-        await git.RevertContinueAsync("Undo the line2 change\n\nIt broke things.");
-        Assert.Equal(OperationKind.None, (await git.OperationStateAsync()).Kind);
+        Assert.IsType<RevertResult.Conflict>(await git.RevertAsync(toRevert, TestContext.Current.CancellationToken));
+        await git.ResolveConflictAsync("file.txt", ConflictResolution.AcceptIncoming, TestContext.Current.CancellationToken);
+        await git.RevertContinueAsync("Undo the line2 change\n\nIt broke things.", TestContext.Current.CancellationToken);
+        Assert.Equal(OperationKind.None, (await git.OperationStateAsync(TestContext.Current.CancellationToken)).Kind);
         Assert.Equal("Undo the line2 change\n\nIt broke things.", repo.Raw("log", "-1", "--format=%B").Trim());
     }
 
     [Fact]
     public async Task Prediction_finds_conflicts_without_touching_anything()
     {
-        if (!(await GitVersion.DetectAsync(new GitRunner())).SupportsMergeTreeWriteTree) return;
+        if (!(await GitVersion.DetectAsync(new GitRunner(), ct: TestContext.Current.CancellationToken)).SupportsMergeTreeWriteTree) return;
         using var repo = ConflictingBranches("dir/with space.txt");
         repo.Raw("switch", "-q", "feature");
         repo.CommitFile("only-feature.txt", "x\n", "feature only");
@@ -104,17 +104,17 @@ public class MergePhase5Tests
         using var git = await repo.OpenAsync();
         var head = repo.Head();
 
-        var conflicts = Assert.IsType<MergePrediction.Conflicts>(await git.PredictMergeAsync("feature"));
+        var conflicts = Assert.IsType<MergePrediction.Conflicts>(await git.PredictMergeAsync("feature", TestContext.Current.CancellationToken));
         Assert.Equal([GitPath.FromString("dir/with space.txt")], conflicts.Files);
         Assert.Equal(head, repo.Head());
         Assert.Equal("local edit\n", repo.ReadNormalized("dir/with space.txt"));
-        Assert.Equal(OperationKind.None, (await git.OperationStateAsync()).Kind);
+        Assert.Equal(OperationKind.None, (await git.OperationStateAsync(TestContext.Current.CancellationToken)).Kind);
     }
 
     [Fact]
     public async Task Prediction_of_clean_and_contained_branches()
     {
-        if (!(await GitVersion.DetectAsync(new GitRunner())).SupportsMergeTreeWriteTree) return;
+        if (!(await GitVersion.DetectAsync(new GitRunner(), ct: TestContext.Current.CancellationToken)).SupportsMergeTreeWriteTree) return;
         using var repo = TempRepo.Init();
         repo.CommitFile("a.txt", "a\n", "initial");
         repo.Raw("branch", "old");
@@ -123,9 +123,9 @@ public class MergePhase5Tests
         repo.Raw("switch", "-q", "-");
         repo.CommitFile("c.txt", "c\n", "main");
         using var git = await repo.OpenAsync();
-        Assert.IsType<MergePrediction.Clean>(await git.PredictMergeAsync("side"));
-        Assert.IsType<MergePrediction.UpToDate>(await git.PredictMergeAsync("old"));
-        await Assert.ThrowsAsync<GitOperationException>(() => git.PredictMergeAsync("missing"));
+        Assert.IsType<MergePrediction.Clean>(await git.PredictMergeAsync("side", TestContext.Current.CancellationToken));
+        Assert.IsType<MergePrediction.UpToDate>(await git.PredictMergeAsync("old", TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<GitOperationException>(() => git.PredictMergeAsync("missing", TestContext.Current.CancellationToken));
     }
 
     // ── Merge tools ──────────────────────────────────────────────────
@@ -155,11 +155,11 @@ public class MergePhase5Tests
     {
         using var repo = ConflictingBranches("src/app.cs");
         using var git = await repo.OpenAsync();
-        Assert.IsType<MergeResult.Conflict>(await git.MergeAsync("feature"));
+        Assert.IsType<MergeResult.Conflict>(await git.MergeAsync("feature", TestContext.Current.CancellationToken));
         var started = new List<ProcessStartInfo>();
         var registry = new MergeToolRegistry(findExecutable: n => n == "code" ? "/usr/bin/code" : null, start: started.Add);
 
-        var psi = await registry.OpenAsync(registry.Pick(null)!, git, "src/app.cs");
+        var psi = await registry.OpenAsync(registry.Pick(null)!, git, "src/app.cs", TestContext.Current.CancellationToken);
         Assert.Same(psi, Assert.Single(started));
         Assert.Equal("/usr/bin/code", psi.FileName);
         Assert.Equal(repo.Path, psi.WorkingDirectory);
@@ -184,19 +184,19 @@ public class MergePhase5Tests
         repo.Raw("switch", "-q", "-");
         repo.CommitFile("same.cs", "one\nmain\nthree\n", "main");
         using var git = await repo.OpenAsync();
-        Assert.IsType<MergeResult.Conflict>(await git.MergeAsync("feature"));
-        Assert.Null((await git.ConflictStagesAsync("same.cs")).Base);
+        Assert.IsType<MergeResult.Conflict>(await git.MergeAsync("feature", TestContext.Current.CancellationToken));
+        Assert.Null((await git.ConflictStagesAsync("same.cs", TestContext.Current.CancellationToken)).Base);
 
         var started = new List<ProcessStartInfo>();
         var registry = new MergeToolRegistry(findExecutable: n => "/bin/" + n, start: started.Add);
         var merged = repo.FullPath("same.cs");
-        var code = await registry.OpenAsync(registry.All.Single(t => t.Id == "vscode"), git, "same.cs");
+        var code = await registry.OpenAsync(registry.All.Single(t => t.Id == "vscode"), git, "same.cs", TestContext.Current.CancellationToken);
         Assert.Equal([merged], code.ArgumentList);
 
         // Every other tool that can do without a base gets the two sides and the output.
         foreach (var tool in registry.Available().Where(t => t.Id is not ("vscode" or "visualstudio")))
         {
-            var args = ToolArguments(await registry.OpenAsync(tool, git, "same.cs"));
+            var args = ToolArguments(await registry.OpenAsync(tool, git, "same.cs", TestContext.Current.CancellationToken));
             Assert.DoesNotContain(args, a => a.EndsWith("same.BASE.cs", StringComparison.Ordinal));
             Assert.Contains(args, a => a.EndsWith("same.LOCAL.cs", StringComparison.Ordinal));
             Assert.Contains(args, a => a.EndsWith("same.REMOTE.cs", StringComparison.Ordinal));
@@ -229,17 +229,17 @@ public class MergePhase5Tests
         repo.CommitFile("other.txt", "main other\n", "main other");
         using var git = await repo.OpenAsync();
 
-        Assert.IsType<MergeResult.Conflict>(await git.MergeAsync("feature"));
-        Assert.NotNull((await git.ConflictStagesAsync("file.txt")).Ours);
+        Assert.IsType<MergeResult.Conflict>(await git.MergeAsync("feature", TestContext.Current.CancellationToken));
+        Assert.NotNull((await git.ConflictStagesAsync("file.txt", TestContext.Current.CancellationToken)).Ours);
         repo.Raw("merge", "--abort");
 
-        Assert.IsType<MergeResult.Conflict>(await git.MergeAsync("second"));
-        var stages = await git.ConflictStagesAsync("other.txt");
+        Assert.IsType<MergeResult.Conflict>(await git.MergeAsync("second", TestContext.Current.CancellationToken));
+        var stages = await git.ConflictStagesAsync("other.txt", TestContext.Current.CancellationToken);
         Assert.Equal("other original\n", Encoding.UTF8.GetString(stages.Base!).Replace("\r\n", "\n"));
         Assert.Equal("main other\n", Encoding.UTF8.GetString(stages.Ours!).Replace("\r\n", "\n"));
         Assert.Equal("second version\n", Encoding.UTF8.GetString(stages.Theirs!).Replace("\r\n", "\n"));
 
-        await git.ResolveConflictAsync("other.txt", ConflictResolution.AcceptBoth);
+        await git.ResolveConflictAsync("other.txt", ConflictResolution.AcceptBoth, TestContext.Current.CancellationToken);
         var both = repo.Read("other.txt");
         Assert.Contains("main other", both);
         Assert.Contains("second version", both);
@@ -277,17 +277,17 @@ public class MergePhase5Tests
         using var _ = repo;
         using var git = await repo.OpenAsync();
 
-        var conflict = Assert.IsType<CherryPickResult.Conflict>(await git.CherryPickAsync(picks, "target", createBranch: false));
+        var conflict = Assert.IsType<CherryPickResult.Conflict>(await git.CherryPickAsync(picks, "target", createBranch: false, TestContext.Current.CancellationToken));
         Assert.Equal(picks[1].ToShortHex(), conflict.Info.IncomingBranch);
-        Assert.Equal("target", await git.CurrentBranchAsync());
+        Assert.Equal("target", await git.CurrentBranchAsync(TestContext.Current.CancellationToken));
         Assert.True(repo.Exists("a.txt"));
         Assert.False(repo.Exists("c.txt"));
 
         repo.Write("b.txt", "both\n");
-        await git.ResolveConflictAsync("b.txt", ConflictResolution.KeepWorkingTree);
-        Assert.True(await git.ContinueOperationAsync(OperationKind.CherryPick, "edit b (merged)"));
+        await git.ResolveConflictAsync("b.txt", ConflictResolution.KeepWorkingTree, TestContext.Current.CancellationToken);
+        Assert.True(await git.ContinueOperationAsync(OperationKind.CherryPick, "edit b (merged)", TestContext.Current.CancellationToken));
 
-        Assert.Equal(OperationKind.None, (await git.OperationStateAsync()).Kind);
+        Assert.Equal(OperationKind.None, (await git.OperationStateAsync(TestContext.Current.CancellationToken)).Kind);
         Assert.Equal(["add c", "edit b (merged)", "add a", "target edit"], repo.Raw("log", "--format=%s", "-4").Trim().Split('\n'));
         // -x records where each pick came from.
         Assert.Contains("cherry picked from commit " + picks[2].ToHex(), repo.Raw("log", "-1", "--format=%B"));
@@ -302,15 +302,15 @@ public class MergePhase5Tests
         repo.CommitFile("c.txt", "target c\n", "target c");
         using var git = await repo.OpenAsync();
 
-        Assert.IsType<CherryPickResult.Conflict>(await git.CherryPickAsync(picks, "target", createBranch: false));
-        await git.ResolveConflictAsync("b.txt", ConflictResolution.AcceptIncoming);
-        Assert.False(await git.ContinueOperationAsync(OperationKind.CherryPick, "edit b"));
+        Assert.IsType<CherryPickResult.Conflict>(await git.CherryPickAsync(picks, "target", createBranch: false, TestContext.Current.CancellationToken));
+        await git.ResolveConflictAsync("b.txt", ConflictResolution.AcceptIncoming, TestContext.Current.CancellationToken);
+        Assert.False(await git.ContinueOperationAsync(OperationKind.CherryPick, "edit b", TestContext.Current.CancellationToken));
 
-        var state = await git.OperationStateAsync();
+        var state = await git.OperationStateAsync(TestContext.Current.CancellationToken);
         Assert.Equal(OperationKind.CherryPick, state.Kind);
-        Assert.Equal(["c.txt"], (await git.ConflictedFilesAsync()).Select(f => f.ToString()));
-        await git.AbortOperationAsync(OperationKind.CherryPick);
-        Assert.Equal(OperationKind.None, (await git.OperationStateAsync()).Kind);
+        Assert.Equal(["c.txt"], (await git.ConflictedFilesAsync(TestContext.Current.CancellationToken)).Select(f => f.ToString()));
+        await git.AbortOperationAsync(OperationKind.CherryPick, TestContext.Current.CancellationToken);
+        Assert.Equal(OperationKind.None, (await git.OperationStateAsync(TestContext.Current.CancellationToken)).Kind);
     }
 
     [Fact]
@@ -322,9 +322,9 @@ public class MergePhase5Tests
         repo.CommitFile("a.txt", "a\n", "same change as add a");
         using var git = await repo.OpenAsync();
 
-        var success = Assert.IsType<CherryPickResult.Success>(await git.CherryPickAsync([picks[0], picks[2]], "has-a", createBranch: false));
+        var success = Assert.IsType<CherryPickResult.Success>(await git.CherryPickAsync([picks[0], picks[2]], "has-a", createBranch: false, TestContext.Current.CancellationToken));
         Assert.Equal(1, success.Picked);
-        Assert.Equal(OperationKind.None, (await git.OperationStateAsync()).Kind);
+        Assert.Equal(OperationKind.None, (await git.OperationStateAsync(TestContext.Current.CancellationToken)).Kind);
         Assert.Equal("add c", repo.Raw("log", "-1", "--format=%s").Trim());
     }
 
@@ -338,8 +338,8 @@ public class MergePhase5Tests
         // Untracked c.txt would be overwritten by the third pick.
         repo.Write("c.txt", "mine\n");
 
-        await Assert.ThrowsAsync<GitCommandException>(() => git.CherryPickAsync([picks[0], picks[2]], "target", createBranch: false));
-        Assert.Equal(OperationKind.None, (await git.OperationStateAsync()).Kind);
+        await Assert.ThrowsAsync<GitCommandException>(() => git.CherryPickAsync([picks[0], picks[2]], "target", createBranch: false, TestContext.Current.CancellationToken));
+        Assert.Equal(OperationKind.None, (await git.OperationStateAsync(TestContext.Current.CancellationToken)).Kind);
         Assert.Equal("mine\n", repo.ReadNormalized("c.txt"));
         // The sequencer is gone: another cherry-pick is not refused as "in progress".
         Assert.False(Directory.Exists(System.IO.Path.Combine(repo.Raw("rev-parse", "--absolute-git-dir").Trim(), "sequencer")));
