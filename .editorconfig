@@ -120,3 +120,5 @@ dotnet_naming_style.pascal.capitalization = pascal_case
 [tests/**/*.cs]
 dotnet_naming_rule.async_methods_end_in_async.severity = none
 dotnet_naming_rule.members_are_pascal.severity = none
+# CA1707 (no underscores in member names) comes with AnalysisLevel latest-recommended.
+dotnet_diagnostic.CA1707.severity = none

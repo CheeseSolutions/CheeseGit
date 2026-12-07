@@ -1,28 +1,8 @@
 <Project>
-  <!-- Central Package Management: every package version lives here; a PackageReference names the package only.
-       Later this imports the suite baseline (CheeseSolutions.Packages.props). -->
-  <PropertyGroup>
-    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
-  </PropertyGroup>
-  <ItemGroup Label="App">
-    <PackageVersion Include="Avalonia" Version="12.1.4" />
-    <PackageVersion Include="Avalonia.Desktop" Version="12.1.4" />
-    <PackageVersion Include="Avalonia.Fonts.Inter" Version="12.1.4" />
-    <PackageVersion Include="Avalonia.Themes.Fluent" Version="12.1.4" />
-    <PackageVersion Include="Avalonia.Wayland" Version="12.1.4" />
-    <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+  <!-- Central Package Management. The suite baseline (Avalonia, CommunityToolkit.Mvvm, SkiaSharp, Velopack, xunit.v3)
+       comes from CheeseSolutions.Sdk; only CheeseGit's own packages are listed here. -->
+  <Import Project="CheeseSolutions.Packages.props" Sdk="CheeseSolutions.Sdk" />
+  <ItemGroup>
     <PackageVersion Include="TextMateSharp.Grammars" Version="2.0.4" />
-    <!-- Keep in step with vpk in dotnet-tools.json. -->
-    <PackageVersion Include="Velopack" Version="1.2.161" />
-  </ItemGroup>
-  <ItemGroup Label="Tools">
-    <!-- The version Avalonia.Skia uses, so the restore needs nothing new. -->
-    <PackageVersion Include="SkiaSharp" Version="3.119.4" />
-    <PackageVersion Include="SkiaSharp.NativeAssets.Linux" Version="3.119.4" />
-  </ItemGroup>
-  <ItemGroup Label="Tests">
-    <PackageVersion Include="Avalonia.Headless.XUnit" Version="12.1.4" />
-    <PackageVersion Include="Avalonia.Skia" Version="12.1.4" />
-    <PackageVersion Include="xunit.v3" Version="3.2.2" />
   </ItemGroup>
 </Project>
