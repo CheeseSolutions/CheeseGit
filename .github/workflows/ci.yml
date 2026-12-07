@@ -1,13 +1,14 @@
-# Tests on all three OSes, and the AOT size check (docs/release.md, docs/testing.md).
+# CI from CheeseHub's reusable workflow (CheeseHub docs/standards/ci.md, ADR 0014): code style, cheese doctor, the
+# changelog fragment check (PRs; the no-changelog label skips it), both test suites on three OSes, and an AOT publish
+# per RID against the size budget in cheese.json. The hub tag moves with the SDK and tool pins.
 name: ci
 
 on:
   push:
     branches: [main]
-    paths: ["src/**", "tests/**", "tools/**", "packaging/**", "*.slnx", "Directory.*", "dotnet-tools.json", ".github/workflows/ci.yml"]
-  # No path filter on PRs: these checks are required by branch protection, and a
-  # filtered-out PR would wait for them forever.
+  # No path filter on PRs: these checks are required by branch protection. Labels: no-changelog.
   pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
   workflow_dispatch:
 
 concurrency:
@@ -15,64 +16,19 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-22.04, windows-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
-    # A hung test otherwise holds the runner for the 6-hour default.
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
-        with:
-          global-json-file: global.json
-      - name: git identity for the test repositories
-        run: |
-          git config --global user.name "CheeseGit CI"
-          git config --global user.email "ci@cheesegit.invalid"
-      # Code style (.editorconfig, managed by CheeseHub). Some rules, such as `this.` qualification, are only checked
-      # by dotnet format, not by the build. Once, on Linux: the result is the same on every OS.
-      - name: Code style
-        if: runner.os == 'Linux'
-        run: dotnet format CheeseGit.slnx --verify-no-changes --severity warn
-      # The CheeseHub standards (CheeseHub docs/guides/cheese-tool.md); exceptions with reasons in cheese.json.
-      # Strict: a new deviation fails the build (fix it, or record an exception in cheese.json).
-      - name: cheese doctor
-        if: runner.os == 'Linux'
-        run: |
-          dotnet tool restore
-          dotnet cheese doctor --strict
-      # The default (hostile) config profile; tools/test-matrix.sh runs every profile locally.
-      # One suite per step: dotnet test ignores --minimum-expected-tests for a whole solution, and a suite whose tests
-      # fail to start still exits 0 (an Avalonia setup error once lost 179 App tests that way). Raise the minimums
-      # as the suites grow. --long-running with --xunit-diagnostics names a test still running after 5 minutes;
-      # --timeout then stops the suite instead of waiting for the job timeout.
-      - name: Core tests
-        if: success() || failure()
-        run: dotnet test --project tests/CheeseGit.Core.Tests --minimum-expected-tests 550 --long-running 300 --xunit-diagnostics on --timeout 20m
-      - name: App tests
-        if: success() || failure()
-        run: dotnet test --project tests/CheeseGit.App.Tests --minimum-expected-tests 280 --long-running 300 --xunit-diagnostics on --timeout 30m
-
-  size:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { os: ubuntu-22.04, rid: linux-x64 }
-          - { os: windows-latest, rid: win-x64 }
-          - { os: macos-latest, rid: osx-arm64 }
-    runs-on: ${{ matrix.os }}
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
-        with:
-          global-json-file: global.json
-      # A real publish: AOT and trim warnings only show there, and TreatWarningsAsErrors makes them fail.
-      - run: dotnet publish src/CheeseGit.App -c Release -r ${{ matrix.rid }} -o "$RUNNER_TEMP/publish" --nologo
-      - run: tools/check-size.sh "$RUNNER_TEMP/publish" ${{ matrix.rid }}
+  ci:
+    uses: CheeseSolutions/CheeseHub/.github/workflows/app-ci.yml@v0.3.0-preview.1
+    with:
+      setup-command: |
+        git config --global user.name "CheeseGit CI"
+        git config --global user.email "ci@cheesegit.invalid"
+      # One suite per command: dotnet test ignores --minimum-expected-tests for a whole solution, and a suite whose
+      # tests fail to start still exits 0 (an Avalonia setup error once lost 179 App tests that way). Raise the
+      # minimums as the suites grow. --long-running with --xunit-diagnostics names a test still running after 5
+      # minutes; --timeout then stops the suite instead of waiting for the job timeout. The default (hostile) config
+      # profile; tools/test-matrix.sh runs every profile locally.
+      test-command: |
+        status=0
+        dotnet test --project tests/CheeseGit.Core.Tests --minimum-expected-tests 550 --long-running 300 --xunit-diagnostics on --timeout 20m || status=1
+        dotnet test --project tests/CheeseGit.App.Tests --minimum-expected-tests 280 --long-running 300 --xunit-diagnostics on --timeout 30m || status=1
+        exit $status

@@ -10,3 +10,6 @@ obj/
 .DS_Store
 Thumbs.db
 .idea
+
+# dotnet cheese publish / package output
+artifacts/
