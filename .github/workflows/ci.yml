@@ -38,12 +38,12 @@ jobs:
         if: runner.os == 'Linux'
         run: dotnet format CheeseGit.slnx --verify-no-changes --severity warn
       # The CheeseHub standards (CheeseHub docs/guides/cheese-tool.md); exceptions with reasons in cheese.json.
-      # Warn mode until the migration is done, then --strict.
+      # Strict: a new deviation fails the build (fix it, or record an exception in cheese.json).
       - name: cheese doctor
         if: runner.os == 'Linux'
         run: |
           dotnet tool restore
-          dotnet cheese doctor
+          dotnet cheese doctor --strict
       # The default (hostile) config profile; tools/test-matrix.sh runs every profile locally.
       # One suite per step: dotnet test ignores --minimum-expected-tests for a whole solution, and a suite whose tests
       # fail to start still exits 0 (an Avalonia setup error once lost 179 App tests that way). Raise the minimums
