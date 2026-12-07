@@ -10,7 +10,8 @@ standards live in [CheeseHub](https://github.com/CheeseSolutions/CheeseHub).
 
 ## Making a change
 1. Fork, then create a branch from the default branch.
-2. Build and test as described in the [README](README.md).
+2. Build and test as described in the [README](README.md). Style breaks fail the build; `dotnet format CheeseGit.slnx --severity warn`
+   fixes them (rules: `.editorconfig`).
 3. If users will notice the change, add a changelog fragment in `changes/unreleased/<short-slug>.md`:
 
    ```markdown

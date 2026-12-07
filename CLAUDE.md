@@ -139,6 +139,9 @@ there, not here. In short: nullable enabled, file-scoped namespaces, no `this.` 
 fields, Allman braces, records for data, spans and bytes on hot paths. `dotnet format` applies the rules. Comments
 explain *why* (the measurement or failure behind a choice), not what.
 
+`dotnet tool restore` then `dotnet cheese doctor` checks the repo against the CheeseHub standards (CI runs it too). An
+accepted deviation goes in `cheese.json` with its reason; `.gitattributes` and the community files come from the hub too.
+
 ## Git workflow
 
 Work on a branch from `main`: one change per branch and pull request (squash-merged; `main` is protected). Commit

@@ -1,3 +1,8 @@
-# LF on every OS, whatever core.autocrlf says. Multi-line raw string literals take their line breaks from the
-# source file, so a CRLF checkout (the Windows runner's default) changed generated files such as the .desktop entry.
+# Managed by CheeseHub (templates/.gitattributes). Do not edit in an app: change it in the hub and roll it out.
+# LF on every OS, whatever core.autocrlf says. .editorconfig asks for LF; in a CRLF checkout (the Windows runner's
+# default) dotnet format reports IDE0055 that LF does not, and multi-line raw string literals take their line breaks
+# from the source file (CheeseGit's generated .desktop entry changed).
 * text=auto eol=lf
+*.png binary
+*.ico binary
+*.icns binary
