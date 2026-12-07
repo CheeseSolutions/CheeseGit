@@ -89,6 +89,15 @@ that RID's OS, into `artifacts/package/<rid>/releases/`; settings are in `cheese
 - `.github/workflows/release.yml` calls CheeseHub's `app-release.yml` (below). Optional org secrets enable macOS signing
   and notarization, Windows signing and winget updates. Without them, packages are unsigned.
 
+## Nightlies
+
+- `.github/workflows/nightly.yml` calls CheeseHub's `app-release.yml` with `nightly: true` at 02:00 UTC (or by hand):
+  when `main` changed since the last nightly, every RID is built and published as the prerelease
+  `vX.Y.Z-nightly.YYYYMMDD`, where X.Y.Z is the next stable version from `changes/unreleased/`. The newest 14 are kept.
+- Nightlies are packed on the Velopack channel `<rid>-nightly`. An installed nightly checks GitHub prereleases too
+  (`ReleaseSource.IsNightlyChannel`), so it updates to newer nightlies; a stable install stays on `<rid>` and never
+  sees them. Users opt in by installing a nightly from the releases page.
+
 ## Making a release
 
 1. Actions → release → Run workflow (optionally a version override). It opens the PR "Release vX.Y.Z" with the

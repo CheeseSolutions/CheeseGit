@@ -1,0 +1,23 @@
+# Nightlies from CheeseHub's reusable workflow (CheeseHub docs/guides/release-process.md, ADR 0014): when `main`
+# changed since the last nightly, every RID is built and published as a GitHub prerelease vX.Y.Z-nightly.YYYYMMDD on
+# the Velopack channel <rid>-nightly; the newest 14 nightlies are kept. The hub tag moves with the SDK and tool pins.
+name: nightly
+
+on:
+  schedule:
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: nightly
+  cancel-in-progress: false
+
+jobs:
+  nightly:
+    # A called workflow gets no more than this: tags, prereleases and uploads.
+    permissions:
+      contents: write
+    uses: CheeseSolutions/CheeseHub/.github/workflows/app-release.yml@v0.3.0
+    with:
+      nightly: true
+    secrets: inherit

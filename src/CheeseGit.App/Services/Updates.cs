@@ -67,6 +67,14 @@ public static class ReleaseSource
     }
 
     /// <summary>
+    /// Nightly builds are packed on the channel <c>&lt;rid&gt;-nightly</c> and published as GitHub prereleases
+    /// (CheeseHub docs/guides/release-process.md). An installed nightly looks at prereleases too, and its channel
+    /// keeps it on nightlies; a stable install (channel <c>&lt;rid&gt;</c>) never sees them.
+    /// </summary>
+    public static bool IsNightlyChannel(string? channel) =>
+        channel is not null && channel.EndsWith("-nightly", StringComparison.Ordinal);
+
+    /// <summary>
     /// Compares release versions ("1.2.3", "v1.2.3", "1.2.3-beta.1"). Pre-release suffixes sort before the
     /// release; anything unparsable compares as older, so a malformed tag never offers itself.
     /// </summary>
@@ -117,8 +125,12 @@ public sealed class VelopackUpdateService(string? source = null) : IUpdateServic
 {
     // A path or URL string becomes Velopack's file or web source.
     private readonly Velopack.UpdateManager _manager = source is null
-        ? new(new Velopack.Sources.GithubSource(ReleaseSource.RepositoryUrl, null, false))
+        ? new(new Velopack.Sources.GithubSource(ReleaseSource.RepositoryUrl, null, ReleaseSource.IsNightlyChannel(InstalledChannel)))
         : new(source);
+
+    /// <summary>The channel this copy was packed on; null when it was not installed by Velopack.</summary>
+    private static string? InstalledChannel =>
+        Velopack.Locators.VelopackLocator.IsCurrentSet ? Velopack.Locators.VelopackLocator.Current.Channel : null;
 
     public UpdateMode Mode => _manager.IsInstalled ? UpdateMode.InApp : UpdateMode.None;
 
