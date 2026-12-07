@@ -72,5 +72,5 @@ linux-x64, .NET 11 (SDK 11.0.100), measured 2026-12-06:
 | `cheesegit-core` CLI | 3.4 MB |
 | Windows Setup.exe / portable zip (win-x64, measured by hand) | ~31 MB / 23 MB |
 
-`tools/size-budget.txt` holds the budgets (linux-x64: 60 MB publish folder) and `tools/check-size.sh` fails CI over budget; other
+`cheese.json` → `sizeBudgetMB` holds the budgets (linux-x64: 60 MB publish folder) and `dotnet cheese publish` fails CI over budget; other
 RIDs are reported until measured. The full TextMate grammar set costs 7.1 MB of executable but 0.8 MB compressed.

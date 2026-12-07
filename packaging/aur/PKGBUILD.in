@@ -14,8 +14,8 @@ conflicts=('cheesegit')
 options=('!strip' '!debug')
 source_x86_64=("https://github.com/CheeseSolutions/CheeseGit/releases/download/v${pkgver}/cheesegit-${pkgver}-linux-x64.tar.gz")
 source_aarch64=("https://github.com/CheeseSolutions/CheeseGit/releases/download/v${pkgver}/cheesegit-${pkgver}-linux-arm64.tar.gz")
-sha256sums_x86_64=('@SHA256_X64@')
-sha256sums_aarch64=('@SHA256_ARM64@')
+sha256sums_x86_64=('@SHA256_LINUX_X64@')
+sha256sums_aarch64=('@SHA256_LINUX_ARM64@')
 
 package() {
   cd "cheesegit-${pkgver}"

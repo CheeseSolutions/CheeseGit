@@ -3,7 +3,7 @@
 A free, cross-platform (Windows, macOS, Linux X11/Wayland) git GUI client: .NET 11 + Avalonia 12 + Native AOT, as a
 single process. It replaces the original Tauri + React app, which broke down on real repositories. That app is gone
 from the tree; its last state is commit `5764ed0` (`git show 5764ed0:src-tauri/tests/git_provider.rs` and the like) if
-its behaviour or look needs checking. Its users still run 0.6.2, which is why release versions must be above it.
+its behaviour or look needs checking. Its last release was 0.6.2.
 The Phase 0 `spikes/` were removed too (last state: commit `20067c1`), and the rewrite plan and per-phase results were
 folded into the current docs (last state: `docs/` at commit `19e73a8`).
 
@@ -21,9 +21,9 @@ Read these first. They hold the design, the reasons behind it and the measuremen
 |---|---|---|
 | `src/` | The app | `CheeseGit.Core` (engine: `GitRunner`, parsers, `GitRepository`, `RepositorySession`, graph), `CheeseGit.Fixtures` (fixture repos), `CheeseGit.Cli` (`cheesegit-core` harness), `CheeseGit.App` (Avalonia app: `ViewModels/`, `Views/`, custom-drawn `Controls/` such as `DiffView`). The solution `CheeseGit.slnx`, `Directory.Build.*` and `Directory.Packages.props` (central package management, no `Version=` in a csproj) are at the root. Suite settings and the shared package versions come from `CheeseSolutions.Sdk` (pinned in `global.json` → `msbuild-sdks`; CheeseHub `docs/guides/sdk.md`); only CheeseGit's own packages are listed in `Directory.Packages.props`. |
 | `tests/` | Tests | `CheeseGit.Core.Tests`, `CheeseGit.App.Tests` (headless view-model tests against real repos). |
-| `tools/` | Dev tools and scripts | `package.sh`/`package.ps1`, `check-size.sh` + `size-budget.txt`, `test-matrix.sh`, `playground.sh`/`.ps1`. |
-| `packaging/` | Package metadata | Linux desktop file, AppStream metainfo, nfpm (deb/rpm), Flatpak, AUR and winget templates; `fill.sh` fills in versions and checksums. |
-| `.github/workflows/` | CI | Tests on three OSes with the size budget (`ci.yml`); the release (`release.yml`). Releases go to GitHub, which the updater reads. |
+| `tools/` | Dev tools and scripts | `test-matrix.sh`, `playground.sh`/`.ps1`. Publishing, packaging and the size budget are the CheeseHub `cheese` tool's (`dotnet cheese`, pinned in `dotnet-tools.json`; settings in `cheese.json`). |
+| `packaging/` | Package metadata | Linux desktop file, AppStream metainfo, nfpm (deb/rpm), Flatpak, AUR and winget templates (`*.in`, filled by `dotnet cheese manifests`). |
+| `.github/workflows/` | CI | Thin callers of CheeseHub's reusable workflows: `ci.yml` (style, doctor, fragment check, tests on three OSes, size budget), `release.yml` (release PR, dry run, release). Releases go to GitHub, which the updater reads. |
 | `docs/` | Documentation | Describes the app as it is: keep it up to date when facts change, and record new measurements, decisions and open items in the matching file rather than as dated history. `docs/screenshots/` holds the README's images. |
 
 **Current state:** every feature in `docs/features.md` is built and tested on Linux; both test suites also pass in CI
@@ -49,9 +49,11 @@ dotnet publish src/CheeseGit.Cli -c Release -r linux-x64 -o <out>   # Native AOT
 tools/playground.sh [dir] [--open]                              # a toy repo with a bit of everything to try the app on (docs/testing.md)
 dotnet publish src/CheeseGit.App -c Release -r linux-x64 -o <out>   # Native AOT app
 CHEESEGIT_SNAPSHOT=<file.png> <out>/CheeseGit <repo>
-tools/package.sh <version>                                      # Linux: AppImage (needs squashfs-tools), tarball, deb, rpm; macOS: pkg, zip, dmg
-.\tools\package.ps1 -Version <v> [-Rid win-x64]                # Windows only (AOT): Setup.exe, Portable.zip, .nupkg
-tools/check-size.sh <publish-dir> <rid>                         # AOT publish folder against tools/size-budget.txt
+dotnet tool restore                                             # once: the cheese tool and vpk
+dotnet cheese publish -r linux-x64                              # AOT publish + the size budget in cheese.json
+dotnet cheese package -r linux-x64 --version <v>                # every format of the RID, on its own OS (Linux: AppImage
+                                                                # needs squashfs-tools; .deb/.rpm need nfpm or podman/docker)
+dotnet cheese changes add --type fixed --summary "..."          # a changelog fragment (or write-changelog-fragment)
 ```
 
 App environment variables: `CHEESEGIT_SNAPSHOT=<png>` makes the app render itself to a PNG once the repository is

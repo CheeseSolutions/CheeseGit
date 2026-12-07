@@ -14,7 +14,7 @@ hand. This file lists what is not done or not verified, the known limitations, a
   - merge tools' terminal start and PATH lookup;
   - the fetch case-collision fix (`architecture.md`) is simulated with a hook on Linux: on a case-insensitive file
     system current git refuses to fetch refs that differ only in case at all, so the test skips there.
-- **macOS packaging:** `package.sh`'s macOS branch, the `.dmg`, signing and notarization.
+- **macOS packaging:** `dotnet cheese package` on macOS (the `.pkg` and `.dmg`), signing and notarization.
 - **Updates:** round trips on Windows and macOS, and "Update now" (apply and restart) anywhere.
 - **GNOME** (XWayland and native Wayland); only KDE was tested.
 

@@ -1,0 +1,9 @@
+{
+  "app": {
+    "project": "src/CheeseGit.App",
+    "id": "io.github.CheeseSolutions.CheeseGit",
+    "categories": "Development"
+  },
+  "sizeBudgetMB": { "linux-x64": 60 },
+  "distroProperties": { "CheeseGitUpdater": "false" }
+}
