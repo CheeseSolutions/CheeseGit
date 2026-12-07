@@ -1,15 +1,10 @@
 <Project>
+  <!-- Suite settings (TFM, nullable, warnings as errors, code style, metadata): CheeseSolutions.Sdk, pinned in global.json. -->
+  <Import Project="Sdk.props" Sdk="CheeseSolutions.Sdk" />
   <PropertyGroup>
-    <TargetFramework>net11.0</TargetFramework>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
+    <CheeseAppName>CheeseGit</CheeseAppName>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <InvariantGlobalization>true</InvariantGlobalization>
-    <!-- Zero-warning policy: AOT and trim warnings must fail the build, not scroll by. -->
-    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-    <!-- The .editorconfig code style (managed by CheeseHub) is checked in every build; CI also runs dotnet format. -->
-    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
-    <!-- Line numbers in stack traces without loose .pdb files in publish output. -->
-    <DebugType>embedded</DebugType>
+    <!-- Exception until the AnalysisLevel PR fixes the ~100 code-analysis findings (CheeseHub work/migrations/cheesegit.md). -->
+    <AnalysisLevel>latest</AnalysisLevel>
   </PropertyGroup>
 </Project>

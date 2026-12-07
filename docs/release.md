@@ -40,9 +40,10 @@
   ssh-agent and gpg). Home and removable media are readable, plus the ssh-agent socket and gnupg. External merge
   tools and hooks that need host programs do not run inside it.
 - **Icons:** the master is `packaging/icon/icon.svg` (the suite's colour roles, see CheeseHub
-  `docs/standards/icons-branding.md`). `Assets/icon.png` (512 px) is rendered from it, by hand for now, and is what
-  the build uses: `CheeseGit.IconGen` writes the `.ico` (16–64 px DIBs, 256 px PNG) and `.icns` from it at build time.
-  Re-render the PNG whenever the SVG changes (until the CheeseSolutions SDK renders from the SVG).
+  `docs/standards/icons-branding.md`). The CheeseSolutions SDK renders it at build time (`CheeseAppIcon` in
+  `CheeseGit.App.csproj`) to `obj/CheeseGit.ico` (16–64 px DIBs, 256 px PNG), `obj/CheeseGit.icns` and
+  `obj/CheeseGit.png` (512 px). `Assets/icon.png` (the UI and the Linux packages) is still committed: when the SVG
+  changes, replace it with `obj/CheeseGit.png` from a build.
 
 ## Updates
 

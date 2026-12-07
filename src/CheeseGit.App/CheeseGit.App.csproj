@@ -39,37 +39,9 @@
     <ProjectReference Include="..\CheeseGit.Core\CheeseGit.Core.csproj" />
   </ItemGroup>
 
-  <!-- The Windows icon (exe resource, Setup.exe, shortcuts) is generated from Assets/icon.png (rendered from
-       the master packaging/icon/icon.svg). Avalonia also embeds ApplicationIcon as the default window icon, so it must exist
-       before GenerateAvaloniaResources. Fixed path so package.ps1 can hand the same file to vpk. -->
+  <!-- CheeseSolutions.Sdk renders the master icon into obj/CheeseGit.ico (ApplicationIcon: the exe resource, Setup.exe,
+       shortcuts and Avalonia's default window icon) and obj/CheeseGit.icns (the macOS bundle); tools/package.* use both. -->
   <PropertyGroup>
-    <AppIconFile>$(MSBuildProjectDirectory)/obj/CheeseGit.ico</AppIconFile>
-    <!-- macOS (vpk's icon for the .app bundle). -->
-    <AppIcnsFile>$(MSBuildProjectDirectory)/obj/CheeseGit.icns</AppIcnsFile>
-    <ApplicationIcon>$(AppIconFile)</ApplicationIcon>
-    <!-- The SDK sets DOTNET_HOST_PATH to the dotnet that runs the build; PATH may not have one. -->
-    <DotnetHost>$(DOTNET_HOST_PATH)</DotnetHost>
-    <DotnetHost Condition="'$(DotnetHost)' == ''">dotnet</DotnetHost>
+    <CheeseAppIcon>$(MSBuildThisFileDirectory)../../packaging/icon/icon.svg</CheeseAppIcon>
   </PropertyGroup>
-  <ItemGroup>
-    <!-- Restored and built with the app, for the build machine: not the publish RID (its Skia would be the
-         target's), and not referenced, so nothing of it reaches the output. -->
-    <ProjectReference Include="..\..\tools\CheeseGit.IconGen\CheeseGit.IconGen.csproj" ReferenceOutputAssembly="false"
-                      Private="false" GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained" />
-  </ItemGroup>
-  <Target Name="BuildIconGen" DependsOnTargets="ResolveProjectReferences">
-    <!-- Unreferenced outputs are left out of _ResolvedProjectReferencePaths: ask the reference for its
-         path with the properties ResolveProjectReferences built it with, so this reuses that build. -->
-    <MSBuild Projects="@(_MSBuildProjectReferenceExistent)" Condition="'%(_MSBuildProjectReferenceExistent.Filename)' == 'CheeseGit.IconGen'"
-             Targets="GetTargetPath"
-             Properties="%(_MSBuildProjectReferenceExistent.SetConfiguration); %(_MSBuildProjectReferenceExistent.SetPlatform); %(_MSBuildProjectReferenceExistent.SetTargetFramework)"
-             RemoveProperties="%(_MSBuildProjectReferenceExistent.GlobalPropertiesToRemove)$(_GlobalPropertiesToRemoveFromProjectReferences)">
-      <Output TaskParameter="TargetOutputs" PropertyName="IconGenDll" />
-    </MSBuild>
-    <Error Condition="'$(IconGenDll)' == ''" Text="CheeseGit.IconGen did not build." />
-  </Target>
-  <Target Name="GenerateAppIcon" DependsOnTargets="BuildIconGen" BeforeTargets="GenerateAvaloniaResources;CoreCompile"
-          Inputs="Assets/icon.png;$(IconGenDll)" Outputs="$(AppIconFile);$(AppIcnsFile)">
-    <Exec Command="&quot;$(DotnetHost)&quot; &quot;$(IconGenDll)&quot; &quot;Assets/icon.png&quot; &quot;$(AppIconFile)&quot; &quot;$(AppIcnsFile)&quot;" />
-  </Target>
 </Project>
