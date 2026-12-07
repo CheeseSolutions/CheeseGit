@@ -8,6 +8,13 @@
         "vpk"
       ],
       "rollForward": false
+    },
+    "cheesesolutions.build": {
+      "version": "0.2.0",
+      "commands": [
+        "cheese"
+      ],
+      "rollForward": false
     }
   }
 }
