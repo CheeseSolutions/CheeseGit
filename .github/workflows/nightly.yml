@@ -5,7 +5,7 @@ name: nightly
 
 on:
   schedule:
-    - cron: "0 2 * * *"
+    - cron: "17 2 * * *" # off the hour: GitHub delays or drops top-of-the-hour schedules
   workflow_dispatch:
 
 concurrency:
@@ -17,7 +17,7 @@ jobs:
     # A called workflow gets no more than this: tags, prereleases and uploads.
     permissions:
       contents: write
-    uses: CheeseSolutions/CheeseHub/.github/workflows/app-release.yml@v0.3.0
+    uses: CheeseSolutions/CheeseHub/.github/workflows/app-release.yml@v0.4.0-preview.1
     with:
       nightly: true
     secrets: inherit
