@@ -71,7 +71,10 @@ internal static class Program
         // git and ssh run this executable as their askpass helper: answer and exit before anything starts.
         if (CheeseGit.Core.Git.Askpass.TryRunHelper(args) is { } askpassExit) return askpassExit;
         // Must run first after that: Velopack's install, update and uninstall hooks start the app with special arguments and exit here.
-        VelopackApp.Build().Run();
+        // No apply on startup: the download folder is shared by every copy of the packId, stable and nightly alike, so a
+        // pending package of the other channel would be installed over this copy (seen 2026-12-08: a 0.8.2 AppImage
+        // turned into a nightly). The app applies its updates itself: restart now, or on exit.
+        VelopackApp.Build().SetAutoApplyOnStartup(false).Run();
         RepoArgs = args.Where(a => a.Length > 0 && !a.StartsWith('-')).Select(Path.GetFullPath).ToList();
         return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
     }
