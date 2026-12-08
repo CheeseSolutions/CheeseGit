@@ -91,12 +91,15 @@ that RID's OS, into `artifacts/package/<rid>/releases/`; settings are in `cheese
 
 ## Nightlies
 
-- `.github/workflows/nightly.yml` calls CheeseHub's `app-release.yml` with `nightly: true` at 02:00 UTC (or by hand):
+- `.github/workflows/nightly.yml` calls CheeseHub's `app-release.yml` with `nightly: true` at 02:17 UTC (or by hand):
   when `main` changed since the last nightly, every RID is built and published as the prerelease
   `vX.Y.Z-nightly.YYYYMMDD`, where X.Y.Z is the next stable version from `changes/unreleased/`. The newest 14 are kept.
 - Nightlies are packed on the Velopack channel `<rid>-nightly`. An installed nightly checks GitHub prereleases too
   (`ReleaseSource.IsNightlyChannel`), so it updates to newer nightlies; a stable install stays on `<rid>` and never
   sees them. Users opt in by installing a nightly from the releases page.
+- Velopack keeps downloads in one folder per packId (Linux: `/var/tmp/velopack/CheeseGit/packages`), shared by every
+  copy. CheeseGit turns off Velopack's apply-on-startup (`Program.cs`), so a pending package is only installed by the
+  copy that downloaded it: a stable copy never picks up a nightly's download, or the reverse.
 
 ## Making a release
 
