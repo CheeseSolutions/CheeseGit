@@ -219,7 +219,7 @@ public sealed partial class MainViewModel : ObservableObject, IAppShell, IDispos
     }
 
     [RelayCommand]
-    private void ShowSettings() => ShowDialog(new SettingsDialogViewModel(_store, Themes, Updater.CanCheck));
+    private void ShowSettings() => ShowDialog(new SettingsDialogViewModel(_store, Themes, Updater.CanCheck, Updater.IsInApp));
 
     [RelayCommand]
     public void CloseTab(RepoTabViewModel tab)
@@ -359,15 +359,15 @@ public sealed partial class MainViewModel : ObservableObject, IAppShell, IDispos
     /// <summary>On start: an AppImage that is not in the launcher asks once (until dismissed).</summary>
     public void CheckDesktopEntry()
     {
-        DesktopEntryStatus = DesktopEntry.Check(AppImagePath, DataHome);
+        DesktopEntryStatus = DesktopEntry.Check(AppIdentity.DesktopEntry, AppImagePath, DataHome);
         if (DesktopEntryStatus == DesktopEntryStatus.Outdated && AppImagePath is { } appImage)
         {
             // Our own entry for this file, from an older version (e.g. the app id up to 0.8.2): bring it up to date
             // quietly, or the launcher no longer matches the windows to it. If that fails, the menu still offers it.
             try
             {
-                DesktopEntry.Register(appImage, DataHome, IconPng());
-                DesktopEntryStatus = DesktopEntry.Check(appImage, DataHome);
+                DesktopEntry.Register(AppIdentity.DesktopEntry, appImage, DataHome, IconPng());
+                DesktopEntryStatus = DesktopEntry.Check(AppIdentity.DesktopEntry, appImage, DataHome);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
@@ -399,8 +399,8 @@ public sealed partial class MainViewModel : ObservableObject, IAppShell, IDispos
         if (AppImagePath is not { } appImage) return;
         try
         {
-            DesktopEntry.Register(appImage, DataHome, IconPng());
-            DesktopEntryStatus = DesktopEntry.Check(appImage, DataHome);
+            DesktopEntry.Register(AppIdentity.DesktopEntry, appImage, DataHome, IconPng());
+            DesktopEntryStatus = DesktopEntry.Check(AppIdentity.DesktopEntry, appImage, DataHome);
             ShowInfo("CheeseGit is in your applications menu.");
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)

@@ -133,7 +133,7 @@ public partial class MainWindow : Window, IPlatformServices
     {
         if (ViewModel is not { } vm) return;
         await vm.RestoreAsync(Program.RepoArgs);
-        vm.Updater.ShowWhatsNewIfUpdated(vm.AppVersion);
+        vm.Updater.ShowWhatsNewIfUpdated();
         if (Program.SnapshotPath is not { } path)
         {
             vm.CheckDesktopEntry();
@@ -197,10 +197,10 @@ public partial class MainWindow : Window, IPlatformServices
             case "update-on-exit":
                 // Check, download, and hand the update to Velopack, which applies it after this run exits.
                 await vm.Updater.CheckNowCommand.ExecuteAsync(null);
-                await vm.Updater.UpdateOnExitCommand.ExecuteAsync(null);
+                await vm.Updater.WhenIQuitCommand.ExecuteAsync(null);
                 break;
             case "whats-new":
-                vm.ShowWhatsNew("1.1.0", "## Highlights\n\n- **Updates** install from inside the app: *Update now*, *On exit* or *Skip*.\n- The Windows build ships as `Setup.exe` and a portable zip.\n\n### Fixes\n\n- File rows show the stage and unstage arrows.\n\nSee [the release page](https://github.com/CheeseSolutions/CheeseGit/releases) for details.");
+                vm.ShowWhatsNew("1.1.0", "## Highlights\n\n- **Updates** install from inside the app: *Restart now*, *When I quit* or *Skip*.\n- The Windows build ships as `Setup.exe` and a portable zip.\n\n### Fixes\n\n- File rows show the stage and unstage arrows.\n\nSee [the release page](https://github.com/CheeseSolutions/CheeseGit/releases) for details.");
                 break;
             case "about": vm.ShowAboutCommand.Execute(null); break;
             case "report": await vm.ReportProblemCommand.ExecuteAsync(null); break;

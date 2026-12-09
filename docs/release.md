@@ -34,8 +34,8 @@ that RID's OS, into `artifacts/package/<rid>/releases/`; settings are in `cheese
 - Native AOT does not cross-compile between operating systems; Windows needs the MSVC linker ("Desktop development
   with C++"). There is no single `.exe`: Skia, HarfBuzz, ANGLE and oniguruma stay native DLLs next to the binary.
 - `--previous <dir>` (the channel's last release, from `vpk download github`) makes vpk build a delta.
-- The distro tarball, `.deb`, `.rpm`, AUR and Flatpak are built with `-p:CheeseGitUpdater=false` (`distroProperties`), which compiles the
-  updater out (`NO_UPDATER`). The packages install to `/usr/lib/cheesegit` with `/usr/bin/cheesegit` as a symlink,
+- The distro tarball, `.deb`, `.rpm`, AUR and Flatpak are built with `-p:CheeseUpdater=false` (`distroProperties`): the suite
+  updater (CheeseSolutions.Updater) then only shows a "new version available" notice. The packages install to `/usr/lib/cheesegit` with `/usr/bin/cheesegit` as a symlink,
   carry the licence and declare git ≥ 2.34. `desktop-file-validate` and `appstreamcli validate --pedantic` pass.
 - `dotnet cheese manifests` fills the Flatpak manifest, AUR `PKGBUILD` and winget manifests (`packaging/**/*.in`) with the
   version and checksums.

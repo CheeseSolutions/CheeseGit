@@ -249,12 +249,14 @@ public sealed partial class SettingsDialogViewModel : DialogViewModel
     private readonly SettingsStore _store;
     private readonly ThemeManager _themes;
 
-    public SettingsDialogViewModel(SettingsStore store, ThemeManager themes, bool canUpdate = false)
+    public SettingsDialogViewModel(SettingsStore store, ThemeManager themes, bool canUpdate = false, bool inAppUpdates = false)
     {
         _store = store;
         _themes = themes;
         CanUpdate = canUpdate;
         CheckForUpdates = store.Settings.CheckForUpdates;
+        CanChooseNightlies = inAppUpdates;
+        NightlyBuilds = store.Settings.NightlyBuilds ?? Versions.IsNightlyChannel(VelopackUpdateService.InstalledChannel);
         Theme = themes.Choice;
         NativeWayland = store.Settings.NativeWayland;
         UiScale = UiScaleLabel(store.Settings.UiScale);
@@ -347,6 +349,20 @@ public sealed partial class SettingsDialogViewModel : DialogViewModel
     partial void OnCheckForUpdatesChanged(bool value)
     {
         this._store.Settings.CheckForUpdates = value;
+        this._store.Save();
+    }
+
+    /// <summary>Installed copies (Velopack) can follow the nightly builds.</summary>
+    public bool CanChooseNightlies { get; }
+
+    [ObservableProperty]
+    public partial bool NightlyBuilds { get; set; }
+
+    partial void OnNightlyBuildsChanged(bool value)
+    {
+        // Only a change is stored: an untouched setting keeps following the install.
+        if (this._store.Settings.NightlyBuilds is null && value == Versions.IsNightlyChannel(VelopackUpdateService.InstalledChannel)) return;
+        this._store.Settings.NightlyBuilds = value;
         this._store.Save();
     }
 

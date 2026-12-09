@@ -28,12 +28,12 @@ public partial class App : Application
             // Snapshots never touch the network.
             var updates = (Program.SnapshotPath, Program.SnapshotDialog) switch
             {
-                (null, _) => Services.ReleaseSource.Create(version),
+                (null, _) => Services.AppUpdates.Create(version, Program.Store.Settings),
                 // A local update source makes the real updater testable without a window (docs/release.md).
-                (_, "update-on-exit") when Services.ReleaseSource.Override is not null => Services.ReleaseSource.Create(version),
-                (_, "update") => new Services.SnapshotUpdateService(Services.UpdateMode.InApp),
-                (_, "update-notice") => new Services.SnapshotUpdateService(Services.UpdateMode.NoticeOnly),
-                _ => new Services.NoUpdateService(),
+                (_, "update-on-exit") when Services.AppUpdates.Options(version).SourceOverride is not null => Services.AppUpdates.Create(version, Program.Store.Settings),
+                (_, "update") => new Services.SnapshotUpdateService(CheeseSolutions.Updater.UpdateMode.InApp),
+                (_, "update-notice") => new Services.SnapshotUpdateService(CheeseSolutions.Updater.UpdateMode.NoticeOnly),
+                _ => new CheeseSolutions.Updater.NoUpdateService(),
             };
             var vm = new MainViewModel(Program.Store, Themes, new GitRunner(), version, updates);
             // Only this app's own executable can be the helper (not "dotnet" running the dll).
@@ -46,6 +46,6 @@ public partial class App : Application
         base.OnFrameworkInitializationCompleted();
     }
 
-    private static string AppVersion() =>
+    internal static string AppVersion() =>
         typeof(App).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "dev build";
 }

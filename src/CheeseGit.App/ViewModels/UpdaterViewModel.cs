@@ -5,14 +5,17 @@ using CommunityToolkit.Mvvm.Input;
 namespace CheeseGit.App.ViewModels;
 
 /// <summary>
-/// The update banner and "Check for Updates" (the old app's updater feature): Update now, On exit, Skip,
-/// and "What's new" once the new version runs. Distro builds only get a notice with a link.
+/// The update banner and "Check for Updates" on top of the suite's <see cref="UpdateFlow"/>: Restart now, When I quit,
+/// Skip, and "What's new" once the new version runs. Distro builds only get a notice with a link.
 /// </summary>
-public sealed partial class UpdaterViewModel(MainViewModel owner, IUpdateService service) : ObservableObject
+public sealed partial class UpdaterViewModel(MainViewModel owner, IUpdateService service)
+    : ObservableObject
 {
+    private readonly UpdateFlow _flow = new(service, new SettingsUpdateState(owner.Store), owner.AppVersion);
+
     public UpdateMode Mode => service.Mode;
 
-    public bool CanCheck => service.Mode != UpdateMode.None;
+    public bool CanCheck => _flow.CanCheck;
 
     public bool IsInApp => service.Mode == UpdateMode.InApp;
 
@@ -50,15 +53,7 @@ public sealed partial class UpdaterViewModel(MainViewModel owner, IUpdateService
     /// <summary>On start: silent when offline, and a skipped version stays skipped.</summary>
     public async Task CheckOnStartAsync()
     {
-        if (service.Mode == UpdateMode.None || !owner.Settings.CheckForUpdates) return;
-        try
-        {
-            if (await service.CheckAsync() is { } update && update.Version != owner.Settings.SkippedVersion) Offer(update);
-        }
-        catch (Exception)
-        {
-            // No network, a proxy or GitHub's rate limit: not worth a red banner on every start.
-        }
+        if (await _flow.CheckOnStartAsync() is { } update) Offer(update);
     }
 
     [RelayCommand(CanExecute = nameof(CanCheckNow))]
@@ -67,7 +62,7 @@ public sealed partial class UpdaterViewModel(MainViewModel owner, IUpdateService
         IsChecking = true;
         try
         {
-            if (await service.CheckAsync() is { } update) Offer(update);
+            if (await _flow.CheckNowAsync() is { } update) Offer(update);
             else owner.ShowInfo("CheeseGit is up to date.");
         }
         catch (Exception e)
@@ -80,7 +75,7 @@ public sealed partial class UpdaterViewModel(MainViewModel owner, IUpdateService
         }
     }
 
-    private bool CanCheckNow() => !IsChecking && service.Mode != UpdateMode.None;
+    private bool CanCheckNow() => !IsChecking && _flow.CanCheck;
 
     private void Offer(AvailableUpdate update)
     {
@@ -89,7 +84,7 @@ public sealed partial class UpdaterViewModel(MainViewModel owner, IUpdateService
     }
 
     [RelayCommand]
-    private async Task UpdateNow()
+    private async Task RestartNow()
     {
         if (!await DownloadAsync() || Available is not { } update) return;
         try
@@ -103,7 +98,7 @@ public sealed partial class UpdaterViewModel(MainViewModel owner, IUpdateService
     }
 
     [RelayCommand]
-    private async Task UpdateOnExit()
+    private async Task WhenIQuit()
     {
         if (!await DownloadAsync() || Available is not { } update) return;
         try
@@ -127,12 +122,8 @@ public sealed partial class UpdaterViewModel(MainViewModel owner, IUpdateService
         try
         {
             // Velopack reports progress from its own threads.
-            await service.DownloadAsync(update, p => Avalonia.Threading.Dispatcher.UIThread.Post(() => Progress = Math.Clamp(p, 0, 100)));
+            await _flow.DownloadAsync(update, p => Avalonia.Threading.Dispatcher.UIThread.Post(() => Progress = p));
             Progress = 100;
-            // The new version shows these once it runs (What's new).
-            owner.Settings.PendingChangelog = update.NotesMarkdown;
-            owner.Settings.PendingChangelogVersion = update.Version;
-            owner.Store.Save();
             return true;
         }
         catch (Exception e)
@@ -150,8 +141,7 @@ public sealed partial class UpdaterViewModel(MainViewModel owner, IUpdateService
     private void Skip()
     {
         if (Available is not { } update) return;
-        owner.Settings.SkippedVersion = update.Version;
-        owner.Store.Save();
+        _flow.Skip(update);
         Available = null;
     }
 
@@ -161,20 +151,12 @@ public sealed partial class UpdaterViewModel(MainViewModel owner, IUpdateService
 
     [RelayCommand]
     private Task OpenReleasePage() =>
-        Available?.ReleaseUrl is { } url ? owner.OpenUrlAsync(url) : owner.OpenUrlAsync(ReleaseSource.RepositoryUrl + "/releases/latest");
+        owner.OpenUrlAsync(Available?.ReleaseUrl ?? AppUpdates.Options(owner.AppVersion).RepositoryUrl + "/releases/latest");
 
     /// <summary>The first start of a new version shows its notes once; stale notes (an update that never applied) are dropped.</summary>
-    public void ShowWhatsNewIfUpdated(string currentVersion)
+    public void ShowWhatsNewIfUpdated()
     {
-        var settings = owner.Settings;
-        if (settings.PendingChangelogVersion is not { } version) return;
-        var order = ReleaseSource.CompareVersions(version, currentVersion);
-        if (order > 0) return; // Still waiting for "On exit" to install it.
-        var notes = settings.PendingChangelog;
-        settings.PendingChangelog = null;
-        settings.PendingChangelogVersion = null;
-        owner.Store.Save();
-        if (order == 0 && !string.IsNullOrWhiteSpace(notes)) owner.ShowWhatsNew(version, notes);
+        if (_flow.TakeWhatsNew() is var (version, notes)) owner.ShowWhatsNew(version, notes);
     }
 }
 

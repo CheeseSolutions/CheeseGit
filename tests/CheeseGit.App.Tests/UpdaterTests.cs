@@ -105,7 +105,7 @@ public sealed class UpdaterTests
         var fake = new FakeUpdates();
         using var main = CreateMain(fake);
         await main.Updater.CheckNowCommand.ExecuteAsync(null);
-        await main.Updater.UpdateNowCommand.ExecuteAsync(null);
+        await main.Updater.RestartNowCommand.ExecuteAsync(null);
         Assert.Equal(["check", "download 1.2.0", "restart 1.2.0"], fake.Calls);
         Assert.Equal("1.2.0", main.Settings.PendingChangelogVersion);
         Assert.Equal("- New things", main.Settings.PendingChangelog);
@@ -117,7 +117,7 @@ public sealed class UpdaterTests
         var fake = new FakeUpdates();
         using var main = CreateMain(fake);
         await main.Updater.CheckNowCommand.ExecuteAsync(null);
-        await main.Updater.UpdateOnExitCommand.ExecuteAsync(null);
+        await main.Updater.WhenIQuitCommand.ExecuteAsync(null);
         Assert.Equal(["check", "download 1.2.0", "on-exit 1.2.0"], fake.Calls);
         Assert.False(main.Updater.ShowBanner);
         Assert.True(main.Updater.ReadyOnExit);
@@ -133,7 +133,7 @@ public sealed class UpdaterTests
         var fake = new FakeUpdates { DownloadFails = new IOException("disk full") };
         using var main = CreateMain(fake);
         await main.Updater.CheckNowCommand.ExecuteAsync(null);
-        await main.Updater.UpdateNowCommand.ExecuteAsync(null);
+        await main.Updater.RestartNowCommand.ExecuteAsync(null);
         Assert.DoesNotContain(fake.Calls, c => c.StartsWith("restart"));
         Assert.True(main.Updater.ShowBanner);
         Assert.False(main.Updater.IsDownloading);
@@ -164,7 +164,7 @@ public sealed class UpdaterTests
         await main.Updater.CheckOnStartAsync();
         Assert.True(main.Updater.IsNoticeOnly);
         Assert.False(main.Updater.IsInApp);
-        await main.Updater.UpdateNowCommand.ExecuteAsync(null);
+        await main.Updater.RestartNowCommand.ExecuteAsync(null);
         Assert.Equal(["check"], fake.Calls);
     }
 
@@ -183,7 +183,7 @@ public sealed class UpdaterTests
     public void WhatsNewShowsOnceForTheInstalledVersion()
     {
         using var main = CreateMain(new FakeUpdates(), new AppSettings { PendingChangelog = "- Fixes", PendingChangelogVersion = "1.1.0" });
-        main.Updater.ShowWhatsNewIfUpdated("1.1.0");
+        main.Updater.ShowWhatsNewIfUpdated();
         var dialog = Assert.IsType<WhatsNewDialogViewModel>(main.Dialog);
         Assert.Equal("What's new in 1.1.0", dialog.Title);
         Assert.Null(main.Settings.PendingChangelogVersion);
@@ -194,13 +194,13 @@ public sealed class UpdaterTests
     {
         using (var main = CreateMain(new FakeUpdates(), new AppSettings { PendingChangelog = "- Later", PendingChangelogVersion = "1.2.0" }))
         {
-            main.Updater.ShowWhatsNewIfUpdated("1.1.0");
+            main.Updater.ShowWhatsNewIfUpdated();
             Assert.Null(main.Dialog);
             Assert.Equal("1.2.0", main.Settings.PendingChangelogVersion);
         }
         using (var main = CreateMain(new FakeUpdates(), new AppSettings { PendingChangelog = "- Old", PendingChangelogVersion = "1.0.0" }))
         {
-            main.Updater.ShowWhatsNewIfUpdated("1.1.0");
+            main.Updater.ShowWhatsNewIfUpdated();
             Assert.Null(main.Dialog);
             Assert.Null(main.Settings.PendingChangelogVersion);
         }
@@ -213,7 +213,7 @@ public sealed class UpdaterTests
     [InlineData("osx-arm64", false)]
     [InlineData(null, false)]
     public void Only_a_nightly_channel_looks_at_prereleases(string? channel, bool expected) =>
-        Assert.Equal(expected, ReleaseSource.IsNightlyChannel(channel));
+        Assert.Equal(expected, Versions.IsNightlyChannel(channel));
 
     [Theory]
     [InlineData("1.2.0", "1.1.9", 1)]
@@ -227,7 +227,7 @@ public sealed class UpdaterTests
     [InlineData("nightly", "1.0.0", -1)]
     [InlineData("1.0.0", "dev build", 1)]
     public void CompareVersions(string a, string b, int expected) =>
-        Assert.Equal(expected, Math.Sign(ReleaseSource.CompareVersions(a, b)));
+        Assert.Equal(expected, Math.Sign(Versions.Compare(a, b)));
 
     [Fact]
     public void MarkdownBlocks()

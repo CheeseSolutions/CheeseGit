@@ -13,15 +13,15 @@ public sealed class DesktopEntryTests : IDisposable
 
     [Fact]
     public void NotAnAppImageIsNotApplicable() =>
-        Assert.Equal(DesktopEntryStatus.NotApplicable, DesktopEntry.Check(null, _dataHome));
+        Assert.Equal(DesktopEntryStatus.NotApplicable, DesktopEntry.Check(AppIdentity.DesktopEntry, null, _dataHome));
 
     [Fact]
     public void RegisterMakesItCurrentAndAMoveMakesItStale()
     {
-        Assert.Equal(DesktopEntryStatus.Missing, DesktopEntry.Check("/opt/apps/CheeseGit.AppImage", _dataHome));
-        DesktopEntry.Register("/opt/apps/CheeseGit.AppImage", _dataHome, [1, 2, 3]);
-        Assert.Equal(DesktopEntryStatus.Current, DesktopEntry.Check("/opt/apps/CheeseGit.AppImage", _dataHome));
-        Assert.Equal(DesktopEntryStatus.Stale, DesktopEntry.Check("/home/me/CheeseGit.AppImage", _dataHome));
+        Assert.Equal(DesktopEntryStatus.Missing, DesktopEntry.Check(AppIdentity.DesktopEntry, "/opt/apps/CheeseGit.AppImage", _dataHome));
+        DesktopEntry.Register(AppIdentity.DesktopEntry, "/opt/apps/CheeseGit.AppImage", _dataHome, [1, 2, 3]);
+        Assert.Equal(DesktopEntryStatus.Current, DesktopEntry.Check(AppIdentity.DesktopEntry, "/opt/apps/CheeseGit.AppImage", _dataHome));
+        Assert.Equal(DesktopEntryStatus.Stale, DesktopEntry.Check(AppIdentity.DesktopEntry, "/home/me/CheeseGit.AppImage", _dataHome));
 
         var text = File.ReadAllText(Path.Combine(_dataHome, "applications", "cheesegit.desktop"));
         Assert.Contains("Exec=/opt/apps/CheeseGit.AppImage %F\n", text);
@@ -37,27 +37,25 @@ public sealed class DesktopEntryTests : IDisposable
         Directory.CreateDirectory(Path.Combine(_dataHome, "applications"));
         File.WriteAllText(Path.Combine(_dataHome, "applications", "cheesegit.desktop"),
             "[Desktop Entry]\nName=CheeseGit\nExec=/tmp/.mount_CheeseabcXYZ/usr/bin/cheesegit\nStartupWMClass=cheesegit\n");
-        Assert.Equal(DesktopEntryStatus.Stale, DesktopEntry.Check("/opt/CheeseGit.AppImage", _dataHome));
+        Assert.Equal(DesktopEntryStatus.Stale, DesktopEntry.Check(AppIdentity.DesktopEntry, "/opt/CheeseGit.AppImage", _dataHome));
     }
 
     /// <summary>What 0.8.2 wrote: the same file, with the app id before io.github.CheeseSolutions.CheeseGit.</summary>
     private void WriteEntryFrom082(string appImage)
     {
+        DesktopEntry.Register(AppIdentity.DesktopEntry, appImage, _dataHome, [9]);
         var icons = Path.Combine(_dataHome, "icons", "hicolor", "512x512", "apps");
-        Directory.CreateDirectory(icons);
-        var oldIcon = Path.Combine(icons, "io.github.LPeter1997.CheeseGit.png");
-        File.WriteAllBytes(oldIcon, [9]);
-        Directory.CreateDirectory(Path.Combine(_dataHome, "applications"));
-        File.WriteAllText(Path.Combine(_dataHome, "applications", "cheesegit.desktop"),
-            DesktopEntry.Contents(DesktopEntry.ExecLine(appImage), oldIcon).Replace(DesktopEntry.AppId, "io.github.LPeter1997.CheeseGit"));
+        File.Move(Path.Combine(icons, AppIdentity.AppId + ".png"), Path.Combine(icons, "io.github.LPeter1997.CheeseGit.png"));
+        var file = Path.Combine(_dataHome, "applications", "cheesegit.desktop");
+        File.WriteAllText(file, File.ReadAllText(file).Replace(AppIdentity.AppId, "io.github.LPeter1997.CheeseGit", StringComparison.Ordinal));
     }
 
     [Fact]
     public void An_entry_from_an_older_version_for_this_file_is_outdated()
     {
         WriteEntryFrom082("/opt/CheeseGit.AppImage");
-        Assert.Equal(DesktopEntryStatus.Outdated, DesktopEntry.Check("/opt/CheeseGit.AppImage", _dataHome));
-        Assert.Equal(DesktopEntryStatus.Stale, DesktopEntry.Check("/home/me/CheeseGit.AppImage", _dataHome));
+        Assert.Equal(DesktopEntryStatus.Outdated, DesktopEntry.Check(AppIdentity.DesktopEntry, "/opt/CheeseGit.AppImage", _dataHome));
+        Assert.Equal(DesktopEntryStatus.Stale, DesktopEntry.Check(AppIdentity.DesktopEntry, "/home/me/CheeseGit.AppImage", _dataHome));
     }
 
     [AvaloniaFact]
@@ -76,20 +74,13 @@ public sealed class DesktopEntryTests : IDisposable
         Assert.False(File.Exists(Path.Combine(icons, "io.github.LPeter1997.CheeseGit.png")));
     }
 
-    [Theory]
-    [InlineData("/opt/CheeseGit.AppImage", "/opt/CheeseGit.AppImage %F")]
-    [InlineData("/home/me/My Apps/CheeseGit.AppImage", "\"/home/me/My Apps/CheeseGit.AppImage\" %F")]
-    [InlineData("/home/me/a$b `c`/x", "\"/home/me/a\\\\$b \\\\`c\\\\`/x\" %F")]
-    [InlineData("/home/me/100%/x", "/home/me/100%%/x %F")]
-    public void ExecQuoting(string program, string expected) => Assert.Equal(expected, DesktopEntry.ExecLine(program));
-
     [Fact]
     public void ADesktopFileValidatorAcceptsTheEntry()
     {
         // desktop-file-validate is part of desktop-file-utils; skip where it is not installed.
         var validator = Environment.GetEnvironmentVariable("PATH")?.Split(':').Select(d => Path.Combine(d, "desktop-file-validate")).FirstOrDefault(File.Exists);
         if (validator is null) return;
-        DesktopEntry.Register("/home/me/My Apps/a$b.AppImage", _dataHome, [1]);
+        DesktopEntry.Register(AppIdentity.DesktopEntry, "/home/me/My Apps/a$b.AppImage", _dataHome, [1]);
         var psi = new System.Diagnostics.ProcessStartInfo(validator, Path.Combine(_dataHome, "applications", "cheesegit.desktop")) { RedirectStandardOutput = true, RedirectStandardError = true };
         using var p = System.Diagnostics.Process.Start(psi)!;
         var output = p.StandardOutput.ReadToEnd() + p.StandardError.ReadToEnd();
