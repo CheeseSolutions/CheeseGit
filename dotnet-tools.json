@@ -10,7 +10,7 @@
       "rollForward": false
     },
     "cheesesolutions.build": {
-      "version": "0.7.0-preview.1",
+      "version": "0.7.0",
       "commands": [
         "cheese"
       ],
