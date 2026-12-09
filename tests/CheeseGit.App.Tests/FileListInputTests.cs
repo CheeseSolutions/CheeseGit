@@ -230,7 +230,7 @@ public class FileListInputTests
             {
                 var button = RowBorder(ListView(window, list), path).GetVisualDescendants().OfType<Button>().Single();
                 Assert.True(button.Bounds.Width >= 18, $"button width {button.Bounds.Width}");
-                return button.GetVisualDescendants().OfType<CheeseGit.App.Controls.Icon>().Where(i => i.IsVisible).SelectMany(i => i.Classes).ToList();
+                return button.GetVisualDescendants().OfType<CheeseSolutions.Avalonia.Icon>().Where(i => i.IsVisible).SelectMany(i => i.Classes).ToList();
             }
 
             Assert.Equal(["stage"], Shown(window, tab.Staging.Unstaged, "a.txt"));

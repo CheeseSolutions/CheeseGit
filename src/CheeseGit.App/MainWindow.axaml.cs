@@ -1,7 +1,6 @@
 using Avalonia;
 using Avalonia.Animation;
 using Avalonia.Controls;
-using Avalonia.Controls.Chrome;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
@@ -37,68 +36,22 @@ public partial class MainWindow : Window, IPlatformServices
         AddHandler(PointerMovedEvent, OnAnyPointer, RoutingStrategies.Tunnel, handledEventsToo: true);
         AddHandler(PointerPressedEvent, OnAnyPointer, RoutingStrategies.Tunnel, handledEventsToo: true);
         Opened += async (_, _) => await OnOpenedAsync();
-        // On Linux, X11 (_NET_WM_MOVERESIZE) and Wayland (xdg_toplevel.move) hand every press on a TitleBar-role
-        // element to the window manager before the app sees it, so a double click never arrived. There the
-        // title bar handles its presses itself. Windows (HTCAPTION) and macOS maximize on a double click natively.
-        if (OperatingSystem.IsLinux() && this.FindControl<Border>("TitleBarDrag") is { } titleBar)
+        // The suite's window chrome (CheeseSolutions.Avalonia, CheeseHub ADR 0018): drag and double-click the title
+        // area, resize at the edges, an outline on Linux; macOS keeps its traffic lights at the left.
+        CheeseWindowChrome.MakeBorderless(this);
+        CheeseWindowChrome.TitleBar(this, TitleBarDrag);
+        CheeseWindowChrome.ResizeGrips(this, RootPanel);
+        CheeseWindowChrome.Outline(this, Frame);
+        TitleBarRow.Padding = CheeseWindowChrome.TitleBarInset;
+        // The window reopens where it was; snapshot runs keep their own size.
+        if (Program.SnapshotPath is null)
         {
-            WindowDecorationProperties.SetElementRole(titleBar, WindowDecorationsElementRole.None);
-            titleBar.PointerPressed += OnTitleBarPressed;
-        }
-        RestorePlacement();
-    }
-
-    // Last normal bounds: maximizing reports the screen's size, which must not become the restored size.
-    private Size _normalSize;
-    private PixelPoint? _normalPosition;
-
-    private void RestorePlacement()
-    {
-        _normalSize = new Size(Width, Height);
-        if (Program.Store.Settings.Window is { Width: > 0, Height: > 0 } saved)
-        {
-            var screens = Screens.All.Select(s => (s.WorkingArea, s.Scaling)).ToList();
-            var (size, position) = WindowPlacement.Fit(saved, screens);
-            Width = Math.Max(size.Width, MinWidth);
-            Height = Math.Max(size.Height, MinHeight);
-            _normalSize = new Size(Width, Height);
-            if (position is { } p)
+            WindowPlacement.Track(this, Program.Store.Settings.Window, placement =>
             {
-                WindowStartupLocation = WindowStartupLocation.Manual;
-                Position = p;
-                _normalPosition = p;
-            }
-            else
-            {
-                WindowStartupLocation = WindowStartupLocation.CenterScreen;
-            }
-            if (saved.Maximized) WindowState = WindowState.Maximized;
+                Program.Store.Settings.Window = placement;
+                Program.Store.Save();
+            });
         }
-        Resized += (_, e) =>
-        {
-            if (WindowState == WindowState.Normal) _normalSize = e.ClientSize;
-        };
-        PositionChanged += (_, e) =>
-        {
-            if (WindowState == WindowState.Normal) _normalPosition = e.Point;
-        };
-    }
-
-    protected override void OnClosing(WindowClosingEventArgs e)
-    {
-        base.OnClosing(e);
-        if (e.Cancel || Program.SnapshotPath is not null) return;
-        // Wayland does not tell clients where their windows are: Position stays (0, 0) there.
-        var knowsPosition = _normalPosition is { } p && p != default;
-        Program.Store.Settings.Window = new WindowPlacement
-        {
-            Width = _normalSize.Width,
-            Height = _normalSize.Height,
-            X = knowsPosition ? _normalPosition!.Value.X : null,
-            Y = knowsPosition ? _normalPosition!.Value.Y : null,
-            Maximized = WindowState == WindowState.Maximized,
-        };
-        Program.Store.Save();
     }
 
     private MainViewModel? ViewModel => DataContext as MainViewModel;
@@ -194,14 +147,17 @@ public partial class MainWindow : Window, IPlatformServices
         switch (Program.SnapshotDialog)
         {
             case "settings": vm.ShowSettingsCommand.Execute(null); break;
-            case "update" or "update-notice": await vm.Updater.CheckNowCommand.ExecuteAsync(null); break;
+            case "update" or "update-notice": await vm.Updater.CheckNowCommand.ExecuteAsync(); break;
             case "update-on-exit":
                 // Check, download, and hand the update to Velopack, which applies it after this run exits.
-                await vm.Updater.CheckNowCommand.ExecuteAsync(null);
-                await vm.Updater.WhenIQuitCommand.ExecuteAsync(null);
+                await vm.Updater.CheckNowCommand.ExecuteAsync();
+                await vm.Updater.WhenIQuitCommand.ExecuteAsync();
                 break;
             case "whats-new":
-                vm.ShowWhatsNew("1.1.0", "## Highlights\n\n- **Updates** install from inside the app: *Restart now*, *When I quit* or *Skip*.\n- The Windows build ships as `Setup.exe` and a portable zip.\n\n### Fixes\n\n- File rows show the stage and unstage arrows.\n\nSee [the release page](https://github.com/CheeseSolutions/CheeseGit/releases) for details.");
+                // As after an update: the notes the download kept, for the running version.
+                vm.Store.Settings.PendingChangelog = "## Highlights\n\n- **Updates** install from inside the app: *Restart now*, *When I quit* or *Skip*.\n- The Windows build ships as `Setup.exe` and a portable zip.\n\n### Fixes\n\n- File rows show the stage and unstage arrows.\n\nSee [the release page](https://github.com/CheeseSolutions/CheeseGit/releases) for details.";
+                vm.Store.Settings.PendingChangelogVersion = vm.AppVersion;
+                vm.Updater.ShowWhatsNewIfUpdated();
                 break;
             case "about": vm.ShowAboutCommand.Execute(null); break;
             case "report": await vm.ReportProblemCommand.ExecuteAsync(null); break;
@@ -425,21 +381,6 @@ public partial class MainWindow : Window, IPlatformServices
         }
     }
 
-    private void OnTitleBarPressed(object? sender, PointerPressedEventArgs e)
-    {
-        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
-        e.Handled = true;
-        // Presses are counted even when the window manager took the release of the first one (the move).
-        if (e.ClickCount == 2) OnMaximize(sender, e);
-        else BeginMoveDrag(e);
-    }
-
-    private void OnMinimize(object? sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
-
-    private void OnMaximize(object? sender, RoutedEventArgs e) =>
-        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
-
-    private void OnClose(object? sender, RoutedEventArgs e) => Close();
 
     // Tabs: click selects; dragging sideways reorders, like the old app's dnd-kit sortable
     // (5 px threshold): the dragged tab follows the pointer, the tabs it passes slide aside,

@@ -1,13 +1,15 @@
 using Avalonia;
 using Avalonia.Headless.XUnit;
-using CheeseGit.App.Controls;
 using CheeseGit.App.Services;
 using CheeseGit.App.ViewModels;
 using CheeseGit.Core.Git;
 
 namespace CheeseGit.App.Tests;
 
-/// <summary>The update banner's flow (the old app's updater), against a fake release source.</summary>
+/// <summary>
+/// The suite's update banner (CheeseSolutions.Avalonia) in CheeseGit, against a fake release source: the settings it
+/// keeps, results as alerts, and What's new as a dialog.
+/// </summary>
 public sealed class UpdaterTests
 {
     private sealed class FakeUpdates(UpdateMode mode = UpdateMode.InApp) : IUpdateService
@@ -52,7 +54,7 @@ public sealed class UpdaterTests
         using var main = CreateMain(fake);
         await main.Updater.CheckOnStartAsync();
         Assert.True(main.Updater.ShowBanner);
-        Assert.Equal("Version 1.2.0 is available", main.Updater.BannerText);
+        Assert.Equal("CheeseGit 1.2.0 is available", main.Updater.BannerText);
         Assert.True(main.Updater.IsInApp);
     }
 
@@ -72,7 +74,7 @@ public sealed class UpdaterTests
             await main.Updater.CheckOnStartAsync();
             Assert.False(main.Updater.ShowBanner);
             // A manual check still offers it: the user asked.
-            await main.Updater.CheckNowCommand.ExecuteAsync(null);
+            await main.Updater.CheckNowCommand.ExecuteAsync();
             Assert.True(main.Updater.ShowBanner);
         }
     }
@@ -84,7 +86,7 @@ public sealed class UpdaterTests
         using var main = CreateMain(fake);
         await main.Updater.CheckOnStartAsync();
         AppHarness.NoAlerts(main);
-        await main.Updater.CheckNowCommand.ExecuteAsync(null);
+        await main.Updater.CheckNowCommand.ExecuteAsync();
         var alert = Assert.Single(main.Alerts);
         Assert.True(alert.IsError);
         Assert.Contains("offline", alert.Message);
@@ -94,9 +96,9 @@ public sealed class UpdaterTests
     public async Task ManualCheckSaysUpToDate()
     {
         using var main = CreateMain(new FakeUpdates { Latest = null });
-        await main.Updater.CheckNowCommand.ExecuteAsync(null);
+        await main.Updater.CheckNowCommand.ExecuteAsync();
         Assert.False(main.Updater.ShowBanner);
-        Assert.Equal("CheeseGit is up to date.", Assert.Single(main.Alerts).Message);
+        Assert.Equal("CheeseGit 1.1.0 is up to date.", Assert.Single(main.Alerts).Message);
     }
 
     [AvaloniaFact]
@@ -104,8 +106,8 @@ public sealed class UpdaterTests
     {
         var fake = new FakeUpdates();
         using var main = CreateMain(fake);
-        await main.Updater.CheckNowCommand.ExecuteAsync(null);
-        await main.Updater.RestartNowCommand.ExecuteAsync(null);
+        await main.Updater.CheckNowCommand.ExecuteAsync();
+        await main.Updater.RestartNowCommand.ExecuteAsync();
         Assert.Equal(["check", "download 1.2.0", "restart 1.2.0"], fake.Calls);
         Assert.Equal("1.2.0", main.Settings.PendingChangelogVersion);
         Assert.Equal("- New things", main.Settings.PendingChangelog);
@@ -116,14 +118,14 @@ public sealed class UpdaterTests
     {
         var fake = new FakeUpdates();
         using var main = CreateMain(fake);
-        await main.Updater.CheckNowCommand.ExecuteAsync(null);
-        await main.Updater.WhenIQuitCommand.ExecuteAsync(null);
+        await main.Updater.CheckNowCommand.ExecuteAsync();
+        await main.Updater.WhenIQuitCommand.ExecuteAsync();
         Assert.Equal(["check", "download 1.2.0", "on-exit 1.2.0"], fake.Calls);
         Assert.False(main.Updater.ShowBanner);
         Assert.True(main.Updater.ReadyOnExit);
-        Assert.Contains("when you close", Assert.Single(main.Alerts).Message);
+        Assert.Contains("when you quit", Assert.Single(main.Alerts).Message);
         // Checking again does not offer what is already waiting.
-        await main.Updater.CheckNowCommand.ExecuteAsync(null);
+        await main.Updater.CheckNowCommand.ExecuteAsync();
         Assert.False(main.Updater.ShowBanner);
     }
 
@@ -132,8 +134,8 @@ public sealed class UpdaterTests
     {
         var fake = new FakeUpdates { DownloadFails = new IOException("disk full") };
         using var main = CreateMain(fake);
-        await main.Updater.CheckNowCommand.ExecuteAsync(null);
-        await main.Updater.RestartNowCommand.ExecuteAsync(null);
+        await main.Updater.CheckNowCommand.ExecuteAsync();
+        await main.Updater.RestartNowCommand.ExecuteAsync();
         Assert.DoesNotContain(fake.Calls, c => c.StartsWith("restart"));
         Assert.True(main.Updater.ShowBanner);
         Assert.False(main.Updater.IsDownloading);
@@ -145,12 +147,12 @@ public sealed class UpdaterTests
     public async Task SkipRemembersTheVersionAndDismissDoesNot()
     {
         using var main = CreateMain(new FakeUpdates());
-        await main.Updater.CheckNowCommand.ExecuteAsync(null);
+        await main.Updater.CheckNowCommand.ExecuteAsync();
         main.Updater.DismissCommand.Execute(null);
         Assert.False(main.Updater.ShowBanner);
         Assert.Null(main.Settings.SkippedVersion);
 
-        await main.Updater.CheckNowCommand.ExecuteAsync(null);
+        await main.Updater.CheckNowCommand.ExecuteAsync();
         main.Updater.SkipCommand.Execute(null);
         Assert.False(main.Updater.ShowBanner);
         Assert.Equal("1.2.0", main.Settings.SkippedVersion);
@@ -164,7 +166,7 @@ public sealed class UpdaterTests
         await main.Updater.CheckOnStartAsync();
         Assert.True(main.Updater.IsNoticeOnly);
         Assert.False(main.Updater.IsInApp);
-        await main.Updater.RestartNowCommand.ExecuteAsync(null);
+        await main.Updater.RestartNowCommand.ExecuteAsync();
         Assert.Equal(["check"], fake.Calls);
     }
 
@@ -185,7 +187,8 @@ public sealed class UpdaterTests
         using var main = CreateMain(new FakeUpdates(), new AppSettings { PendingChangelog = "- Fixes", PendingChangelogVersion = "1.1.0" });
         main.Updater.ShowWhatsNewIfUpdated();
         var dialog = Assert.IsType<WhatsNewDialogViewModel>(main.Dialog);
-        Assert.Equal("What's new in 1.1.0", dialog.Title);
+        Assert.Equal("What's new in 1.1.0", dialog.Updater.WhatsNewTitle);
+        Assert.Equal("- Fixes", dialog.Updater.WhatsNew);
         Assert.Null(main.Settings.PendingChangelogVersion);
     }
 
@@ -229,53 +232,18 @@ public sealed class UpdaterTests
     public void CompareVersions(string a, string b, int expected) =>
         Assert.Equal(expected, Math.Sign(Versions.Compare(a, b)));
 
-    [Fact]
-    public void MarkdownBlocks()
+    [AvaloniaFact]
+    public void Got_it_or_closing_the_dialog_ends_whats_new()
     {
-        var blocks = MarkdownView.Parse("""
-            ## Highlights
+        using var main = CreateMain(new FakeUpdates(), new AppSettings { PendingChangelog = "- Fixes", PendingChangelogVersion = "1.1.0" });
+        main.Updater.ShowWhatsNewIfUpdated();
+        main.Updater.CloseWhatsNewCommand.Execute(null); // "Got it"
+        Assert.Null(main.Dialog);
 
-            - First item
-              continued here
-            - Second
-              - Nested
-            1. Numbered
-
-            A paragraph
-            on two lines.
-            ```
-            code *not* parsed
-            ```
-            """);
-        Assert.Equal(
-            [
-                new(MarkdownView.BlockKind.Heading, "Highlights", 2),
-                new(MarkdownView.BlockKind.Bullet, "First item continued here", 0),
-                new(MarkdownView.BlockKind.Bullet, "Second", 0),
-                new(MarkdownView.BlockKind.Bullet, "Nested", 1),
-                new(MarkdownView.BlockKind.Numbered, "Numbered", 0, "1."),
-                new(MarkdownView.BlockKind.Paragraph, "A paragraph on two lines."),
-                new MarkdownView.Block(MarkdownView.BlockKind.Code, "code *not* parsed"),
-            ],
-            blocks);
-    }
-
-    [Fact]
-    public void MarkdownInline()
-    {
-        var spans = MarkdownView.ParseInline("Use **bold**, *it*, `a*b` and [the page](https://x.invalid); snake_case and a * b stay.");
-        Assert.Equal(
-            [
-                new("Use "),
-                new("bold", Bold: true),
-                new(", "),
-                new("it", Italic: true),
-                new(", "),
-                new("a*b", Code: true),
-                new(" and "),
-                new("the page", Link: true),
-                new("; snake_case and a * b stay."),
-            ],
-            spans);
+        using var again = CreateMain(new FakeUpdates(), new AppSettings { PendingChangelog = "- Fixes", PendingChangelogVersion = "1.1.0" });
+        again.Updater.ShowWhatsNewIfUpdated();
+        Assert.IsType<WhatsNewDialogViewModel>(again.Dialog).Cancel(); // Esc, the backdrop
+        Assert.False(again.Updater.WhatsNewOpen);
+        Assert.Null(again.Dialog);
     }
 }

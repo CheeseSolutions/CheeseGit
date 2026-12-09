@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:cs="using:CheeseSolutions.Avalonia"
              xmlns:vm="using:CheeseGit.App.ViewModels"
              xmlns:c="using:CheeseGit.App.Controls"
              xmlns:v="using:CheeseGit.App.Views"
@@ -58,9 +59,9 @@
                 <Button Grid.Column="3" Classes="flat row-action" Padding="3" VerticalAlignment="Center"
                         Command="{Binding $parent[ListBox].((vm:FileListViewModel)DataContext).RowActionCommand}" CommandParameter="{Binding}">
                   <Panel>
-                    <c:Icon Classes="stage" Data="{StaticResource IconStage}" Width="14" Height="14" />
-                    <c:Icon Classes="unstage" Data="{StaticResource IconUnstage}" Width="14" Height="14" />
-                    <c:Icon Classes="discard" Data="{StaticResource IconDiscard}" Width="14" Height="14" />
+                    <cs:Icon Classes="stage" Data="{x:Static cs:Icons.ArrowDown}" Width="14" Height="14" />
+                    <cs:Icon Classes="unstage" Data="{x:Static cs:Icons.ArrowUp}" Width="14" Height="14" />
+                    <cs:Icon Classes="discard" Data="{x:Static cs:Icons.X}" Width="14" Height="14" />
                   </Panel>
                 </Button>
                 <TextBlock Grid.Column="4" Classes="success small stat" Text="{Binding AdditionsText}" TextAlignment="Right" VerticalAlignment="Center"
@@ -139,16 +140,16 @@
     <Style Selector="Border.file-row.current:pointerover Button.row-action, Border.file-row.selected:pointerover Button.row-action">
       <Setter Property="Opacity" Value="1" />
     </Style>
-    <Style Selector="c|Icon.stage, c|Icon.unstage, c|Icon.discard">
+    <Style Selector="cs|Icon.stage, cs|Icon.unstage, cs|Icon.discard">
       <Setter Property="IsVisible" Value="False" />
     </Style>
-    <Style Selector="v|FileListView.unstaged c|Icon.stage, v|FileListView.staged c|Icon.unstage">
+    <Style Selector="v|FileListView.unstaged cs|Icon.stage, v|FileListView.staged cs|Icon.unstage">
       <Setter Property="IsVisible" Value="True" />
     </Style>
-    <Style Selector="v|FileListView.shift c|Icon.stage, v|FileListView.shift c|Icon.unstage">
+    <Style Selector="v|FileListView.shift cs|Icon.stage, v|FileListView.shift cs|Icon.unstage">
       <Setter Property="IsVisible" Value="False" />
     </Style>
-    <Style Selector="v|FileListView.shift c|Icon.discard">
+    <Style Selector="v|FileListView.shift cs|Icon.discard">
       <Setter Property="IsVisible" Value="True" />
       <Setter Property="Stroke" Value="{DynamicResource Danger}" />
     </Style>

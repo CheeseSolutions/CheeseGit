@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:cs="using:CheeseSolutions.Avalonia"
              xmlns:vm="using:CheeseGit.App.ViewModels"
              xmlns:v="using:CheeseGit.App.Views"
              xmlns:c="using:CheeseGit.App.Controls"
@@ -88,8 +89,8 @@
           <ToolTip.Tip><ToolTip Classes="name" Content="{Binding BranchText}" /></ToolTip.Tip>
           <!-- A DockPanel, not a StackPanel: the name (last child) gets the space that is left, so it trims while the chevron stays visible -->
           <DockPanel>
-            <c:Icon DockPanel.Dock="Left" Data="{StaticResource IconBranch}" Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center" />
-            <c:Icon DockPanel.Dock="Right" Data="{StaticResource IconChevronDown}" Width="10" Height="10" Margin="6,0,0,0" VerticalAlignment="Center" />
+            <cs:Icon DockPanel.Dock="Left" Data="{StaticResource IconBranch}" Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center" />
+            <cs:Icon DockPanel.Dock="Right" Data="{x:Static cs:Icons.ChevronDown}" Width="10" Height="10" Margin="6,0,0,0" VerticalAlignment="Center" />
             <TextBlock DockPanel.Dock="Right" Classes="muted tiny" Text="{Binding HeadDetail}" Margin="6,0,0,0" VerticalAlignment="Center" IsVisible="{Binding HeadDetail, Converter={x:Static ObjectConverters.IsNotNull}}" />
             <TextBlock Text="{Binding BranchText}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
           </DockPanel>
@@ -149,15 +150,15 @@
                           <Button Classes="flat eye row-action" Classes.required="{Binding Graph.IsRequired, FallbackValue=False}" Command="{Binding Graph.ToggleCommand}"
                                   ToolTip.Tip="{Binding Graph.ToolTip}" IsVisible="{Binding HasGraph}">
                             <Panel>
-                              <c:Icon Data="{StaticResource IconEye}" Width="13" Height="13" IsVisible="{Binding Graph.IsVisible, FallbackValue=False}" />
-                              <c:Icon Data="{StaticResource IconEyeOff}" Width="13" Height="13" IsVisible="{Binding !Graph.IsVisible, FallbackValue=False}" />
+                              <cs:Icon Data="{x:Static cs:Icons.Eye}" Width="13" Height="13" IsVisible="{Binding Graph.IsVisible, FallbackValue=False}" />
+                              <cs:Icon Data="{x:Static cs:Icons.EyeOff}" Width="13" Height="13" IsVisible="{Binding !Graph.IsVisible, FallbackValue=False}" />
                             </Panel>
                           </Button>
                           <Button Grid.Column="1" Classes="flat row-action" Command="{Binding MergeCommand}" ToolTip.ToolTipOpening="OnMergeToolTipOpening" ToolTip.Tip="{Binding MergeToolTip}" IsVisible="{Binding IsNotCurrent}">
-                            <c:Icon Data="{StaticResource IconMerge}" Width="13" Height="13" />
+                            <cs:Icon Data="{StaticResource IconMerge}" Width="13" Height="13" />
                           </Button>
                           <Button Grid.Column="2" Classes="flat row-action delete" Command="{Binding DeleteCommand}" ToolTip.Tip="Delete branch" IsVisible="{Binding IsNotCurrent}">
-                            <c:Icon Data="{StaticResource IconTrash}" Width="13" Height="13" />
+                            <cs:Icon Data="{x:Static cs:Icons.Trash2}" Width="13" Height="13" />
                           </Button>
                           <Button Grid.Column="3" Classes="flat branch-name" Command="{Binding SwitchCommand}">
                             <ToolTip.Tip><ToolTip Classes="name" Content="{Binding Name}" /></ToolTip.Tip>
@@ -169,8 +170,8 @@
                           </Button>
                           <Button Grid.Column="4" Classes="flat row-action copy-name" Classes.copied="{Binding NameCopied}" Command="{Binding CopyNameCommand}" ToolTip.Tip="Copy branch name">
                             <Panel>
-                              <c:Icon Data="{StaticResource IconCopy}" Width="13" Height="13" IsVisible="{Binding !NameCopied}" />
-                              <c:Icon Data="{StaticResource IconCheck}" Width="13" Height="13" Stroke="{DynamicResource Accent}" IsVisible="{Binding NameCopied}" />
+                              <cs:Icon Data="{x:Static cs:Icons.Copy}" Width="13" Height="13" IsVisible="{Binding !NameCopied}" />
+                              <cs:Icon Data="{x:Static cs:Icons.Check}" Width="13" Height="13" Stroke="{DynamicResource Accent}" IsVisible="{Binding NameCopied}" />
                             </Panel>
                           </Button>
                           <TextBlock Grid.Column="5" Classes="muted tiny" Text="{Binding Date}" Width="68" TextAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
@@ -180,20 +181,20 @@
                         <Grid ColumnDefinitions="26,26,26,*,Auto,Auto,Auto" Height="30" Margin="4,0,10,0" Background="Transparent" PointerEntered="OnBranchRowEntered" PointerExited="OnBranchRowExited">
                           <Button Classes="flat eye row-action" Command="{Binding Graph.ToggleCommand}" ToolTip.Tip="{Binding Graph.ToolTip}" IsVisible="{Binding HasGraph}">
                             <Panel>
-                              <c:Icon Data="{StaticResource IconEye}" Width="13" Height="13" IsVisible="{Binding Graph.IsVisible, FallbackValue=False}" />
-                              <c:Icon Data="{StaticResource IconEyeOff}" Width="13" Height="13" IsVisible="{Binding !Graph.IsVisible, FallbackValue=False}" />
+                              <cs:Icon Data="{x:Static cs:Icons.Eye}" Width="13" Height="13" IsVisible="{Binding Graph.IsVisible, FallbackValue=False}" />
+                              <cs:Icon Data="{x:Static cs:Icons.EyeOff}" Width="13" Height="13" IsVisible="{Binding !Graph.IsVisible, FallbackValue=False}" />
                             </Panel>
                           </Button>
                           <Button Grid.Column="1" Classes="flat row-action" Command="{Binding MergeCommand}" ToolTip.ToolTipOpening="OnMergeToolTipOpening" ToolTip.Tip="{Binding MergeToolTip}">
-                            <c:Icon Data="{StaticResource IconMerge}" Width="13" Height="13" />
+                            <cs:Icon Data="{StaticResource IconMerge}" Width="13" Height="13" />
                           </Button>
                           <Button Grid.Column="3" Classes="flat branch-name" Command="{Binding SwitchCommand}" ToolTip.Tip="{Binding Name, StringFormat='Check out {0} as a local branch'}">
                             <TextBlock Text="{Binding Name}" FontSize="13" Margin="18,0,0,0" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                           </Button>
                           <Button Grid.Column="4" Classes="flat row-action copy-name" Classes.copied="{Binding NameCopied}" Command="{Binding CopyNameCommand}" ToolTip.Tip="Copy branch name">
                             <Panel>
-                              <c:Icon Data="{StaticResource IconCopy}" Width="13" Height="13" IsVisible="{Binding !NameCopied}" />
-                              <c:Icon Data="{StaticResource IconCheck}" Width="13" Height="13" Stroke="{DynamicResource Accent}" IsVisible="{Binding NameCopied}" />
+                              <cs:Icon Data="{x:Static cs:Icons.Copy}" Width="13" Height="13" IsVisible="{Binding !NameCopied}" />
+                              <cs:Icon Data="{x:Static cs:Icons.Check}" Width="13" Height="13" Stroke="{DynamicResource Accent}" IsVisible="{Binding NameCopied}" />
                             </Panel>
                           </Button>
                           <TextBlock Grid.Column="5" Classes="muted tiny" Text="{Binding Remote}" MaxWidth="64" Margin="6,0,0,0" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
@@ -222,8 +223,8 @@
         </Button>
         <Button Classes="flat" Padding="6" VerticalAlignment="Center" Command="{Binding CopyBranchNameCommand}" ToolTip.Tip="Copy current branch name">
           <Panel>
-            <c:Icon Data="{StaticResource IconCopy}" Width="13" Height="13" IsVisible="{Binding !BranchNameCopied}" />
-            <c:Icon Data="{StaticResource IconCheck}" Width="13" Height="13" Stroke="{DynamicResource Accent}" IsVisible="{Binding BranchNameCopied}" />
+            <cs:Icon Data="{x:Static cs:Icons.Copy}" Width="13" Height="13" IsVisible="{Binding !BranchNameCopied}" />
+            <cs:Icon Data="{x:Static cs:Icons.Check}" Width="13" Height="13" Stroke="{DynamicResource Accent}" IsVisible="{Binding BranchNameCopied}" />
           </Panel>
         </Button>
         <!-- Remote button (old app's RemoteButton): publish / pull / push / fetch against the chosen remote, and the remote picker -->
@@ -233,13 +234,13 @@
             <Grid ColumnDefinitions="Auto,*">
               <Panel Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center">
                 <Panel IsVisible="{Binding NotBusy}">
-                  <c:Icon Data="{StaticResource IconPlus}" Width="14" Height="14" IsVisible="{Binding IsAdd}" />
-                  <c:Icon Data="{StaticResource IconPublish}" Width="14" Height="14" IsVisible="{Binding IsPublish}" />
-                  <c:Icon Data="{StaticResource IconUnstage}" Width="14" Height="14" IsVisible="{Binding IsPush}" />
-                  <c:Icon Data="{StaticResource IconStage}" Width="14" Height="14" IsVisible="{Binding IsPull}" />
-                  <c:Icon Data="{StaticResource IconFetch}" Width="14" Height="14" IsVisible="{Binding IsFetch}" />
+                  <cs:Icon Data="{x:Static cs:Icons.Plus}" Width="14" Height="14" IsVisible="{Binding IsAdd}" />
+                  <cs:Icon Data="{x:Static cs:Icons.Upload}" Width="14" Height="14" IsVisible="{Binding IsPublish}" />
+                  <cs:Icon Data="{x:Static cs:Icons.ArrowUp}" Width="14" Height="14" IsVisible="{Binding IsPush}" />
+                  <cs:Icon Data="{x:Static cs:Icons.ArrowDown}" Width="14" Height="14" IsVisible="{Binding IsPull}" />
+                  <cs:Icon Data="{x:Static cs:Icons.RefreshCw}" Width="14" Height="14" IsVisible="{Binding IsFetch}" />
                 </Panel>
-                <c:Icon Classes="spin" Data="{StaticResource IconSpinner}" Width="14" Height="14" IsVisible="{Binding Busy}" />
+                <cs:Icon Classes="spin" Data="{x:Static cs:Icons.LoaderCircle}" Width="14" Height="14" IsVisible="{Binding Busy}" />
               </Panel>
               <TextBlock Grid.Column="1" Text="{Binding Label}" FontSize="13" FontWeight="Medium" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
             </Grid>
@@ -249,7 +250,7 @@
                        Minimum="0" Maximum="100" Value="{Binding ProgressValue}" IsVisible="{Binding HasProgressValue}"
                        Foreground="{DynamicResource Accent}" Background="{DynamicResource Border}" CornerRadius="1" />
           <Button Grid.Column="1" Name="RemotePickerButton" Classes="flat" Padding="5" VerticalAlignment="Center" ToolTip.Tip="Select remote">
-            <c:Icon Data="{StaticResource IconChevronDown}" Width="10" Height="10" />
+            <cs:Icon Data="{x:Static cs:Icons.ChevronDown}" Width="10" Height="10" />
             <Button.Flyout>
               <Flyout Placement="BottomEdgeAlignedRight" Opened="OnRemoteFlyoutOpened" Closed="OnRemoteFlyoutClosed">
                 <StackPanel Width="272">
@@ -274,12 +275,12 @@
                           <Panel Grid.Column="1" Margin="2,0,0,0">
                             <Button Classes="flat row-action delete" Padding="5" Command="{Binding AskRemoveCommand}" IsVisible="{Binding NotConfirming}"
                                     ToolTip.Tip="{Binding Name, StringFormat='Remove remote {0}'}">
-                              <c:Icon Data="{StaticResource IconTrash}" Width="12" Height="12" />
+                              <cs:Icon Data="{x:Static cs:Icons.Trash2}" Width="12" Height="12" />
                             </Button>
                             <StackPanel Orientation="Horizontal" Spacing="2" IsVisible="{Binding ConfirmingRemove}" VerticalAlignment="Center">
                               <Button Classes="primary destructive" Padding="6,2" FontSize="11" Content="Remove" Command="{Binding RemoveCommand}" />
                               <Button Classes="flat" Padding="5" Command="{Binding CancelRemoveCommand}" ToolTip.Tip="Cancel">
-                                <c:Icon Data="{StaticResource IconClose}" Width="10" Height="10" />
+                                <cs:Icon Data="{x:Static cs:Icons.X}" Width="10" Height="10" />
                               </Button>
                             </StackPanel>
                           </Panel>
@@ -309,14 +310,14 @@
         <!-- Search in the diff (Ctrl+F) -->
         <Border DockPanel.Dock="Right" Classes="search" Margin="12,0,0,0" IsVisible="{Binding ActiveDiff.CanSearch}" VerticalAlignment="Center">
           <c:ShrinkRow ClipToBounds="True">
-            <c:Icon Data="{StaticResource IconSearch}" Width="12" Height="12" Margin="0,0,4,0" VerticalAlignment="Center" />
+            <cs:Icon Data="{x:Static cs:Icons.Search}" Width="12" Height="12" Margin="0,0,4,0" VerticalAlignment="Center" />
             <TextBox Name="SearchBox" Classes="bare" c:ShrinkRow.Shrink="True" c:ShrinkRow.PreferredWidth="140" PlaceholderText="Search in diff" Text="{Binding ActiveDiff.SearchQuery}" VerticalAlignment="Center" KeyDown="OnSearchKeyDown" />
             <TextBlock Classes="muted tiny" Text="{Binding ActiveDiff.SearchStatus}" VerticalAlignment="Center" MinWidth="40" Margin="4,0" />
             <Button Classes="flat" Padding="3" Margin="0,0,4,0" Command="{Binding ActiveDiff.PreviousMatchCommand}" ToolTip.Tip="Previous match (Shift+Enter)">
-              <c:Icon Data="{StaticResource IconUp}" Width="10" Height="10" />
+              <cs:Icon Data="{x:Static cs:Icons.ChevronUp}" Width="10" Height="10" />
             </Button>
             <Button Classes="flat" Padding="3" Command="{Binding ActiveDiff.NextMatchCommand}" ToolTip.Tip="Next match (Enter)">
-              <c:Icon Data="{StaticResource IconDown}" Width="10" Height="10" />
+              <cs:Icon Data="{x:Static cs:Icons.ChevronDown}" Width="10" Height="10" />
             </Button>
           </c:ShrinkRow>
         </Border>
@@ -333,7 +334,7 @@
             <c:SmartPath Text="{Binding ActiveDiff.DisplayPath}" FontSize="12" VerticalAlignment="Center" />
           </Button>
           <StackPanel Orientation="Horizontal" Spacing="4" Margin="4,0,0,0" VerticalAlignment="Center" IsVisible="{Binding ActiveDiff.PathCopied}">
-            <c:Icon Data="{StaticResource IconCheck}" Width="11" Height="11" Stroke="{DynamicResource Success}" />
+            <cs:Icon Data="{x:Static cs:Icons.Check}" Width="11" Height="11" Stroke="{DynamicResource Success}" />
             <TextBlock FontSize="11" Text="Copied!" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" />
           </StackPanel>
           <Border Name="DiffLfsTag" Background="{DynamicResource Hover}" CornerRadius="3" Padding="4,1" Margin="8,0,0,0" VerticalAlignment="Center"
@@ -402,7 +403,7 @@
           <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Border}" BorderThickness="1" CornerRadius="6"
                   Padding="16,10" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="480">
             <StackPanel Orientation="Horizontal" Spacing="10">
-              <c:Icon Classes="spin" Data="{StaticResource IconSpinner}" Width="16" Height="16" VerticalAlignment="Center" />
+              <cs:Icon Classes="spin" Data="{x:Static cs:Icons.LoaderCircle}" Width="16" Height="16" VerticalAlignment="Center" />
               <TextBlock Name="BlockingLabel" Text="{Binding BlockingText}" FontWeight="Medium" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
             </StackPanel>
           </Border>

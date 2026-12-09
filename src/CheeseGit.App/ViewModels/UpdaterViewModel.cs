@@ -1,169 +1,63 @@
+using System.ComponentModel;
 using CheeseGit.App.Services;
-using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
+using CheeseSolutions.Avalonia.Updates;
 
 namespace CheeseGit.App.ViewModels;
 
 /// <summary>
-/// The update banner and "Check for Updates" on top of the suite's <see cref="UpdateFlow"/>: Restart now, When I quit,
-/// Skip, and "What's new" once the new version runs. Distro builds only get a notice with a link.
+/// CheeseGit's side of the suite's update banner (<see cref="UpdateBannerViewModel"/>, CheeseSolutions.Avalonia,
+/// CheeseHub ADR 0018): messages go to the alert strip, links to the browser, and What's new opens as a dialog.
 /// </summary>
-public sealed partial class UpdaterViewModel(MainViewModel owner, IUpdateService service)
-    : ObservableObject
+internal sealed class UpdaterHost(MainViewModel owner) : IUpdateHost
 {
-    private readonly UpdateFlow _flow = new(service, new SettingsUpdateState(owner.Store), owner.AppVersion);
-
-    public UpdateMode Mode => service.Mode;
-
-    public bool CanCheck => _flow.CanCheck;
-
-    public bool IsInApp => service.Mode == UpdateMode.InApp;
-
-    public bool IsNoticeOnly => service.Mode == UpdateMode.NoticeOnly;
-
-    /// <summary>The offered update; the banner shows while this is set.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowBanner), nameof(BannerText))]
-    public partial AvailableUpdate? Available { get; private set; }
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(BannerText), nameof(CanAct))]
-    public partial bool IsDownloading { get; private set; }
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(BannerText))]
-    public partial int Progress { get; private set; }
-
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(CheckNowCommand))]
-    public partial bool IsChecking { get; private set; }
-
-    /// <summary>Downloaded and handed to Velopack, which installs it once the app exits.</summary>
-    [ObservableProperty]
-    public partial bool ReadyOnExit { get; private set; }
-
-    public bool ShowBanner => Available is not null;
-
-    public bool CanAct => !IsDownloading;
-
-    public string BannerText => Available is not { } update ? ""
-        : IsDownloading ? $"Downloading version {update.Version} ({Progress}%)…"
-        : $"Version {update.Version} is available";
-
-    /// <summary>On start: silent when offline, and a skipped version stays skipped.</summary>
-    public async Task CheckOnStartAsync()
+    public void Notify(string message)
     {
-        if (await _flow.CheckOnStartAsync() is { } update) Offer(update);
+        if (message.StartsWith("Could not", StringComparison.Ordinal)) owner.ShowError(message);
+        else owner.ShowInfo(message);
     }
 
-    [RelayCommand(CanExecute = nameof(CanCheckNow))]
-    private async Task CheckNow()
+    public Task OpenUrlAsync(string url) => owner.OpenUrlAsync(url);
+
+    /// <summary>
+    /// "Check for Updates" lives in the options menu, away from Settings' status line: its result (up to date, or why
+    /// the check failed) shows as an alert unless the banner offers the update. What's new opens as a dialog.
+    /// </summary>
+    public static UpdateBannerViewModel Create(MainViewModel owner, IUpdateService service)
     {
-        IsChecking = true;
-        try
+        var flow = new UpdateFlow(service, new SettingsUpdateState(owner.Store), owner.AppVersion);
+        var updater = new UpdateBannerViewModel(AppUpdates.Options(owner.AppVersion), flow, new UpdaterHost(owner));
+        WhatsNewDialogViewModel? dialog = null;
+        updater.PropertyChanged += (_, e) =>
         {
-            if (await _flow.CheckNowAsync() is { } update) Offer(update);
-            else owner.ShowInfo("CheeseGit is up to date.");
-        }
-        catch (Exception e)
-        {
-            owner.ShowError($"Could not check for updates: {e.Message}");
-        }
-        finally
-        {
-            IsChecking = false;
-        }
-    }
-
-    private bool CanCheckNow() => !IsChecking && _flow.CanCheck;
-
-    private void Offer(AvailableUpdate update)
-    {
-        if (ReadyOnExit || IsDownloading) return;
-        Available = update;
-    }
-
-    [RelayCommand]
-    private async Task RestartNow()
-    {
-        if (!await DownloadAsync() || Available is not { } update) return;
-        try
-        {
-            service.ApplyAndRestart(update);
-        }
-        catch (Exception e)
-        {
-            owner.ShowError($"Could not install the update: {e.Message}");
-        }
-    }
-
-    [RelayCommand]
-    private async Task WhenIQuit()
-    {
-        if (!await DownloadAsync() || Available is not { } update) return;
-        try
-        {
-            service.ApplyOnExit(update);
-            ReadyOnExit = true;
-            Available = null;
-            owner.ShowInfo($"Version {update.Version} will be installed when you close CheeseGit.");
-        }
-        catch (Exception e)
-        {
-            owner.ShowError($"Could not install the update: {e.Message}");
-        }
-    }
-
-    private async Task<bool> DownloadAsync()
-    {
-        if (Available is not { } update || IsDownloading || service.Mode != UpdateMode.InApp) return false;
-        IsDownloading = true;
-        Progress = 0;
-        try
-        {
-            // Velopack reports progress from its own threads.
-            await _flow.DownloadAsync(update, p => Avalonia.Threading.Dispatcher.UIThread.Post(() => Progress = p));
-            Progress = 100;
-            return true;
-        }
-        catch (Exception e)
-        {
-            owner.ShowError($"Could not download the update: {e.Message}");
-            return false;
-        }
-        finally
-        {
-            IsDownloading = false;
-        }
-    }
-
-    [RelayCommand]
-    private void Skip()
-    {
-        if (Available is not { } update) return;
-        _flow.Skip(update);
-        Available = null;
-    }
-
-    /// <summary>Remind me later: the next start offers it again.</summary>
-    [RelayCommand]
-    private void Dismiss() => Available = null;
-
-    [RelayCommand]
-    private Task OpenReleasePage() =>
-        owner.OpenUrlAsync(Available?.ReleaseUrl ?? AppUpdates.Options(owner.AppVersion).RepositoryUrl + "/releases/latest");
-
-    /// <summary>The first start of a new version shows its notes once; stale notes (an update that never applied) are dropped.</summary>
-    public void ShowWhatsNewIfUpdated()
-    {
-        if (_flow.TakeWhatsNew() is var (version, notes)) owner.ShowWhatsNew(version, notes);
+            switch (e.PropertyName)
+            {
+                case nameof(UpdateBannerViewModel.LastCheck) when updater.LastCheck is { } result && !updater.ShowBanner:
+                    if (result.StartsWith("Could not", StringComparison.Ordinal)) owner.ShowError(result);
+                    else owner.ShowInfo(result);
+                    break;
+                case nameof(UpdateBannerViewModel.WhatsNewOpen) when updater.WhatsNewOpen && dialog is null:
+                    dialog = new WhatsNewDialogViewModel(updater);
+                    owner.ShowDialogFor(dialog);
+                    break;
+                case nameof(UpdateBannerViewModel.WhatsNewOpen) when !updater.WhatsNewOpen && dialog is { } open:
+                    dialog = null;
+                    open.Cancel();
+                    break;
+            }
+        };
+        return updater;
     }
 }
 
-/// <summary>Release notes of the version that just got installed.</summary>
-public sealed partial class WhatsNewDialogViewModel(string version, string notesMarkdown) : DialogViewModel
+/// <summary>Release notes of the version that just got installed: the suite's What's new in a CheeseGit dialog.</summary>
+public sealed partial class WhatsNewDialogViewModel(UpdateBannerViewModel updater) : DialogViewModel
 {
-    public string Title { get; } = $"What's new in {version}";
+    public UpdateBannerViewModel Updater { get; } = updater;
 
-    public string Notes { get; } = notesMarkdown;
+    /// <summary>Closing the dialog (Esc, the backdrop) is the same as "Got it".</summary>
+    public override void Cancel()
+    {
+        Updater.WhatsNewOpen = false;
+        base.Cancel();
+    }
 }
