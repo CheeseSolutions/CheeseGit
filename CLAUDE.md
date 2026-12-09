@@ -66,7 +66,9 @@ a file in the commit), `CHEESEGIT_SNAPSHOT_SEARCH=<text>` searches it (with `bra
 `CHEESEGIT_SNAPSHOT_DIALOG=update-on-exit` with `CHEESEGIT_UPDATE_SOURCE=<folder or URL of vpk output>` runs the real updater
 (check, download, apply after exit) without a window; in snapshot mode an explicit `CHEESEGIT_CONFIG_DIR` keeps settings there
 (so What's new carries to the next run). `CHEESEGIT_UPDATE_SOURCE` also works in normal runs, to try an update before publishing.
-`CHEESEGIT_WAYLAND=1` selects native Wayland (also a setting). `CHEESEGIT_CONFIG_DIR` overrides the settings folder.
+`CHEESEGIT_WAYLAND=1` selects native Wayland (also a setting). `CHEESEGIT_CONFIG_DIR` overrides the settings folder;
+`CHEESEGIT_HOME` (or `CHEESEHUB_HOME`) moves all of CheeseGit's folders (CheeseSolutions.Platform `AppPaths`). The log is in
+the data folder's `logs/` (`CHEESEGIT_LOG_LEVEL=Debug` for more).
 
 For realistic numbers, benchmark against a large repo, e.g. a clone of `https://github.com/git/git`
 (~86k commits) in a scratch directory, never inside this repo.

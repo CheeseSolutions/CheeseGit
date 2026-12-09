@@ -353,6 +353,13 @@
           <CheckBox IsChecked="{Binding CheckForUpdates}" IsVisible="{Binding CanUpdate}">
             <TextBlock Text="Check for updates when CheeseGit starts" />
           </CheckBox>
+          <StackPanel IsVisible="{Binding CanChooseNightlies}" Spacing="2">
+            <CheckBox IsChecked="{Binding NightlyBuilds}">
+              <TextBlock Text="Nightly builds" />
+            </CheckBox>
+            <TextBlock Classes="muted small" Margin="28,0,0,0" TextWrapping="Wrap"
+                       Text="Daily builds of the newest changes. Takes effect after a restart. Turning it off keeps this nightly until a newer stable release comes out." />
+          </StackPanel>
           <StackPanel Spacing="2">
             <TextBlock Classes="muted small" Text="Settings are stored in" />
             <SelectableTextBlock Classes="mono" FontSize="12" Text="{Binding ConfigFolder}" TextWrapping="Wrap" Foreground="{DynamicResource Fg}" />
@@ -517,10 +524,10 @@
           <TextBlock Classes="alert-text" Text="↑" FontWeight="Bold" FontSize="11" Margin="0,0,10,0" VerticalAlignment="Center" />
           <TextBlock Grid.Column="1" Classes="alert-text" Text="{Binding Updater.BannerText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
           <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" Margin="8,0,0,0">
-            <Button Classes="primary" Padding="10,2" FontSize="12" Content="Update now" ToolTip.Tip="Download the update, install it and restart CheeseGit"
-                    Command="{Binding Updater.UpdateNowCommand}" IsVisible="{Binding Updater.IsInApp}" IsEnabled="{Binding Updater.CanAct}" />
-            <Button Classes="flat" Padding="10,2" FontSize="12" Content="On exit" ToolTip.Tip="Download the update now and install it when CheeseGit closes"
-                    Command="{Binding Updater.UpdateOnExitCommand}" IsVisible="{Binding Updater.IsInApp}" IsEnabled="{Binding Updater.CanAct}" />
+            <Button Classes="primary" Padding="10,2" FontSize="12" Content="Restart now" ToolTip.Tip="Download the update, install it and restart CheeseGit"
+                    Command="{Binding Updater.RestartNowCommand}" IsVisible="{Binding Updater.IsInApp}" IsEnabled="{Binding Updater.CanAct}" />
+            <Button Classes="flat" Padding="10,2" FontSize="12" Content="When I quit" ToolTip.Tip="Download the update now and install it when CheeseGit closes"
+                    Command="{Binding Updater.WhenIQuitCommand}" IsVisible="{Binding Updater.IsInApp}" IsEnabled="{Binding Updater.CanAct}" />
             <Button Classes="primary" Padding="10,2" FontSize="12" Content="Release notes" ToolTip.Tip="Open the release page; your package manager installs the update"
                     Command="{Binding Updater.OpenReleasePageCommand}" IsVisible="{Binding Updater.IsNoticeOnly}" />
             <Button Classes="flat" Padding="10,2" FontSize="12" Content="Skip" ToolTip.Tip="Skip this version"

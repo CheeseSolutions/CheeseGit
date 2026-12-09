@@ -1,11 +1,13 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using Avalonia;
 using CheeseGit.App.Services;
-using Velopack;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace CheeseGit.App;
 
-internal static class Program
+internal static partial class Program
 {
     /// <summary>Started before anything else, to measure time to first frame.</summary>
     public static readonly Stopwatch SinceStart = Stopwatch.StartNew();
@@ -51,6 +53,9 @@ internal static class Program
 
     private static SettingsStore? _store;
 
+    /// <summary>The app's log (CheeseSolutions.Platform: rolling files in the data folder's <c>logs</c>); none in tests.</summary>
+    public static ILoggerFactory Logs { get; private set; } = NullLoggerFactory.Instance;
+
     /// <summary>Loaded on first use, so tests can set an in-memory store before the app reads it.</summary>
     public static SettingsStore Store
     {
@@ -70,14 +75,29 @@ internal static class Program
     {
         // git and ssh run this executable as their askpass helper: answer and exit before anything starts.
         if (CheeseGit.Core.Git.Askpass.TryRunHelper(args) is { } askpassExit) return askpassExit;
-        // Must run first after that: Velopack's install, update and uninstall hooks start the app with special arguments and exit here.
-        // No apply on startup: the download folder is shared by every copy of the packId, stable and nightly alike, so a
-        // pending package of the other channel would be installed over this copy (seen 2026-12-08: a 0.8.2 AppImage
-        // turned into a nightly). The app applies its updates itself: restart now, or on exit.
-        VelopackApp.Build().SetAutoApplyOnStartup(false).Run();
+        // Must run first after that: Velopack's install, update and uninstall hooks start the app with special arguments and
+        // exit here. The suite turns Velopack's apply on startup off (both channels share one download folder).
+        CheeseUpdates.RunStartupHooks();
+        using var logs = AppLog.Create(AppIdentity.Name, AppPaths.For(AppIdentity.Name).Logs);
+        Logs = logs;
+        var log = logs.CreateLogger("CheeseGit");
+        var version = App.AppVersion();
+        LogStarted(log, version, RuntimeInformation.OSDescription);
+        // Before anything reads the settings: CheeseGit's folder up to 0.9 moves into the suite's once.
+        if (SnapshotPath is null && SettingsStore.MoveFromEarlierFolder() is { } moved) LogSettingsMoved(log, moved);
+        if (Store.LoadProblem is { } problem) LogSettingsProblem(log, problem);
         RepoArgs = args.Where(a => a.Length > 0 && !a.StartsWith('-')).Select(Path.GetFullPath).ToList();
         return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
     }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "CheeseGit {Version} on {Os}")]
+    private static partial void LogStarted(ILogger log, string version, string os);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Settings: {Note}")]
+    private static partial void LogSettingsMoved(ILogger log, string note);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Settings: {Problem}")]
+    private static partial void LogSettingsProblem(ILogger log, string problem);
 
     // Also used by the previewer.
     public static AppBuilder BuildAvaloniaApp()
@@ -87,8 +107,8 @@ internal static class Program
         // assembly name. The packages' desktop files are named after the app id, so the windows carry it too.
         // Snapshots capture the window's own visual tree; popups (flyouts, menus)
         // are separate windows unless they live in its overlay layer.
-        builder = builder.With(new X11PlatformOptions { WmClass = Services.DesktopEntry.AppId, OverlayPopups = SnapshotPath is not null });
-        return NativeWayland ? builder.With(new WaylandPlatformOptions { AppId = Services.DesktopEntry.AppId }).UseWaylandWithFallback() : builder;
+        builder = builder.With(new X11PlatformOptions { WmClass = Services.AppIdentity.AppId, OverlayPopups = SnapshotPath is not null });
+        return NativeWayland ? builder.With(new WaylandPlatformOptions { AppId = Services.AppIdentity.AppId }).UseWaylandWithFallback() : builder;
     }
 
     private static string? Env(string name) => Environment.GetEnvironmentVariable(name) is { Length: > 0 } v ? v : null;

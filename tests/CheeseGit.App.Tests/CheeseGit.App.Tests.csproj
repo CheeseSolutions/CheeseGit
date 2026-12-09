@@ -10,6 +10,8 @@
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />
+    <Using Include="CheeseSolutions.Platform" />
+    <Using Include="CheeseSolutions.Updater" />
   </ItemGroup>
   <ItemGroup>
     <!-- The engine tests' temp repository and config profiles, shared rather than duplicated. -->

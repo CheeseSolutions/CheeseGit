@@ -72,6 +72,9 @@ public sealed class AppSettings
     /// <summary>Look for a new version when the app starts (installed copies only).</summary>
     public bool CheckForUpdates { get; set; } = true;
 
+    /// <summary>The "Nightly builds" setting (CheeseSolutions.Updater): null follows the install.</summary>
+    public bool? NightlyBuilds { get; set; }
+
     /// <summary>A version the user chose to skip: not offered on start again (a manual check still shows it).</summary>
     public string? SkippedVersion { get; set; }
 
@@ -141,69 +144,72 @@ internal sealed record LegacyAppState(
 internal sealed partial class LegacyJsonContext : JsonSerializerContext;
 
 /// <summary>
-/// Loads and saves <see cref="AppSettings"/> as JSON in the user's config
-/// folder. Without a settings file, the old app's <c>state.json</c> is carried
-/// over once (<see cref="LegacyAppState"/>). <c>CHEESEGIT_CONFIG_DIR</c>
-/// overrides the folder (and skips that), and a read-only store (snapshot runs,
-/// tests) never writes.
+/// Loads and saves <see cref="AppSettings"/> as JSON in the suite's config folder (CheeseSolutions.Platform:
+/// <c>CheeseHub/CheeseGit</c>). Settings in CheeseGit's earlier folder are moved there once
+/// (<see cref="MoveFromEarlierFolder"/>); without a settings file, the old app's <c>state.json</c> is carried over once
+/// (<see cref="LegacyAppState"/>). <c>CHEESEGIT_CONFIG_DIR</c> overrides the folder (and skips both), and a read-only
+/// store (snapshot runs, tests) never writes.
 /// </summary>
 public sealed class SettingsStore
 {
-    private readonly string? _path;
+    private readonly JsonSettingsStore<AppSettings> _store;
 
-    private SettingsStore(string? path, AppSettings settings)
-    {
-        _path = path;
-        Settings = settings;
-    }
+    private SettingsStore(JsonSettingsStore<AppSettings> store) => _store = store;
 
-    public AppSettings Settings { get; }
+    public AppSettings Settings => _store.Settings;
 
-    public static string DefaultDirectory =>
-        Environment.GetEnvironmentVariable("CHEESEGIT_CONFIG_DIR") is { Length: > 0 } dir
-            ? dir
-            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CheeseGit");
+    /// <summary>Why the settings file could not be read (it was set aside as <c>settings.json.broken</c>); for the log.</summary>
+    public string? LoadProblem => _store.LoadProblem;
+
+    private static string? ConfigOverride =>
+        Environment.GetEnvironmentVariable("CHEESEGIT_CONFIG_DIR") is { Length: > 0 } dir ? dir : null;
+
+    public static string DefaultDirectory => ConfigOverride ?? AppPaths.For(AppIdentity.Name).Config;
+
+    /// <summary>CheeseGit's folder up to 0.9: <c>%APPDATA%\CheeseGit</c>, <c>~/.config/CheeseGit</c>.</summary>
+    public static string EarlierDirectory =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), AppIdentity.Name);
 
     /// <summary>The old app's folder to migrate from; none when <c>CHEESEGIT_CONFIG_DIR</c> points elsewhere.</summary>
-    public static string? DefaultLegacyDirectory =>
-        Environment.GetEnvironmentVariable("CHEESEGIT_CONFIG_DIR") is { Length: > 0 } ? null : LegacyAppState.DefaultDirectory;
+    public static string? DefaultLegacyDirectory => ConfigOverride is null ? LegacyAppState.DefaultDirectory : null;
+
+    /// <summary>
+    /// Moves <see cref="EarlierDirectory"/> to <see cref="DefaultDirectory"/> once, when the new folder does not exist yet
+    /// (config-paths standard). Returns a line for the log, or null when there was nothing to do.
+    /// </summary>
+    public static string? MoveFromEarlierFolder() =>
+        ConfigOverride is null ? FolderMove.MoveOnce(EarlierDirectory, DefaultDirectory).Note : null;
 
     public static SettingsStore Load(string directory, bool readOnly = false, string? legacyDirectory = null)
     {
-        var file = Path.Combine(directory, "settings.json");
-        AppSettings? settings = null;
-        var exists = File.Exists(file);
-        try
+        var path = Path.Combine(directory, "settings.json");
+        if (!readOnly && legacyDirectory is not null && !File.Exists(path) && LegacyAppState.TryMigrate(legacyDirectory) is { } migrated)
         {
-            if (exists) settings = JsonSerializer.Deserialize(File.ReadAllText(file), SettingsJsonContext.Default.AppSettings);
+            InMemory(migrated).SaveTo(path);
         }
-        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
-        {
-            // A corrupt or unreadable file must not stop the app from starting.
-        }
-        var store = new SettingsStore(readOnly ? null : file, settings ?? (!exists && legacyDirectory is not null ? LegacyAppState.TryMigrate(legacyDirectory) : null) ?? new AppSettings());
-        // Written at once, so the migration runs a single time even if the app closes before changing anything.
-        if (!exists && settings is null) store.Save();
+        var store = new SettingsStore(JsonSettingsStore.Load(path, SettingsJsonContext.Default.AppSettings, readOnly));
+        // Written at once, so a migration runs a single time even if the app closes before changing anything.
+        if (store._store.IsNew) store.Save();
         return store;
     }
 
-    /// <summary>In-memory settings that are never written (snapshot runs and UI tests).</summary>
-    public static SettingsStore InMemory(AppSettings? settings = null) => new(null, settings ?? new AppSettings());
-
-    public void Save()
+    private void SaveTo(string path)
     {
-        if (_path is null) return;
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
-            // Write then rename, so a crash mid-write cannot leave a truncated file.
-            var temp = _path + ".tmp";
-            File.WriteAllText(temp, JsonSerializer.Serialize(Settings, SettingsJsonContext.Default.AppSettings));
-            File.Move(temp, _path, overwrite: true);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, JsonSerializer.Serialize(Settings, SettingsJsonContext.Default.AppSettings));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            // Losing a setting is better than crashing.
+            // The defaults then; the old app's settings are a convenience.
         }
     }
+
+    /// <summary>In-memory settings that are never written (snapshot runs and UI tests).</summary>
+    public static SettingsStore InMemory(AppSettings? settings = null) =>
+        new(JsonSettingsStore.InMemory(SettingsJsonContext.Default.AppSettings, settings ?? new AppSettings()));
+
+    /// <summary>Losing a setting is better than crashing: a failed write is ignored.</summary>
+    public void Save() => _store.Save();
 }

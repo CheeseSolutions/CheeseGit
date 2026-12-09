@@ -18,13 +18,15 @@
     <PackageReference Include="Avalonia.Wayland" />
     <PackageReference Include="CommunityToolkit.Mvvm" />
     <PackageReference Include="TextMateSharp.Grammars" />
-    <PackageReference Include="Velopack" />
+    <PackageReference Include="CheeseSolutions.Platform" />
+    <PackageReference Include="CheeseSolutions.Updater.Velopack" />
   </ItemGroup>
-  <!-- Distro packages (deb, rpm, AUR, Flatpak) are updated by the system: -p:CheeseGitUpdater=false compiles the
-       Velopack updater out and leaves a "new version available" notice (docs/release.md). -->
-  <PropertyGroup Condition="'$(CheeseGitUpdater)' == 'false'">
-    <DefineConstants>$(DefineConstants);NO_UPDATER</DefineConstants>
-  </PropertyGroup>
+  <!-- Distro packages (deb, rpm, AUR, Flatpak) are updated by the system: -p:CheeseUpdater=false (cheese.json) makes the
+       suite updater show a "new version available" notice instead of Velopack (docs/release.md). -->
+  <ItemGroup>
+    <Using Include="CheeseSolutions.Platform" />
+    <Using Include="CheeseSolutions.Updater" />
+  </ItemGroup>
   <ItemGroup>
     <AvaloniaResource Include="Assets\**" />
   </ItemGroup>
