@@ -5,6 +5,7 @@ using CheeseGit.App.Services;
 using CheeseGit.App.Theming;
 using CheeseGit.Core.Git;
 using CheeseGit.Core.Repository;
+using CheeseSolutions.Avalonia;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -247,9 +248,9 @@ public sealed partial class AboutDialogViewModel(string version, string gitVersi
 public sealed partial class SettingsDialogViewModel : DialogViewModel
 {
     private readonly SettingsStore _store;
-    private readonly ThemeManager _themes;
+    private readonly CheeseTheme _themes;
 
-    public SettingsDialogViewModel(SettingsStore store, ThemeManager themes, bool canUpdate = false, bool inAppUpdates = false)
+    public SettingsDialogViewModel(SettingsStore store, CheeseTheme themes, bool canUpdate = false, bool inAppUpdates = false)
     {
         _store = store;
         _themes = themes;
@@ -303,7 +304,7 @@ public sealed partial class SettingsDialogViewModel : DialogViewModel
     }
 
     [SuppressMessage("Performance", "CA1822", Justification = "Bound from MainWindow.axaml, which binds instance members.")]
-    public IReadOnlyList<string> Themes => ThemeManager.Choices;
+    public IReadOnlyList<string> Themes => CheeseTheme.Choices;
 
     public IReadOnlyList<string> UiScaleChoices { get; } = MainViewModel.UiScaleChoices.Select(UiScaleLabel).ToList();
 

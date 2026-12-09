@@ -5,7 +5,7 @@
              x:Class="CheeseGit.App.Views.CommandLogView"
              x:DataType="vm:CommandLogViewModel">
   <!-- Design agreed with the user (docs/architecture.md, UI): one row per operation, background refreshes folded, errors stand out. -->
-  <Border Name="Root" Height="240" Background="{DynamicResource BgSurface}" BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0">
+  <Border Name="Root" Height="240" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0">
     <Grid RowDefinitions="Auto,Auto,*">
       <!-- Drag to resize -->
       <Thumb Grid.Row="0" Height="4" Margin="0,-3,0,0" Cursor="SizeNorthSouth" DragDelta="OnResize" DragCompleted="OnResizeDone" Classes="resize" />
@@ -54,7 +54,7 @@
                   <DataTemplate x:DataType="vm:CommandCall">
                     <Grid ColumnDefinitions="*,Auto,Auto,Auto" RowDefinitions="Auto,Auto" Margin="0,2">
                       <SelectableTextBlock Classes="mono" FontSize="11.5" Text="{Binding CommandLine}" TextWrapping="Wrap"
-                                           Foreground="{DynamicResource Fg}" />
+                                           Foreground="{DynamicResource Text}" />
                       <TextBlock Grid.Column="1" Classes="warning tiny" Text="{Binding ExitText}" Margin="10,0,0,0" VerticalAlignment="Top" />
                       <TextBlock Grid.Column="2" Classes="muted tiny" Text="{Binding ElapsedText}" Margin="10,0,0,0" VerticalAlignment="Top" />
                       <Button Grid.Column="3" Classes="flat" Padding="3" Margin="6,-2,0,0" VerticalAlignment="Top"
@@ -91,10 +91,10 @@
       <Setter Property="Cursor" Value="Hand" />
     </Style>
     <Style Selector="Border.op:pointerover">
-      <Setter Property="Background" Value="{DynamicResource BgHover}" />
+      <Setter Property="Background" Value="{DynamicResource Hover}" />
     </Style>
     <Style Selector="Border.op.background TextBlock.op-title">
-      <Setter Property="Foreground" Value="{DynamicResource FgMuted}" />
+      <Setter Property="Foreground" Value="{DynamicResource TextMuted}" />
       <Setter Property="FontWeight" Value="Normal" />
     </Style>
     <Style Selector="Border.op TextBlock.op-title.danger">
@@ -104,7 +104,7 @@
       <Setter Property="Foreground" Value="{DynamicResource Danger}" />
     </Style>
     <Style Selector="SelectableTextBlock.stderr">
-      <Setter Property="Foreground" Value="{DynamicResource FgMuted}" />
+      <Setter Property="Foreground" Value="{DynamicResource TextMuted}" />
     </Style>
     <Style Selector="ListBoxItem">
       <Setter Property="Padding" Value="0" />

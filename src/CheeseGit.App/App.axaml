@@ -46,11 +46,11 @@
     </Style>
 
     <Style Selector="TextBlock">
-      <Setter Property="Foreground" Value="{DynamicResource Fg}" />
+      <Setter Property="Foreground" Value="{DynamicResource Text}" />
       <Setter Property="FontSize" Value="13" />
     </Style>
     <Style Selector="TextBlock.muted">
-      <Setter Property="Foreground" Value="{DynamicResource FgMuted}" />
+      <Setter Property="Foreground" Value="{DynamicResource TextMuted}" />
     </Style>
     <Style Selector="TextBlock.small">
       <Setter Property="FontSize" Value="11.5" />
@@ -80,7 +80,7 @@
     </Style>
     <!-- Outline icons (CheeseGit.App.Controls.Icon). Muted on their own; inside a button they take its foreground. -->
     <Style Selector="c|Icon">
-      <Setter Property="Stroke" Value="{DynamicResource FgMuted}" />
+      <Setter Property="Stroke" Value="{DynamicResource TextMuted}" />
     </Style>
     <Style Selector="Button c|Icon">
       <Setter Property="Stroke" Value="{x:Null}" />
@@ -93,18 +93,18 @@
     </Style>
     <Style Selector="Button.flat">
       <Setter Property="Background" Value="Transparent" />
-      <Setter Property="Foreground" Value="{DynamicResource FgMuted}" />
+      <Setter Property="Foreground" Value="{DynamicResource TextMuted}" />
       <Setter Property="BorderThickness" Value="0" />
       <Setter Property="CornerRadius" Value="4" />
       <Setter Property="Padding" Value="8,4" />
     </Style>
     <Style Selector="Button.flat:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="{DynamicResource BgHover}" />
-      <Setter Property="Foreground" Value="{DynamicResource Fg}" />
+      <Setter Property="Background" Value="{DynamicResource Hover}" />
+      <Setter Property="Foreground" Value="{DynamicResource Text}" />
     </Style>
     <Style Selector="Button.flat:pressed /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="{DynamicResource BgHover}" />
-      <Setter Property="Foreground" Value="{DynamicResource Fg}" />
+      <Setter Property="Background" Value="{DynamicResource Hover}" />
+      <Setter Property="Foreground" Value="{DynamicResource Text}" />
     </Style>
     <Style Selector="Button.flat.danger:pointerover /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource DangerSoft}" />
@@ -118,7 +118,7 @@
       <Setter Property="Padding" Value="8,2" />
       <Setter Property="FontSize" Value="11" />
       <Setter Property="FontWeight" Value="Medium" />
-      <Setter Property="Foreground" Value="{DynamicResource FgMuted}" />
+      <Setter Property="Foreground" Value="{DynamicResource TextMuted}" />
     </Style>
     <!-- Not "accent": Fluent styles Button.accent as a filled accent button. -->
     <Style Selector="Button.pill.tool">
@@ -126,11 +126,11 @@
     </Style>
     <Style Selector="Button.flat.selected">
       <Setter Property="Background" Value="{DynamicResource Accent}" />
-      <Setter Property="Foreground" Value="{DynamicResource AccentFg}" />
+      <Setter Property="Foreground" Value="{DynamicResource AccentForeground}" />
     </Style>
     <Style Selector="Button.flat.selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource Accent}" />
-      <Setter Property="Foreground" Value="{DynamicResource AccentFg}" />
+      <Setter Property="Foreground" Value="{DynamicResource AccentForeground}" />
     </Style>
     <Style Selector="Button.flat:disabled /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="Transparent" />
@@ -150,7 +150,7 @@
 
     <Style Selector="Button.primary">
       <Setter Property="Background" Value="{DynamicResource Accent}" />
-      <Setter Property="Foreground" Value="{DynamicResource AccentFg}" />
+      <Setter Property="Foreground" Value="{DynamicResource AccentForeground}" />
       <Setter Property="FontWeight" Value="Medium" />
       <Setter Property="BorderThickness" Value="0" />
       <Setter Property="CornerRadius" Value="5" />
@@ -159,16 +159,16 @@
     </Style>
     <Style Selector="Button.primary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource Accent}" />
-      <Setter Property="Foreground" Value="{DynamicResource AccentFg}" />
+      <Setter Property="Foreground" Value="{DynamicResource AccentForeground}" />
       <Setter Property="Opacity" Value="0.9" />
     </Style>
     <Style Selector="Button.primary:pressed /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource Accent}" />
-      <Setter Property="Foreground" Value="{DynamicResource AccentFg}" />
+      <Setter Property="Foreground" Value="{DynamicResource AccentForeground}" />
     </Style>
     <Style Selector="Button.primary:disabled /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource Accent}" />
-      <Setter Property="Foreground" Value="{DynamicResource AccentFg}" />
+      <Setter Property="Foreground" Value="{DynamicResource AccentForeground}" />
       <Setter Property="Opacity" Value="0.4" />
     </Style>
     <Style Selector="Button.primary.destructive">
@@ -182,7 +182,7 @@
 
     <Style Selector="Button.outline">
       <Setter Property="Background" Value="Transparent" />
-      <Setter Property="Foreground" Value="{DynamicResource Fg}" />
+      <Setter Property="Foreground" Value="{DynamicResource Text}" />
       <Setter Property="BorderBrush" Value="{DynamicResource Border}" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="5" />
@@ -190,8 +190,8 @@
       <Setter Property="HorizontalContentAlignment" Value="Center" />
     </Style>
     <Style Selector="Button.outline:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="{DynamicResource BgHover}" />
-      <Setter Property="Foreground" Value="{DynamicResource Fg}" />
+      <Setter Property="Background" Value="{DynamicResource Hover}" />
+      <Setter Property="Foreground" Value="{DynamicResource Text}" />
       <Setter Property="BorderBrush" Value="{DynamicResource Border}" />
     </Style>
     <Style Selector="Button.outline:disabled /template/ ContentPresenter#PART_ContentPresenter">
@@ -214,7 +214,7 @@
     <!-- Title bar buttons (window controls, tab actions) -->
     <Style Selector="Button.chrome">
       <Setter Property="Background" Value="Transparent" />
-      <Setter Property="Foreground" Value="{DynamicResource FgMuted}" />
+      <Setter Property="Foreground" Value="{DynamicResource TextMuted}" />
       <Setter Property="BorderThickness" Value="0" />
       <Setter Property="CornerRadius" Value="0" />
       <Setter Property="Width" Value="44" />
@@ -223,8 +223,8 @@
       <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
     <Style Selector="Button.chrome:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="{DynamicResource BgHover}" />
-      <Setter Property="Foreground" Value="{DynamicResource Fg}" />
+      <Setter Property="Background" Value="{DynamicResource Hover}" />
+      <Setter Property="Foreground" Value="{DynamicResource Text}" />
     </Style>
     <Style Selector="Button.chrome.close:pointerover /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Foreground" Value="{DynamicResource Danger}" />
@@ -236,7 +236,7 @@
       <Setter Property="CornerRadius" Value="4" />
       <Setter Property="MinHeight" Value="30" />
       <Setter Property="Padding" Value="9,5" />
-      <Setter Property="CaretBrush" Value="{DynamicResource Fg}" />
+      <Setter Property="CaretBrush" Value="{DynamicResource Text}" />
       <Setter Property="SelectionBrush" Value="{DynamicResource AccentStrong}" />
     </Style>
     <!-- Fluent puts single-line text (and the placeholder) at the top of a box taller than one line. -->
@@ -313,7 +313,7 @@
     </Style>
 
     <Style Selector="c|SmartPath">
-      <Setter Property="Foreground" Value="{DynamicResource Fg}" />
+      <Setter Property="Foreground" Value="{DynamicResource Text}" />
       <Setter Property="FontSize" Value="13" />
     </Style>
 

@@ -27,7 +27,7 @@ public sealed class AppSettings
     /// <summary>Last folder used by the create and clone dialogs.</summary>
     public string? LastParentFolder { get; set; }
 
-    /// <summary>A <see cref="Theming.ThemeManager.Choices"/> entry.</summary>
+    /// <summary>A <c>CheeseTheme.Choices</c> entry.</summary>
     public string Theme { get; set; } = "System";
 
     public DiffViewMode DiffViewMode { get; set; } = DiffViewMode.Unified;

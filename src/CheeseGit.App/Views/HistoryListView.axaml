@@ -16,7 +16,7 @@
           <Border Classes="commit-row" Classes.selected="{Binding IsSelected}" Height="50" PointerPressed="OnRowPressed" ToolTip.Tip="{Binding ToolTip}" ToolTip.ShowDelay="900">
             <Grid ColumnDefinitions="Auto,*">
               <c:GraphCell Commit="{Binding}" IsHead="{Binding IsHead}" IsLocalOnly="{Binding IsLocalOnly}" Lanes="{Binding Owner.GraphLanes}" IsVisible="{Binding !Owner.IsSearching}"
-                           HeadBrush="{DynamicResource Fg}" HollowBrush="{DynamicResource Bg}" Command="{Binding Owner.CheckoutCommand}"
+                           HeadBrush="{DynamicResource Text}" HollowBrush="{DynamicResource Background}" Command="{Binding Owner.CheckoutCommand}"
                            HighlightColor="{Binding Owner.HighlightColor}" Fade="{Binding Owner.GraphFade}" />
               <Grid Grid.Column="1" Classes="commit-text" RowDefinitions="*,Auto,Auto,*" Margin="{Binding Owner.TextMargin}" Opacity="{Binding TextOpacity}">
                 <!-- Summary, with the hover actions on the right -->
@@ -118,10 +118,10 @@
       <Setter Property="Cursor" Value="Hand" />
     </Style>
     <Style Selector="Border.commit-row:pointerover">
-      <Setter Property="Background" Value="{DynamicResource BgHover}" />
+      <Setter Property="Background" Value="{DynamicResource Hover}" />
     </Style>
     <Style Selector="Border.commit-row.selected">
-      <Setter Property="Background" Value="{DynamicResource BgSelected}" />
+      <Setter Property="Background" Value="{DynamicResource AccentSoft}" />
     </Style>
     <Style Selector="Button.row-action">
       <Setter Property="Opacity" Value="0" />
@@ -133,7 +133,7 @@
       <Setter Property="Opacity" Value="1" />
     </Style>
     <Style Selector="Button.pill">
-      <Setter Property="Background" Value="{DynamicResource BgSurface}" />
+      <Setter Property="Background" Value="{DynamicResource Surface}" />
       <Setter Property="BorderBrush" Value="{DynamicResource Border}" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="18" />
@@ -144,7 +144,7 @@
       <Setter Property="HorizontalContentAlignment" Value="Center" />
     </Style>
     <Style Selector="Border.pill">
-      <Setter Property="Background" Value="{DynamicResource BgSurface}" />
+      <Setter Property="Background" Value="{DynamicResource Surface}" />
       <Setter Property="BorderBrush" Value="{DynamicResource Border}" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="18" />
@@ -152,7 +152,7 @@
       <Setter Property="BoxShadow" Value="0 2 8 0 #30000000" />
     </Style>
     <Style Selector="Button.pill:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="{DynamicResource BgHover}" />
+      <Setter Property="Background" Value="{DynamicResource Hover}" />
       <Setter Property="BorderBrush" Value="{DynamicResource Border}" />
       <Setter Property="Foreground" Value="{DynamicResource Accent}" />
     </Style>

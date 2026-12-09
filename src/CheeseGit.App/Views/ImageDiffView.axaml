@@ -39,7 +39,7 @@
                 <!-- The hairline keeps an image whose edges match the card (white on light) from blending in. -->
                 <Border HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding HasBitmap}"
                         BorderBrush="{DynamicResource Border}" BorderThickness="1">
-                  <c:Checkerboard Light="{DynamicResource BgSurface}" Dark="{DynamicResource BgHover}">
+                  <c:Checkerboard Light="{DynamicResource Surface}" Dark="{DynamicResource Hover}">
                     <Image Source="{Binding Bitmap}" Stretch="Uniform" MaxWidth="{Binding DisplayWidth}" MaxHeight="{Binding DisplayHeight}"
                            DataContextChanged="OnImageDataContextChanged" />
                   </c:Checkerboard>
@@ -54,7 +54,7 @@
 
   <UserControl.Styles>
     <Style Selector="Border.image-card">
-      <Setter Property="Background" Value="{DynamicResource Bg}" />
+      <Setter Property="Background" Value="{DynamicResource Background}" />
       <Setter Property="BorderBrush" Value="{DynamicResource Border}" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="6" />

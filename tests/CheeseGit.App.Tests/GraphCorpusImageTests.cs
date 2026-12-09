@@ -10,6 +10,7 @@ using CheeseGit.Core.Git;
 using CheeseGit.Core.Repository;
 using CheeseGit.Core.Tests;
 using CheeseGit.Fixtures;
+using CheeseSolutions.Avalonia;
 
 namespace CheeseGit.App.Tests;
 
@@ -103,6 +104,24 @@ public class GraphCorpusImageTests
 
     /// <summary>The whole graph as a PNG, one <see cref="RowHeight"/> row per commit, optionally labelled.</summary>
     private static byte[] Render(HistoryView view, Oid? head, List<string>? labels, int highlight = -1)
+    {
+        // The images are the Dark variant (the background above): show it, whatever System resolves to here.
+        var themes = ((App)Application.Current!).Themes;
+        var duration = themes.TransitionDuration;
+        themes.TransitionDuration = TimeSpan.Zero;
+        themes.Preview(CheeseTheme.Dark);
+        try
+        {
+            return RenderDark(view, head, labels, highlight);
+        }
+        finally
+        {
+            themes.Preview(null);
+            themes.TransitionDuration = duration;
+        }
+    }
+
+    private static byte[] RenderDark(HistoryView view, Oid? head, List<string>? labels, int highlight)
     {
         var graphWidth = GraphCell.ColumnWidth(view.Layout.LaneCount) + 8;
         var width = labels is null ? graphWidth : graphWidth + 460;

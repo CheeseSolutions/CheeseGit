@@ -8,7 +8,7 @@
   <Border BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1">
     <Grid RowDefinitions="Auto,*">
       <!-- Header: title, count, bulk action, totals -->
-      <Border Background="{DynamicResource BgSurface}" Padding="12,0,8,0" Height="32">
+      <Border Background="{DynamicResource Surface}" Padding="12,0,8,0" Height="32">
         <!-- The title trims (ShrinkRow) so the bulk action keeps its place in a narrow panel -->
         <Grid ColumnDefinitions="*,Auto,Auto">
           <c:ShrinkRow ClipToBounds="True">
@@ -77,15 +77,15 @@
 
   <UserControl.Styles>
     <Style Selector="Border.lfs-tag">
-      <Setter Property="Background" Value="{DynamicResource BgHover}" />
+      <Setter Property="Background" Value="{DynamicResource Hover}" />
       <Setter Property="CornerRadius" Value="3" />
       <Setter Property="Padding" Value="4,1" />
     </Style>
     <Style Selector="Border.lfs-tag TextBlock">
-      <Setter Property="Foreground" Value="{DynamicResource FgMuted}" />
+      <Setter Property="Foreground" Value="{DynamicResource TextMuted}" />
     </Style>
     <Style Selector="Border.count">
-      <Setter Property="Background" Value="{DynamicResource BgHover}" />
+      <Setter Property="Background" Value="{DynamicResource Hover}" />
       <Setter Property="CornerRadius" Value="3" />
       <Setter Property="Padding" Value="5,1" />
     </Style>
@@ -93,13 +93,13 @@
       <Setter Property="Background" Value="{DynamicResource AccentMedium}" />
     </Style>
     <Style Selector="Border.count TextBlock.count">
-      <Setter Property="Foreground" Value="{DynamicResource FgMuted}" />
+      <Setter Property="Foreground" Value="{DynamicResource TextMuted}" />
     </Style>
     <Style Selector="Border.count.staged TextBlock.count">
       <Setter Property="Foreground" Value="{DynamicResource Accent}" />
     </Style>
     <Style Selector="Button.bulk">
-      <Setter Property="Foreground" Value="{DynamicResource FgMuted}" />
+      <Setter Property="Foreground" Value="{DynamicResource TextMuted}" />
     </Style>
 
     <!-- Rows: the ListBox's own selection is not used (see FileListView.OnRowPressed). -->
@@ -116,15 +116,15 @@
       <Setter Property="Cursor" Value="Hand" />
     </Style>
     <Style Selector="Border.file-row:pointerover">
-      <Setter Property="Background" Value="{DynamicResource BgHover}" />
+      <Setter Property="Background" Value="{DynamicResource Hover}" />
     </Style>
     <Style Selector="Border.file-row.selected, Border.file-row.current">
-      <Setter Property="Background" Value="{DynamicResource BgSelected}" />
+      <Setter Property="Background" Value="{DynamicResource AccentSoft}" />
     </Style>
     <Style Selector="TextBlock.badge.green"><Setter Property="Foreground" Value="{DynamicResource Success}" /></Style>
     <Style Selector="TextBlock.badge.amber"><Setter Property="Foreground" Value="{DynamicResource Accent}" /></Style>
     <Style Selector="TextBlock.badge.red"><Setter Property="Foreground" Value="{DynamicResource Danger}" /></Style>
-    <Style Selector="TextBlock.badge.grey"><Setter Property="Foreground" Value="{DynamicResource FgMuted}" /></Style>
+    <Style Selector="TextBlock.badge.grey"><Setter Property="Foreground" Value="{DynamicResource TextMuted}" /></Style>
 
     <!-- Row action: stage (↓) in the unstaged list, unstage (↑) in the staged list, discard (✕) with Shift. Shown on hover. -->
     <Style Selector="Button.row-action">

@@ -6,6 +6,8 @@ using Avalonia.Media;
 using Avalonia.Media.Immutable;
 using CheeseGit.App.ViewModels;
 using CheeseGit.Core.Graph;
+using CheeseSolutions.Avalonia;
+using CheeseSolutions.Theme;
 
 namespace CheeseGit.App.Controls;
 
@@ -47,17 +49,40 @@ public sealed class GraphCell : Control
 
     public static readonly StyledProperty<ICommand?> CommandProperty = AvaloniaProperty.Register<GraphCell, ICommand?>(nameof(Command));
 
-    // The old app's lane palette (layout.ts), readable on light and dark backgrounds.
-    private static readonly ImmutableSolidColorBrush[] Palette = new[]
+    // Lane colours: the suite's series colours (CheeseHub ADR 0017), per variant. Rebuilt when the theme's colours
+    // change (also mid-fade); cells redraw on the theme's Tick.
+    private static Color[] _laneColors = [];
+    private static ImmutableSolidColorBrush[] _palette = [];
+    private static IPen[] _pens = [];
+    private static IPen[] _dashedPens = [];
+    private CheeseTheme? _themes;
+
+    private static void UpdateLanes()
     {
-        "#0ea5e9", "#a855f7", "#f97316", "#22c55e", "#ef4444", "#eab308", "#ec4899", "#14b8a6",
-    }.Select(c => new ImmutableSolidColorBrush(Color.Parse(c))).ToArray();
+        var themes = (Application.Current as App)?.Themes;
+        var colors = themes is null
+            ? [.. Tokens.Dark.Series.Select(c => c.ToColor())]
+            : Enumerable.Range(0, ThemeKeys.SeriesCount).Select(i => themes.Color(ThemeKeys.Series(i))).ToArray();
+        if (colors.SequenceEqual(_laneColors)) return;
+        _laneColors = colors;
+        _palette = [.. colors.Select(c => new ImmutableSolidColorBrush(c))];
+        _pens = [.. _palette.Select(b => (IPen)new ImmutablePen(b, 2, lineCap: PenLineCap.Round))];
+        _dashedPens = [.. _palette.Select(b => (IPen)new ImmutablePen(b, 1.5, new ImmutableDashStyle([1.5, 1.5], 0)))];
+    }
 
-    private static readonly IPen[] Pens = Palette.Select(b => (IPen)new ImmutablePen(b, 2, lineCap: PenLineCap.Round)).ToArray();
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        _themes = (Application.Current as App)?.Themes;
+        if (_themes is not null) _themes.Tick += InvalidateVisual;
+    }
 
-    private static readonly IPen[] DashedPens = Palette
-        .Select(b => (IPen)new ImmutablePen(b, 1.5, new ImmutableDashStyle([1.5, 1.5], 0)))
-        .ToArray();
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        if (_themes is not null) _themes.Tick -= InvalidateVisual;
+        _themes = null;
+    }
 
     private bool _overDot;
 
@@ -148,13 +173,14 @@ public sealed class GraphCell : Control
     public static void DrawRow(DrawingContext context, GraphLayout layout, int row, double height, bool localOnly, IBrush? hollowBrush, IPen? ring,
         int highlightColor = -1, double fade = 0)
     {
+        UpdateLanes();
         var h = height;
         var mid = h / 2;
         var faded = 1 - (0.9 * Math.Clamp(fade, 0, 1));
         foreach (var s in layout.SegmentsOf(row))
         {
             using var _ = faded < 1 && s.Color != highlightColor ? context.PushOpacity(faded) : default(DrawingContext.PushedState?);
-            var pen = Pens[s.Color % Pens.Length];
+            var pen = _pens[s.Color % _pens.Length];
             double x0 = X(s.FromLane), x1 = X(s.ToLane);
             switch (s.Kind)
             {
@@ -183,15 +209,15 @@ public sealed class GraphCell : Control
 
         var center = new Point(X(layout.NodeLane(row)), mid);
         using var dim = faded < 1 && layout.NodeColor(row) != highlightColor ? context.PushOpacity(faded) : default(DrawingContext.PushedState?);
-        var color = layout.NodeColor(row) % Palette.Length;
+        var color = layout.NodeColor(row) % _palette.Length;
         if (ring is not null) context.DrawEllipse(null, ring, center, NodeRadius + 3, NodeRadius + 3);
         if (localOnly)
         {
-            context.DrawEllipse(hollowBrush, DashedPens[color], center, NodeRadius, NodeRadius);
+            context.DrawEllipse(hollowBrush, _dashedPens[color], center, NodeRadius, NodeRadius);
         }
         else
         {
-            context.DrawEllipse(Palette[color], null, center, NodeRadius + 0.75, NodeRadius + 0.75);
+            context.DrawEllipse(_palette[color], null, center, NodeRadius + 0.75, NodeRadius + 0.75);
         }
     }
 

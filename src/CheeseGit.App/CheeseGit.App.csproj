@@ -18,6 +18,7 @@
     <PackageReference Include="Avalonia.Wayland" />
     <PackageReference Include="CommunityToolkit.Mvvm" />
     <PackageReference Include="TextMateSharp.Grammars" />
+    <PackageReference Include="CheeseSolutions.Avalonia" />
     <PackageReference Include="CheeseSolutions.Platform" />
     <PackageReference Include="CheeseSolutions.Updater.Velopack" />
   </ItemGroup>

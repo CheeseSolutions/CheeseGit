@@ -78,7 +78,7 @@
       </StackPanel>
 
       <!-- Branch bar -->
-      <Border Grid.Row="1" Grid.ColumnSpan="3" Background="{DynamicResource BgSurface}" BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" />
+      <Border Grid.Row="1" Grid.ColumnSpan="3" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" />
       <!-- Branch and remote buttons share the column equally (old app: flex-1 each), so both grow and trim with it,
            but one that needs more than half takes what the other leaves (see SharedRowPanel) -->
       <c:SharedRowPanel Grid.Row="1" Grid.Column="0" Margin="4,0,6,0">
@@ -100,7 +100,7 @@
                   <TextBox Name="BranchSearch" Text="{Binding Query}" PlaceholderText="Find or create a branch…" KeyDown="OnBranchSearchKeyDown" />
                 </Border>
                 <Border Grid.Row="1" BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" Padding="6,2">
-                  <Button Classes="flat" FontSize="11" Padding="6,2" HorizontalAlignment="Left" Foreground="{DynamicResource FgMuted}"
+                  <Button Classes="flat" FontSize="11" Padding="6,2" HorizontalAlignment="Left" Foreground="{DynamicResource TextMuted}"
                           Content="{Binding Tab.History.ToggleAllText}" Command="{Binding Tab.History.ToggleAllCommand}" ToolTip.Tip="Which branches the history graph shows" />
                 </Border>
                 <Panel Grid.Row="2">
@@ -116,7 +116,7 @@
                         <Setter Property="Background" Value="Transparent" />
                       </Style>
                       <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter">
-                        <Setter Property="Background" Value="{DynamicResource BgHover}" />
+                        <Setter Property="Background" Value="{DynamicResource Hover}" />
                       </Style>
                       <!-- Only on the row under the pointer: a copy button on every row reads as clutter. -->
                       <Style Selector="Button.copy-name">
@@ -334,11 +334,11 @@
           </Button>
           <StackPanel Orientation="Horizontal" Spacing="4" Margin="4,0,0,0" VerticalAlignment="Center" IsVisible="{Binding ActiveDiff.PathCopied}">
             <c:Icon Data="{StaticResource IconCheck}" Width="11" Height="11" Stroke="{DynamicResource Success}" />
-            <TextBlock FontSize="11" Text="Copied!" Foreground="{DynamicResource FgMuted}" VerticalAlignment="Center" />
+            <TextBlock FontSize="11" Text="Copied!" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" />
           </StackPanel>
-          <Border Name="DiffLfsTag" Background="{DynamicResource BgHover}" CornerRadius="3" Padding="4,1" Margin="8,0,0,0" VerticalAlignment="Center"
+          <Border Name="DiffLfsTag" Background="{DynamicResource Hover}" CornerRadius="3" Padding="4,1" Margin="8,0,0,0" VerticalAlignment="Center"
                   IsVisible="{Binding ActiveDiff.IsLfs}" ToolTip.Tip="Stored in Git LFS: shown as the file, not as git's pointer to it">
-            <TextBlock Text="LFS" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource FgMuted}" />
+            <TextBlock Text="LFS" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource TextMuted}" />
           </Border>
         </c:ShrinkRow>
       </DockPanel>
@@ -398,8 +398,8 @@
       <!-- A switch, merge, … in progress (RepoTabViewModel.BlockingOperation): input waits until the views have caught up.
            The hit-test layer is there at once; the dimming and the label fade in only if it takes a while. -->
       <Panel Grid.RowSpan="3" Grid.ColumnSpan="3" Name="BlockingOverlay" Background="Transparent" Cursor="Wait" IsVisible="{Binding IsBlocked}">
-        <Panel Classes="blocking-dim" Classes.shown="{Binding ShowBlockingOverlay}" Background="{DynamicResource Backdrop}">
-          <Border Background="{DynamicResource BgSurface}" BorderBrush="{DynamicResource Border}" BorderThickness="1" CornerRadius="6"
+        <Panel Classes="blocking-dim" Classes.shown="{Binding ShowBlockingOverlay}" Background="{DynamicResource Scrim}">
+          <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Border}" BorderThickness="1" CornerRadius="6"
                   Padding="16,10" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="480">
             <StackPanel Orientation="Horizontal" Spacing="10">
               <c:Icon Classes="spin" Data="{StaticResource IconSpinner}" Width="16" Height="16" VerticalAlignment="Center" />
@@ -414,13 +414,13 @@
   <UserControl.Styles>
     <!-- SmartPath draws with its own brush, not the button's content foreground -->
     <Style Selector="Button.path-copy c|SmartPath">
-      <Setter Property="Foreground" Value="{DynamicResource FgMuted}" />
+      <Setter Property="Foreground" Value="{DynamicResource TextMuted}" />
     </Style>
     <Style Selector="Button.path-copy:pointerover c|SmartPath">
-      <Setter Property="Foreground" Value="{DynamicResource Fg}" />
+      <Setter Property="Foreground" Value="{DynamicResource Text}" />
     </Style>
     <Style Selector="Button.eye">
-      <Setter Property="Foreground" Value="{DynamicResource FgMuted}" />
+      <Setter Property="Foreground" Value="{DynamicResource TextMuted}" />
     </Style>
     <Style Selector="Button.eye.required">
       <Setter Property="Opacity" Value="0.4" />
@@ -432,7 +432,7 @@
       <Setter Property="BorderThickness" Value="0,0,0,1" />
     </Style>
     <Style Selector="Border.search">
-      <Setter Property="Background" Value="{DynamicResource Bg}" />
+      <Setter Property="Background" Value="{DynamicResource Background}" />
       <Setter Property="BorderBrush" Value="{DynamicResource Border}" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="4" />
@@ -440,7 +440,7 @@
     </Style>
     <Style Selector="Button.left-tab">
       <Setter Property="Background" Value="Transparent" />
-      <Setter Property="Foreground" Value="{DynamicResource FgMuted}" />
+      <Setter Property="Foreground" Value="{DynamicResource TextMuted}" />
       <Setter Property="FontSize" Value="12" />
       <Setter Property="FontWeight" Value="Medium" />
       <Setter Property="HorizontalAlignment" Value="Stretch" />
@@ -452,11 +452,11 @@
     </Style>
     <Style Selector="Button.left-tab:pointerover /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Background" Value="Transparent" />
-      <Setter Property="Foreground" Value="{DynamicResource Fg}" />
+      <Setter Property="Foreground" Value="{DynamicResource Text}" />
       <Setter Property="BorderBrush" Value="Transparent" />
     </Style>
     <Style Selector="Button.left-tab.active">
-      <Setter Property="Foreground" Value="{DynamicResource Fg}" />
+      <Setter Property="Foreground" Value="{DynamicResource Text}" />
       <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
     </Style>
     <Style Selector="Button.left-tab.active:pointerover /template/ ContentPresenter#PART_ContentPresenter">
