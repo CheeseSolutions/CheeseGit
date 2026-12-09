@@ -3,6 +3,7 @@ using Avalonia.Threading;
 using CheeseGit.App.Services;
 using CheeseGit.App.Theming;
 using CheeseGit.Core.Git;
+using CheeseSolutions.Avalonia;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -35,7 +36,7 @@ public sealed partial class MainViewModel : ObservableObject, IAppShell, IDispos
     private readonly SettingsStore _store;
     private bool _restoring;
 
-    public MainViewModel(SettingsStore store, ThemeManager themes, GitRunner git, string appVersion, IUpdateService? updates = null)
+    public MainViewModel(SettingsStore store, CheeseTheme themes, GitRunner git, string appVersion, IUpdateService? updates = null)
     {
         _store = store;
         Themes = themes;
@@ -58,7 +59,7 @@ public sealed partial class MainViewModel : ObservableObject, IAppShell, IDispos
             SaveTabs();
         };
         UiScale = NearestUiScale(store.Settings.UiScale);
-        ThemeOptions = ThemeManager.Choices.Select(c => new ThemeOption(c, this)).ToList();
+        ThemeOptions = CheeseTheme.Choices.Select(c => new ThemeOption(c, this)).ToList();
         themes.Changed += () =>
         {
             OnPropertyChanged(nameof(ThemeChoice));
@@ -69,7 +70,7 @@ public sealed partial class MainViewModel : ObservableObject, IAppShell, IDispos
     /// <summary>The welcome screen's theme buttons.</summary>
     public IReadOnlyList<ThemeOption> ThemeOptions { get; }
 
-    public ThemeManager Themes { get; }
+    public CheeseTheme Themes { get; }
 
     public GitRunner Git { get; }
 

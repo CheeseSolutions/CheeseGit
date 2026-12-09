@@ -14,6 +14,7 @@ using Avalonia.VisualTree;
 using CheeseGit.App.Services;
 using CheeseGit.App.Theming;
 using CheeseGit.App.ViewModels;
+using CheeseSolutions.Avalonia;
 
 namespace CheeseGit.App;
 
@@ -404,7 +405,7 @@ public partial class MainWindow : Window, IPlatformServices
     {
         var menu = this.FindControl<MenuItem>("ThemeMenu")!;
         var items = new List<MenuItem>();
-        foreach (var choice in ThemeManager.Choices)
+        foreach (var choice in CheeseTheme.Choices)
         {
             var item = new MenuItem { Header = choice, Command = vm.SelectThemeCommand, CommandParameter = choice };
             // Hovering a theme previews it (old app); leaving the menu goes back.

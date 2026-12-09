@@ -10,7 +10,7 @@
         Width="1280" Height="800" MinWidth="720" MinHeight="420"
         ExtendClientAreaToDecorationsHint="True"
         WindowDecorations="BorderOnly"
-        Background="{DynamicResource Bg}">
+        Background="{DynamicResource Background}">
   <Window.DataTemplates>
     <DataTemplate DataType="vm:ConfirmDialogViewModel">
       <Border Classes="dialog" Width="360">
@@ -78,11 +78,11 @@
                             </Border>
                           </Panel>
                           <!-- Shortened from the middle, so the file name stays readable (a plain trim cut it off) -->
-                          <c:SmartPath Grid.Column="1" Text="{Binding DisplayPath}" DirectoryForeground="{DynamicResource FgMuted}" FontSize="12" VerticalAlignment="Center"
+                          <c:SmartPath Grid.Column="1" Text="{Binding DisplayPath}" DirectoryForeground="{DynamicResource TextMuted}" FontSize="12" VerticalAlignment="Center"
                                        ToolTip.Tip="{Binding DisplayPath}" />
-                          <Border Grid.Column="2" Background="{DynamicResource BgHover}" CornerRadius="3" Padding="4,1" Margin="8,0,0,0" VerticalAlignment="Center"
+                          <Border Grid.Column="2" Background="{DynamicResource Hover}" CornerRadius="3" Padding="4,1" Margin="8,0,0,0" VerticalAlignment="Center"
                                   IsVisible="{Binding IsLfs}" ToolTip.Tip="Stored in Git LFS">
-                            <TextBlock Text="LFS" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource FgMuted}" />
+                            <TextBlock Text="LFS" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource TextMuted}" />
                           </Border>
                           <TextBlock Grid.Column="3" Classes="success small" Text="Resolved" IsVisible="{Binding IsResolvedOutside}" VerticalAlignment="Center" Margin="8,0,0,0" />
                           <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="2" IsVisible="{Binding IsOpen}" Margin="8,0,0,0">
@@ -236,7 +236,7 @@
       <Border Classes="dialog" Width="460">
         <StackPanel Spacing="10">
           <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
-          <SelectableTextBlock Text="{Binding Prompt}" TextWrapping="Wrap" FontSize="13" Classes.mono="{Binding IsConfirm}" Foreground="{DynamicResource Fg}" />
+          <SelectableTextBlock Text="{Binding Prompt}" TextWrapping="Wrap" FontSize="13" Classes.mono="{Binding IsConfirm}" Foreground="{DynamicResource Text}" />
           <TextBox Text="{Binding Answer}" IsVisible="{Binding IsText}" />
           <TextBox Text="{Binding Answer}" IsVisible="{Binding IsSecret}" PasswordChar="•" RevealPassword="False" />
           <CheckBox IsChecked="{Binding Remember}" IsVisible="{Binding HasField}">
@@ -362,7 +362,7 @@
           </StackPanel>
           <StackPanel Spacing="2">
             <TextBlock Classes="muted small" Text="Settings are stored in" />
-            <SelectableTextBlock Classes="mono" FontSize="12" Text="{Binding ConfigFolder}" TextWrapping="Wrap" Foreground="{DynamicResource Fg}" />
+            <SelectableTextBlock Classes="mono" FontSize="12" Text="{Binding ConfigFolder}" TextWrapping="Wrap" Foreground="{DynamicResource Text}" />
           </StackPanel>
           <Button Classes="primary" Content="Done" Command="{Binding CancelCommand}" HorizontalAlignment="Right" Padding="18,5" />
         </StackPanel>
@@ -384,7 +384,7 @@
             <TextBlock Classes="danger small" Text="{Binding Error}" IsVisible="{Binding HasError}" TextWrapping="Wrap" />
             <TextBlock Classes="danger small" Text="{Binding PathError}" IsVisible="{Binding !HasError}" TextWrapping="Wrap" />
             <TextBlock Classes="muted small" TextWrapping="Wrap" IsVisible="{Binding PathOk}">
-              <Run Text="Repository will be created at " /><Run Text="{Binding TargetPath}" Foreground="{DynamicResource Fg}" />
+              <Run Text="Repository will be created at " /><Run Text="{Binding TargetPath}" Foreground="{DynamicResource Text}" />
             </TextBlock>
           </Panel>
           <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
@@ -415,7 +415,7 @@
             <TextBlock Classes="danger small" Text="{Binding Error}" IsVisible="{Binding HasError}" TextWrapping="Wrap" />
             <TextBlock Classes="danger small" Text="{Binding PathError}" IsVisible="{Binding !HasError}" TextWrapping="Wrap" />
             <TextBlock Classes="muted small" TextWrapping="Wrap" IsVisible="{Binding PathOk}">
-              <Run Text="Repository will be cloned to " /><Run Text="{Binding TargetPath}" Foreground="{DynamicResource Fg}" />
+              <Run Text="Repository will be cloned to " /><Run Text="{Binding TargetPath}" Foreground="{DynamicResource Text}" />
             </TextBlock>
           </Panel>
           <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding Busy}" Margin="0,0,0,8">
@@ -439,10 +439,10 @@
   <!-- UI zoom (MainViewModel.UiScale): a layout transform over everything; popups inherit it (App.axaml).
        The background is set here too so a snapshot of the content (not the window) is opaque. -->
   <LayoutTransformControl Name="ScaleRoot">
-  <Panel Background="{DynamicResource Bg}">
+  <Panel Background="{DynamicResource Background}">
     <Grid RowDefinitions="36,Auto,*,Auto,Auto">
       <!-- Title bar: repository tabs, add menu, drag area, options, window controls -->
-      <Border Grid.Row="0" Background="{DynamicResource BgSurface}" BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1">
+      <Border Grid.Row="0" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1">
         <Grid ColumnDefinitions="*,Auto,Auto">
           <DockPanel Grid.Column="0">
           <!-- Reserved: the add button (44) and a minimum drag area (16), as in the old app. -->
@@ -581,7 +581,7 @@
       <v:CommandLogView Grid.Row="3" DataContext="{Binding CommandLog}" IsVisible="{Binding IsOpen}" Name="CommandLogPanel" />
 
       <!-- Status bar -->
-      <Border Grid.Row="4" Height="26" Background="{DynamicResource BgSurface}" BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0">
+      <Border Grid.Row="4" Height="26" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0">
         <Grid ColumnDefinitions="*,Auto">
           <DockPanel Margin="12,0" VerticalAlignment="Center">
             <Ellipse DockPanel.Dock="Left" Width="7" Height="7" Margin="0,0,8,0" Classes="status-dot" Classes.busy="{Binding SelectedTab.CurrentOperation, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}" />
@@ -605,7 +605,7 @@
     </Grid>
 
     <!-- Modal dialogs: drawn in the window (not separate windows) so they share the theme and show in snapshots. -->
-    <Border Background="{DynamicResource Backdrop}" IsVisible="{Binding HasDialog}" PointerPressed="OnBackdropPressed">
+    <Border Background="{DynamicResource Scrim}" IsVisible="{Binding HasDialog}" PointerPressed="OnBackdropPressed">
       <ContentControl Name="DialogHost" Content="{Binding Dialog}" HorizontalAlignment="Center" VerticalAlignment="Center" />
     </Border>
   </Panel>
@@ -619,16 +619,16 @@
       <Setter Property="Cursor" Value="Hand" />
     </Style>
     <Style Selector="Border.tab:pointerover">
-      <Setter Property="Background" Value="{DynamicResource BgHover}" />
+      <Setter Property="Background" Value="{DynamicResource Hover}" />
     </Style>
     <Style Selector="Border.tab.active">
-      <Setter Property="Background" Value="{DynamicResource Bg}" />
+      <Setter Property="Background" Value="{DynamicResource Background}" />
     </Style>
     <Style Selector="Border.tab TextBlock.tab-name">
-      <Setter Property="Foreground" Value="{DynamicResource FgMuted}" />
+      <Setter Property="Foreground" Value="{DynamicResource TextMuted}" />
     </Style>
     <Style Selector="Border.tab.active TextBlock.tab-name">
-      <Setter Property="Foreground" Value="{DynamicResource Fg}" />
+      <Setter Property="Foreground" Value="{DynamicResource Text}" />
     </Style>
     <!-- The old app's active tab has a 2 px accent line on top. -->
     <Style Selector="Border.tab.active Border.tab-accent">
@@ -667,7 +667,7 @@
       <Setter Property="Fill" Value="{DynamicResource Accent}" />
     </Style>
     <Style Selector="Border.dialog">
-      <Setter Property="Background" Value="{DynamicResource BgSurface}" />
+      <Setter Property="Background" Value="{DynamicResource Surface}" />
       <Setter Property="BorderBrush" Value="{DynamicResource Border}" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="8" />
@@ -675,7 +675,7 @@
       <Setter Property="BoxShadow" Value="0 12 32 0 #50000000" />
     </Style>
     <Style Selector="Border.report-preview">
-      <Setter Property="Background" Value="{DynamicResource Bg}" />
+      <Setter Property="Background" Value="{DynamicResource Background}" />
       <Setter Property="BorderBrush" Value="{DynamicResource Border}" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="4" />

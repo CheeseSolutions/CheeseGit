@@ -5,17 +5,19 @@ using Avalonia.Markup.Xaml;
 using CheeseGit.App.Theming;
 using CheeseGit.App.ViewModels;
 using CheeseGit.Core.Git;
+using CheeseSolutions.Avalonia;
+using CheeseSolutions.Theme;
 
 namespace CheeseGit.App;
 
 public partial class App : Application
 {
-    public ThemeManager Themes { get; private set; } = null!;
+    public CheeseTheme Themes { get; private set; } = null!;
 
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
-        Themes = new ThemeManager(this, Program.Store.Settings.Theme);
+        Themes = new CheeseTheme(this, SuiteAccent.Amber, Program.Store.Settings.Theme);
         Resources["MonoFont"] = Fonts.Mono;
 
     }

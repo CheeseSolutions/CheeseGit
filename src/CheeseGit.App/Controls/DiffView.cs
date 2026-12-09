@@ -14,6 +14,7 @@ using CheeseGit.App.Theming;
 using CheeseGit.App.ViewModels;
 using CheeseGit.Core.Diagnostics;
 using CheeseGit.Core.Diff;
+using CheeseSolutions.Avalonia;
 
 namespace CheeseGit.App.Controls;
 
@@ -85,7 +86,7 @@ public sealed class DiffView : Control, ILogicalScrollable
     private bool _selecting;
     private Point _dragPoint;
     private DispatcherTimer? _dragScroll;
-    private ThemeManager? _themes;
+    private CheeseTheme? _themes;
     private SyntaxSpan[][][]? _syntax;
     private CancellationTokenSource? _syntaxCancel;
     private readonly LineRanges _revealed = new();
@@ -435,7 +436,7 @@ public sealed class DiffView : Control, ILogicalScrollable
     public override void Render(DrawingContext context)
     {
         var bounds = new Rect(Bounds.Size);
-        context.FillRectangle(Res("Bg"), bounds);
+        context.FillRectangle(Res("Background"), bounds);
         if (_rows.Count == 0) return;
 
         var first = Math.Max(0, (int)(_offset.Y / RowHeight));
@@ -480,7 +481,7 @@ public sealed class DiffView : Control, ILogicalScrollable
             CellKind.Hunk or CellKind.Expander => Res("AccentSoft"),
             CellKind.Addition => Res("SuccessSoft"),
             CellKind.Deletion => Res("DangerSoft"),
-            CellKind.Empty => Res("BgSurface"),
+            CellKind.Empty => Res("Surface"),
             _ => null,
         };
         if (cell.Kind == CellKind.Hunk && _hover.Target == HoverTarget.Hunk && _hover.Row >= 0 && _rows[_hover.Row].Left.Hunk == cell.Hunk)
@@ -508,7 +509,7 @@ public sealed class DiffView : Control, ILogicalScrollable
                 DrawExpand(context, direction, button.Translate(new Vector(x0, y)), hovered);
             }
             var headerX = x0 + (_expansion is null ? ActionsWidth : ExpandRight) + 8;
-            context.DrawText(Format(Shown(cell), Res("FgMuted"), UiFont, 11.5), new Point(headerX, y + (RowHeight - 11.5 * 1.3) / 2));
+            context.DrawText(Format(Shown(cell), Res("TextMuted"), UiFont, 11.5), new Point(headerX, y + (RowHeight - 11.5 * 1.3) / 2));
             return;
         }
 
@@ -528,7 +529,7 @@ public sealed class DiffView : Control, ILogicalScrollable
         }
 
         // Line numbers.
-        var numberBrush = Res("FgFaint");
+        var numberBrush = Res("TextFaint");
         var nx = x0 + ActionsWidth;
         if (Split)
         {
@@ -574,7 +575,7 @@ public sealed class DiffView : Control, ILogicalScrollable
         }
         else if (cell.LineEnding is { } eol)
         {
-            context.DrawText(Format(eol, Res("FgMuted"), Mono, FontSize - 2), new Point(origin.X + text.WidthIncludingTrailingWhitespace + _charWidth, origin.Y + 1));
+            context.DrawText(Format(eol, Res("TextMuted"), Mono, FontSize - 2), new Point(origin.X + text.WidthIncludingTrailingWhitespace + _charWidth, origin.Y + 1));
         }
     }
 
@@ -608,7 +609,7 @@ public sealed class DiffView : Control, ILogicalScrollable
 
     private void DrawGlyph(DrawingContext context, string glyph, double x, double y, double width, bool hovered, bool discard)
     {
-        var brush = discard ? Res("Danger") : hovered ? Res("Fg") : Res("FgMuted");
+        var brush = discard ? Res("Danger") : hovered ? Res("Text") : Res("TextMuted");
         var text = Format(glyph, brush, UiFont, 12);
         context.DrawText(text, new Point(x + (width - text.WidthIncludingTrailingWhitespace) / 2, y + (RowHeight - text.Height) / 2));
     }
@@ -641,7 +642,7 @@ public sealed class DiffView : Control, ILogicalScrollable
     private void DrawExpand(DrawingContext context, ExpandDirection direction, Rect bounds, bool hovered)
     {
         if (hovered) context.FillRectangle(Res("AccentMedium"), bounds);
-        var pen = new Pen(hovered ? Res("Fg") : Res("FgMuted"), 1.5, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
+        var pen = new Pen(hovered ? Res("Text") : Res("TextMuted"), 1.5, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
         var c = bounds.Center;
         // Drawn rather than typed: the UI font has no chevrons, and ↑/↓ already mean unstage/stage on this row.
         if (direction != ExpandDirection.Up) Chevron(c.Y + (direction == ExpandDirection.All ? 4.5 : 0), down: true);
@@ -674,14 +675,14 @@ public sealed class DiffView : Control, ILogicalScrollable
         if (_textCache.TryGetValue((row, side), out var text)) return text;
         // Bounded: the visible rows of a few screens.
         if (_textCache.Count > 4000) _textCache.Clear();
-        text = Format(Shown(cell), Res("Fg"), Mono, FontSize);
+        text = Format(Shown(cell), Res("Text"), Mono, FontSize);
         var spans = cell.Revealed
             ? _contextSyntax is var (source, tokens) && ReferenceEquals(source, _expansion?.Source) && cell.OldNumber <= tokens.Length ? tokens[cell.OldNumber - 1] : null
             : _syntax is { } syntax && cell.Hunk >= 0 && cell.Hunk < syntax.Length && cell.Line >= 0 && cell.Line < syntax[cell.Hunk].Length ? syntax[cell.Hunk][cell.Line] : null;
         foreach (var span in spans ?? [])
         {
             if (span.Category == SyntaxCategory.Plain || span.Start + span.Length > cell.Text.Length) continue;
-            text.SetForegroundBrush(Res(ThemeManager.SyntaxKeys[(int)span.Category - 1]), span.Start, span.Length);
+            text.SetForegroundBrush(Res(SyntaxColors.Key(span.Category)), span.Start, span.Length);
         }
         _textCache[(row, side)] = text;
         return text;

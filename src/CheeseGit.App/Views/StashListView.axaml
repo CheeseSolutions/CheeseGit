@@ -73,10 +73,10 @@
       <Setter Property="Cursor" Value="Hand" />
     </Style>
     <Style Selector="Border.stash-row:pointerover">
-      <Setter Property="Background" Value="{DynamicResource BgHover}" />
+      <Setter Property="Background" Value="{DynamicResource Hover}" />
     </Style>
     <Style Selector="Border.stash-row.selected">
-      <Setter Property="Background" Value="{DynamicResource BgSelected}" />
+      <Setter Property="Background" Value="{DynamicResource AccentSoft}" />
     </Style>
     <Style Selector="Button.row-action">
       <Setter Property="Opacity" Value="0" />

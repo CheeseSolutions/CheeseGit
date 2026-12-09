@@ -14,7 +14,7 @@
     </StackPanel>
 
     <!-- Filter -->
-    <Border Grid.Row="0" Background="{DynamicResource BgSurface}" BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" Padding="12,7" IsVisible="{Binding HasChanges}">
+    <Border Grid.Row="0" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" Padding="12,7" IsVisible="{Binding HasChanges}">
       <Grid ColumnDefinitions="Auto,*,Auto">
         <c:Icon Data="{StaticResource IconSearch}" Width="13" Height="13" VerticalAlignment="Center" />
         <TextBox Grid.Column="1" Name="FilterBox" Classes="bare" Margin="8,0,0,0" PlaceholderText="Filter files by name" Text="{Binding Filter}" KeyDown="OnFilterKeyDown" />

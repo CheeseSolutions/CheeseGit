@@ -9,7 +9,7 @@ using TextMateSharp.Themes;
 
 namespace CheeseGit.App.Syntax;
 
-/// <summary>Token colours, in the order of <see cref="Theming.ThemeManager.SyntaxKeys"/> (after <see cref="Plain"/>).</summary>
+/// <summary>Token categories; <see cref="Theming.SyntaxColors"/> gives each its colour.</summary>
 public enum SyntaxCategory : byte
 {
     Plain,
