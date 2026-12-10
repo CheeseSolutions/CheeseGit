@@ -5,6 +5,33 @@ All notable changes to this project are documented in this file. The format is b
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). It is generated from `changes/unreleased/` at each
 release (`dotnet cheese changes release`).
 
+## [0.10.0] - 2026-12-10
+
+### Added
+- CheeseGit keeps a log in its data folder (`logs/`), which helps when reporting a problem.
+
+  `CHEESEGIT_LOG_LEVEL=Debug` writes more detail. The newest 10 files are kept, each at most 8 MB.
+
+- Settings has a "Nightly builds" option to follow the daily builds of the newest changes.
+
+  It takes effect after a restart. Turning it off keeps the installed nightly until a newer stable release comes out;
+  CheeseGit never installs an older version.
+
+### Changed
+- Settings now live in the CheeseSolutions folder (`CheeseHub/CheeseGit` in the usual config folder) and move there by themselves on the first start.
+
+  Windows: `%APPDATA%\CheeseHub\CheeseGit`; Linux: `~/.config/CheeseHub/CheeseGit`; macOS:
+  `~/Library/Application Support/CheeseHub/CheeseGit`. A settings file that cannot be read is kept as
+  `settings.json.broken` instead of being overwritten.
+
+- Colours follow the shared CheeseSolutions palette: slightly deeper dark backgrounds, **warnings in orange** (no longer the same amber as the accent), a new set of code colours in diffs, and graph lanes that are easier to tell apart in every theme. **System** now also switches to High contrast when your desktop asks for it.
+- The update banner and What's new look as in the other CheeseSolutions apps: "When I quit" is now the main button, and "Check for Updates" names the version you have.
+- The update banner's buttons now read "Restart now" and "When I quit", as in the other CheeseSolutions apps.
+- New icons and title bar, shared with the other CheeseSolutions apps: the icons come from the Lucide set, so most of them look different; the title bar shows the CheeseGit app icon; and on macOS the system's window buttons stay at the top left.
+
+### Fixed
+- A regular install no longer turns into a nightly (or the reverse) when both were used on the same computer: an update downloaded by one copy is now installed only by that copy.
+
 ## [0.9.0] - 2026-12-08
 
 ### Added
