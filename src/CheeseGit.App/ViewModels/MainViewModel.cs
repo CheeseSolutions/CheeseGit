@@ -4,6 +4,7 @@ using CheeseGit.App.Services;
 using CheeseGit.App.Theming;
 using CheeseGit.Core.Git;
 using CheeseSolutions.Avalonia;
+using CheeseSolutions.Avalonia.Updates;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -42,7 +43,7 @@ public sealed partial class MainViewModel : ObservableObject, IAppShell, IDispos
         Themes = themes;
         Git = git;
         AppVersion = appVersion;
-        Updater = new UpdaterViewModel(this, updates ?? new NoUpdateService());
+        Updater = UpdaterHost.Create(this, updates ?? new NoUpdateService());
         CommandLog = new CommandLogViewModel(git, this) { IsOpen = store.Settings.CommandLogOpen };
         CommandLog.PropertyChanged += (_, e) =>
         {
@@ -92,7 +93,8 @@ public sealed partial class MainViewModel : ObservableObject, IAppShell, IDispos
 
     public CommandLogViewModel CommandLog { get; }
 
-    public UpdaterViewModel Updater { get; }
+    /// <summary>The update banner, "Check for Updates" and What's new (the suite's; UpdaterHost).</summary>
+    public UpdateBannerViewModel Updater { get; }
 
     public bool ShowWelcome => Tabs.Count == 0;
 
@@ -480,7 +482,7 @@ public sealed partial class MainViewModel : ObservableObject, IAppShell, IDispos
         if (!sticky) DispatcherTimer.RunOnce(() => Alerts.Remove(alert), InfoLifetime);
     }
 
-    public void ShowWhatsNew(string version, string notesMarkdown) => ShowDialog(new WhatsNewDialogViewModel(version, notesMarkdown));
+    internal void ShowDialogFor(DialogViewModel dialog) => ShowDialog(dialog);
 
     public Task OpenUrlAsync(string url) => Platform?.OpenUrlAsync(url) ?? Task.CompletedTask;
 

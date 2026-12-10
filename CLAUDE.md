@@ -120,7 +120,8 @@ These rules fix the old app's flakiness. Each one exists because of a concrete f
   not just a build.
 - Theme colours are mutable brushes in the application resources (`ThemeManager`). Reference them with
   `DynamicResource` so theme switches cross-fade.
-- Outline icons are `c:Icon` (stroked 16×16 geometries from `App.axaml`), which follow the button's foreground. Not
+- Outline icons are `cs:Icon` (CheeseSolutions.Avalonia, 24×24 grid) with `Icons.<Name>` (the suite's Lucide set) or
+  CheeseGit's git glyphs in `App.axaml` (Lucide too); they follow the button's foreground. Not
   `Path` with `$parent[ContentPresenter]`: `$parent` walks the logical tree and left icons outside data templates invisible.
 - Mono text uses `Fonts.Mono` (resolved against installed fonts). A comma-separated `FontFamily` fallback list drew nothing.
 

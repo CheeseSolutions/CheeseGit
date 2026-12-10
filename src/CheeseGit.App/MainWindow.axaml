@@ -1,15 +1,14 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:u="using:CheeseSolutions.Avalonia.Updates"
+        xmlns:cs="using:CheeseSolutions.Avalonia"
         xmlns:c="using:CheeseGit.App.Controls"
-        xmlns:chrome="using:Avalonia.Controls.Chrome"
         xmlns:vm="using:CheeseGit.App.ViewModels"
         xmlns:v="using:CheeseGit.App.Views"
         x:Class="CheeseGit.App.MainWindow"
         x:DataType="vm:MainViewModel"
         Title="CheeseGit"
         Width="1280" Height="800" MinWidth="720" MinHeight="420"
-        ExtendClientAreaToDecorationsHint="True"
-        WindowDecorations="BorderOnly"
         Background="{DynamicResource Background}">
   <Window.DataTemplates>
     <DataTemplate DataType="vm:ConfirmDialogViewModel">
@@ -74,7 +73,7 @@
                               <TextBlock Classes="danger tiny" Text="{Binding CountText}" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
                             </Border>
                             <Border Background="{DynamicResource AccentSoft}" CornerRadius="3" IsVisible="{Binding IsResolvedOutside}">
-                              <c:Icon Data="{StaticResource IconCheck}" Width="11" Height="11" Stroke="{DynamicResource Success}" />
+                              <cs:Icon Data="{x:Static cs:Icons.Check}" Width="11" Height="11" Stroke="{DynamicResource Success}" />
                             </Border>
                           </Panel>
                           <!-- Shortened from the middle, so the file name stays readable (a plain trim cut it off) -->
@@ -100,14 +99,14 @@
                                 <StackPanel Orientation="Horizontal" Spacing="5">
                                   <Panel Width="14" Height="14" VerticalAlignment="Center">
                                     <Image Source="{Binding Owner.ToolIcon}" IsVisible="{Binding Owner.HasToolIcon}" RenderOptions.BitmapInterpolationMode="HighQuality" />
-                                    <c:Icon Data="{StaticResource IconMerge}" Width="14" Height="14" IsVisible="{Binding !Owner.HasToolIcon}" />
+                                    <cs:Icon Data="{StaticResource IconMerge}" Width="14" Height="14" IsVisible="{Binding !Owner.HasToolIcon}" />
                                   </Panel>
                                   <!-- AccessText, not TextBlock: the global TextBlock style (exact type match) would override the pill's size and colour -->
                                   <AccessText Text="Open" VerticalAlignment="Center" />
                                 </StackPanel>
                               </Button>
                               <Button Name="ToolMenu" Classes="flat pill tool" Padding="3,2" CornerRadius="0,4,4,0" IsVisible="{Binding Owner.HasManyTools}" ToolTip.Tip="Open in another merge tool">
-                                <c:Icon Data="{StaticResource IconChevronDown}" Width="10" Height="10" VerticalAlignment="Center" />
+                                <cs:Icon Data="{x:Static cs:Icons.ChevronDown}" Width="10" Height="10" VerticalAlignment="Center" />
                                 <Button.Flyout>
                                   <MenuFlyout Placement="BottomEdgeAlignedRight" ItemsSource="{Binding ToolChoices}">
                                     <MenuFlyout.ItemTemplate>
@@ -115,7 +114,7 @@
                                         <StackPanel Orientation="Horizontal" Spacing="8">
                                           <Panel Width="16" Height="16" VerticalAlignment="Center">
                                             <Image Source="{Binding Icon}" IsVisible="{Binding HasIcon}" RenderOptions.BitmapInterpolationMode="HighQuality" />
-                                            <c:Icon Data="{StaticResource IconMerge}" Width="16" Height="16" IsVisible="{Binding !HasIcon}" />
+                                            <cs:Icon Data="{StaticResource IconMerge}" Width="16" Height="16" IsVisible="{Binding !HasIcon}" />
                                           </Panel>
                                           <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
                                         </StackPanel>
@@ -309,14 +308,9 @@
     </DataTemplate>
 
     <DataTemplate DataType="vm:WhatsNewDialogViewModel">
-      <Border Classes="dialog" Width="460">
-        <DockPanel>
-          <TextBlock DockPanel.Dock="Top" Text="{Binding Title}" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,12" />
-          <Button DockPanel.Dock="Bottom" Classes="primary" Content="Got it" Command="{Binding CancelCommand}" HorizontalAlignment="Right" Margin="0,14,0,0" Padding="18,5" />
-          <ScrollViewer MaxHeight="420" HorizontalScrollBarVisibility="Disabled">
-            <c:MarkdownView Markdown="{Binding Notes}" />
-          </ScrollViewer>
-        </DockPanel>
+      <!-- The suite's What's new (CheeseSolutions.Avalonia) in a dialog -->
+      <Border Classes="dialog" Width="480" MaxHeight="560" Padding="0">
+        <u:WhatsNewView DataContext="{Binding Updater}" />
       </Border>
     </DataTemplate>
 
@@ -438,13 +432,18 @@
 
   <!-- UI zoom (MainViewModel.UiScale): a layout transform over everything; popups inherit it (App.axaml).
        The background is set here too so a snapshot of the content (not the window) is opaque. -->
+  <!-- Frame: a 1 px outline on Linux (CheeseWindowChrome.Outline); RootPanel also holds the resize grips -->
+  <Border Name="Frame">
   <LayoutTransformControl Name="ScaleRoot">
-  <Panel Background="{DynamicResource Background}">
+  <Panel Name="RootPanel" Background="{DynamicResource Background}">
     <Grid RowDefinitions="36,Auto,*,Auto,Auto">
       <!-- Title bar: repository tabs, add menu, drag area, options, window controls -->
-      <Border Grid.Row="0" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1">
+      <Border Grid.Row="0" Name="TitleBarRow" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1">
         <Grid ColumnDefinitions="*,Auto,Auto">
           <DockPanel Grid.Column="0">
+          <!-- The brand mark: the app icon (CheeseHub ADR 0018) -->
+          <Image DockPanel.Dock="Left" Source="avares://CheeseGit/Assets/icon.png" Width="20" Height="20" Margin="10,0,4,0"
+                 VerticalAlignment="Center" RenderOptions.BitmapInterpolationMode="HighQuality" />
           <!-- Reserved: the add button (44) and a minimum drag area (16), as in the old app. -->
           <ItemsControl DockPanel.Dock="Left" Name="TabStrip" ItemsSource="{Binding Tabs}" ClipToBounds="True">
             <ItemsControl.ItemsPanel>
@@ -463,7 +462,7 @@
                       <Button Grid.Column="1" Classes="flat tab-close" Padding="4,2" Margin="4,0,0,0"
                               Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).CloseTabCommand}" CommandParameter="{Binding}"
                               ToolTip.Tip="Close">
-                        <c:Icon Data="{StaticResource IconClose}" Width="9" Height="9" />
+                        <cs:Icon Data="{x:Static cs:Icons.X}" Width="9" Height="9" />
                       </Button>
                     </Grid>
                   </Panel>
@@ -473,7 +472,7 @@
           </ItemsControl>
 
           <Button DockPanel.Dock="Left" Classes="chrome" ToolTip.Tip="Add repository" Name="AddRepositoryButton">
-            <c:Icon Data="{StaticResource IconPlus}" Width="12" Height="12" />
+            <cs:Icon Data="{x:Static cs:Icons.Plus}" Width="12" Height="12" />
             <Button.Flyout>
               <MenuFlyout Placement="BottomEdgeAlignedLeft">
                 <MenuItem Header="Create New Repository…" Command="{Binding ShowCreateRepositoryCommand}" />
@@ -483,11 +482,11 @@
             </Button.Flyout>
           </Button>
 
-          <Border Name="TitleBarDrag" Background="Transparent" chrome:WindowDecorationProperties.ElementRole="TitleBar" />
+          <Border Name="TitleBarDrag" Background="Transparent" />
           </DockPanel>
 
           <Button Grid.Column="1" Classes="chrome" ToolTip.Tip="Options" Name="OptionsButton">
-            <c:Icon Data="{StaticResource IconGear}" Width="14" Height="14" />
+            <cs:Icon Data="{x:Static cs:Icons.Settings}" Width="14" Height="14" />
             <Button.Flyout>
               <MenuFlyout Placement="BottomEdgeAlignedRight">
                 <MenuItem Header="Theme" Name="ThemeMenu" />
@@ -503,41 +502,14 @@
             </Button.Flyout>
           </Button>
 
-          <StackPanel Grid.Column="2" Orientation="Horizontal">
-            <Button Classes="chrome" Click="OnMinimize" ToolTip.Tip="Minimize" chrome:WindowDecorationProperties.ElementRole="MinimizeButton">
-              <c:Icon Data="{StaticResource IconMinimize}" Width="11" Height="11" />
-            </Button>
-            <Button Classes="chrome" Click="OnMaximize" ToolTip.Tip="Maximize" chrome:WindowDecorationProperties.ElementRole="MaximizeButton">
-              <c:Icon Data="{StaticResource IconMaximize}" Width="11" Height="11" />
-            </Button>
-            <Button Classes="chrome close" Click="OnClose" ToolTip.Tip="Close" chrome:WindowDecorationProperties.ElementRole="CloseButton">
-              <c:Icon Data="{StaticResource IconClose}" Width="11" Height="11" />
-            </Button>
-          </StackPanel>
+          <cs:CaptionButtons Grid.Column="2" Margin="0,0,4,0" />
         </Grid>
       </Border>
 
       <!-- Update banner and alerts -->
       <StackPanel Grid.Row="1">
-      <Border Classes="alert info" Padding="12,6" BorderThickness="0,0,0,1" IsVisible="{Binding Updater.ShowBanner}">
-        <Grid ColumnDefinitions="Auto,*,Auto">
-          <TextBlock Classes="alert-text" Text="↑" FontWeight="Bold" FontSize="11" Margin="0,0,10,0" VerticalAlignment="Center" />
-          <TextBlock Grid.Column="1" Classes="alert-text" Text="{Binding Updater.BannerText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" Margin="8,0,0,0">
-            <Button Classes="primary" Padding="10,2" FontSize="12" Content="Restart now" ToolTip.Tip="Download the update, install it and restart CheeseGit"
-                    Command="{Binding Updater.RestartNowCommand}" IsVisible="{Binding Updater.IsInApp}" IsEnabled="{Binding Updater.CanAct}" />
-            <Button Classes="flat" Padding="10,2" FontSize="12" Content="When I quit" ToolTip.Tip="Download the update now and install it when CheeseGit closes"
-                    Command="{Binding Updater.WhenIQuitCommand}" IsVisible="{Binding Updater.IsInApp}" IsEnabled="{Binding Updater.CanAct}" />
-            <Button Classes="primary" Padding="10,2" FontSize="12" Content="Release notes" ToolTip.Tip="Open the release page; your package manager installs the update"
-                    Command="{Binding Updater.OpenReleasePageCommand}" IsVisible="{Binding Updater.IsNoticeOnly}" />
-            <Button Classes="flat" Padding="10,2" FontSize="12" Content="Skip" ToolTip.Tip="Skip this version"
-                    Command="{Binding Updater.SkipCommand}" IsEnabled="{Binding Updater.CanAct}" />
-            <Button Classes="flat" Padding="5,3" Command="{Binding Updater.DismissCommand}" ToolTip.Tip="Remind me later" IsEnabled="{Binding Updater.CanAct}">
-              <c:Icon Data="{StaticResource IconClose}" Width="10" Height="10" />
-            </Button>
-          </StackPanel>
-        </Grid>
-      </Border>
+      <!-- The suite's update banner (CheeseSolutions.Avalonia): it shows itself while an update is offered -->
+      <u:UpdateBanner DataContext="{Binding Updater}" BorderThickness="0,0,0,1" Padding="12,5" />
       <ItemsControl ItemsSource="{Binding Alerts}">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:AlertViewModel">
@@ -552,13 +524,13 @@
                   <TextBlock Name="AlertCopied" Classes="alert-text" FontSize="12" Text="Copied!" VerticalAlignment="Center" IsVisible="{Binding Copied}" />
                   <Button Classes="flat" Padding="5,3" Command="{Binding CopyCommand}" ToolTip.Tip="Copy to clipboard">
                     <Panel>
-                      <c:Icon Data="{StaticResource IconCopy}" Width="12" Height="12" IsVisible="{Binding NotCopied}" />
-                      <c:Icon Data="{StaticResource IconCheck}" Width="12" Height="12" Stroke="{DynamicResource Success}" IsVisible="{Binding Copied}" />
+                      <cs:Icon Data="{x:Static cs:Icons.Copy}" Width="12" Height="12" IsVisible="{Binding NotCopied}" />
+                      <cs:Icon Data="{x:Static cs:Icons.Check}" Width="12" Height="12" Stroke="{DynamicResource Success}" IsVisible="{Binding Copied}" />
                     </Panel>
                   </Button>
                 </StackPanel>
                 <Button Grid.Column="4" Classes="flat" Padding="5,3" Margin="2,0,0,0" Command="{Binding DismissCommand}" ToolTip.Tip="Dismiss">
-                  <c:Icon Data="{StaticResource IconClose}" Width="10" Height="10" />
+                  <cs:Icon Data="{x:Static cs:Icons.X}" Width="10" Height="10" />
                 </Button>
               </Grid>
             </Border>
@@ -596,8 +568,8 @@
               <Border Classes="error-badge" IsVisible="{Binding CommandLog.HasErrors}" VerticalAlignment="Center">
                 <TextBlock Classes="tiny" Text="!" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" />
               </Border>
-              <c:Icon Data="{StaticResource IconUp}" Width="10" Height="10" IsVisible="{Binding !CommandLog.IsOpen}" />
-              <c:Icon Data="{StaticResource IconDown}" Width="10" Height="10" IsVisible="{Binding CommandLog.IsOpen}" />
+              <cs:Icon Data="{x:Static cs:Icons.ChevronUp}" Width="10" Height="10" IsVisible="{Binding !CommandLog.IsOpen}" />
+              <cs:Icon Data="{x:Static cs:Icons.ChevronDown}" Width="10" Height="10" IsVisible="{Binding CommandLog.IsOpen}" />
             </StackPanel>
           </Button>
         </Grid>
@@ -610,6 +582,7 @@
     </Border>
   </Panel>
   </LayoutTransformControl>
+  </Border>
 
   <Window.Styles>
     <Style Selector="Border.tab">

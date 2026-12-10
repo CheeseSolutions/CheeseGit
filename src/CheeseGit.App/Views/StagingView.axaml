@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:cs="using:CheeseSolutions.Avalonia"
              xmlns:vm="using:CheeseGit.App.ViewModels"
              xmlns:v="using:CheeseGit.App.Views"
              xmlns:c="using:CheeseGit.App.Controls"
@@ -8,7 +9,7 @@
   <Grid Name="Layout" RowDefinitions="Auto,*,Auto,*,Auto,170">
     <!-- Working tree clean -->
     <StackPanel Grid.Row="0" Grid.RowSpan="4" Spacing="8" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding IsClean}">
-      <c:Icon Data="{StaticResource IconClean}" Width="30" Height="30" Stroke="{DynamicResource Success}" Opacity="0.7" HorizontalAlignment="Center" />
+      <cs:Icon Data="{x:Static cs:Icons.CircleCheck}" Width="30" Height="30" Stroke="{DynamicResource Success}" Opacity="0.7" HorizontalAlignment="Center" />
       <TextBlock Classes="muted small" Text="Working tree clean" HorizontalAlignment="Center" />
       <Button Classes="link" Content="Make empty commit." HorizontalAlignment="Center" Command="{Binding EnableEmptyCommitCommand}" IsVisible="{Binding ShowEmptyCommitLink}" />
     </StackPanel>
@@ -16,11 +17,11 @@
     <!-- Filter -->
     <Border Grid.Row="0" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" Padding="12,7" IsVisible="{Binding HasChanges}">
       <Grid ColumnDefinitions="Auto,*,Auto">
-        <c:Icon Data="{StaticResource IconSearch}" Width="13" Height="13" VerticalAlignment="Center" />
+        <cs:Icon Data="{x:Static cs:Icons.Search}" Width="13" Height="13" VerticalAlignment="Center" />
         <TextBox Grid.Column="1" Name="FilterBox" Classes="bare" Margin="8,0,0,0" PlaceholderText="Filter files by name" Text="{Binding Filter}" KeyDown="OnFilterKeyDown" />
         <Button Grid.Column="2" Classes="flat" Padding="4,2" Command="{Binding ClearFilterCommand}" ToolTip.Tip="Clear file filter"
                 IsVisible="{Binding Filter, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-          <c:Icon Data="{StaticResource IconClose}" Width="9" Height="9" />
+          <cs:Icon Data="{x:Static cs:Icons.X}" Width="9" Height="9" />
         </Button>
       </Grid>
     </Border>
@@ -43,7 +44,7 @@
           <TextBlock Text="{Binding CommitButtonText}" Foreground="{Binding $parent[ContentPresenter].Foreground}" FontWeight="Medium" TextTrimming="CharacterEllipsis" />
         </Button>
         <Button Grid.Column="1" Classes="primary more" Padding="9,0" VerticalAlignment="Stretch" VerticalContentAlignment="Center" IsVisible="{Binding ShowMoreActions}" ToolTip.Tip="More actions">
-          <c:Icon Data="{StaticResource IconChevronDown}" Width="10" Height="10" />
+          <cs:Icon Data="{x:Static cs:Icons.ChevronDown}" Width="10" Height="10" />
           <Button.Flyout>
             <MenuFlyout Placement="TopEdgeAlignedRight">
               <MenuItem Header="Stash staged changes" Command="{Binding StashStagedCommand}" />

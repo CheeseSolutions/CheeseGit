@@ -7,6 +7,6 @@
     "runner": "Microsoft.Testing.Platform"
   },
   "msbuild-sdks": {
-    "CheeseSolutions.Sdk": "0.8.0"
+    "CheeseSolutions.Sdk": "0.9.0-preview.2"
   }
 }

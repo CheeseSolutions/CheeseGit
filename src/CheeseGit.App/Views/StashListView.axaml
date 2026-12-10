@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:cs="using:CheeseSolutions.Avalonia"
              xmlns:vm="using:CheeseGit.App.ViewModels"
              xmlns:c="using:CheeseGit.App.Controls"
              x:Class="CheeseGit.App.Views.StashListView"
@@ -21,13 +22,13 @@
                 </c:ShrinkRow>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" Margin="6,0,0,0">
                   <Button Name="StashApply" Classes="flat row-action" Padding="2" ToolTip.Tip="Apply without removing" Command="{Binding ApplyCommand}">
-                    <c:Icon Data="{StaticResource IconStashApply}" Width="12" Height="12" />
+                    <cs:Icon Data="{StaticResource IconStashApply}" Width="12" Height="12" />
                   </Button>
                   <Button Name="StashPop" Classes="flat row-action" Padding="2" ToolTip.Tip="Apply and remove" Command="{Binding PopCommand}">
-                    <c:Icon Data="{StaticResource IconStashPop}" Width="12" Height="12" />
+                    <cs:Icon Data="{StaticResource IconStashPop}" Width="12" Height="12" />
                   </Button>
                   <Button Name="StashDrop" Classes="flat row-action drop" Padding="2" ToolTip.Tip="Delete this stash" Command="{Binding DropCommand}">
-                    <c:Icon Data="{StaticResource IconTrash}" Width="12" Height="12" />
+                    <cs:Icon Data="{x:Static cs:Icons.Trash2}" Width="12" Height="12" />
                   </Button>
                 </StackPanel>
               </Grid>
@@ -44,7 +45,7 @@
                 </c:ShrinkRow>
                 <Button Grid.Column="1" Classes="flat row-action" Padding="2" Margin="0,0,4,0" VerticalAlignment="Center"
                         ToolTip.Tip="Copy full hash" Command="{Binding CopyHashCommand}" IsVisible="{Binding !HashCopied}">
-                  <c:Icon Data="{StaticResource IconCopy}" Width="11" Height="11" />
+                  <cs:Icon Data="{x:Static cs:Icons.Copy}" Width="11" Height="11" />
                 </Button>
                 <TextBlock Grid.Column="2" Classes="muted" FontSize="10" FontFamily="{DynamicResource MonoFont}" VerticalAlignment="Center"
                            Text="{Binding ShortHash}" IsVisible="{Binding !HashCopied}" />

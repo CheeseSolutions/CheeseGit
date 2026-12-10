@@ -39,6 +39,14 @@ public class LayoutTests
     private static Control Container(MainWindow window, int index) =>
         (Control)window.FindControl<ItemsControl>("TabStrip")!.ContainerFromIndex(index)!;
 
+    /// <summary>The middle of tab <paramref name="index"/> in window coordinates (the title bar has the app icon, and on
+    /// macOS room for the traffic lights, before the tabs).</summary>
+    private static Point TabCenter(MainWindow window, int index)
+    {
+        var tab = Container(window, index);
+        return tab.TranslatePoint(new Point(tab.Bounds.Width / 2, tab.Bounds.Height / 2), window)!.Value;
+    }
+
     private static double TranslateX(Control control) =>
         control.RenderTransform is TransformOperations t ? t.Value.M31 : 0;
 
@@ -53,8 +61,7 @@ public class LayoutTests
         {
             var first = main.Tabs[0];
             var width = Container(window, 0).Bounds.Width;
-            var y = Container(window, 0).Bounds.Height / 2;
-            var start = new Point(width / 2, y);
+            var start = TabCenter(window, 0);
 
             window.MouseDown(start, MouseButton.Left);
             window.MouseMove(start + new Point(width * 1.6, 0));
@@ -198,10 +205,10 @@ public class LayoutTests
         var (window, main) = await ShowAsync(1280, a, b);
         try
         {
-            var second = Container(window, 1).Bounds;
-            window.MouseDown(second.Center, MouseButton.Left);
-            window.MouseMove(second.Center + new Point(3, 0));
-            window.MouseUp(second.Center + new Point(3, 0), MouseButton.Left);
+            var second = TabCenter(window, 1);
+            window.MouseDown(second, MouseButton.Left);
+            window.MouseMove(second + new Point(3, 0));
+            window.MouseUp(second + new Point(3, 0), MouseButton.Left);
             Assert.Equal([a.Path, b.Path], main.Tabs.Select(t => t.Path));
             Assert.Same(main.Tabs[1], main.SelectedTab);
             Assert.Equal(0, TranslateX(Container(window, 1)));
