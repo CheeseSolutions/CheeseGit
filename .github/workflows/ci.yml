@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   ci:
-    uses: CheeseSolutions/CheeseHub/.github/workflows/app-ci.yml@v0.8.0
+    uses: CheeseSolutions/CheeseHub/.github/workflows/app-ci.yml@v0.10.0
     with:
       setup-command: |
         git config --global user.name "CheeseGit CI"
