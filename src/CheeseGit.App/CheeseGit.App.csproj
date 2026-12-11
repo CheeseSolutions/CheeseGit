@@ -3,11 +3,6 @@
     <OutputType>WinExe</OutputType>
     <AssemblyName>CheeseGit</AssemblyName>
     <PublishAot>true</PublishAot>
-    <StripSymbols>true</StripSymbols>
-    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
-    <BuiltInComInteropSupport>false</BuiltInComInteropSupport>
-    <!-- Keep .dbg/.pdb out of the publish folder, which is packaged as is. -->
-    <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia" />
@@ -29,10 +24,6 @@
   </ItemGroup>
   <ItemGroup>
     <AvaloniaResource Include="Assets\**" />
-  </ItemGroup>
-  <!-- Licences travel with every build (Velopack, AppImage, macOS bundle, distro tarball). -->
-  <ItemGroup>
-    <None Include="$(MSBuildThisFileDirectory)../../LICENSE;$(MSBuildThisFileDirectory)../../THIRD-PARTY-NOTICES.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="CheeseGit.App.Tests" />
