@@ -6,7 +6,6 @@
     <StripSymbols>true</StripSymbols>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <BuiltInComInteropSupport>false</BuiltInComInteropSupport>
-    <Version>0.1.0</Version>
     <!-- Keep .dbg/.pdb out of the publish folder, which is packaged as is. -->
     <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
   </PropertyGroup>

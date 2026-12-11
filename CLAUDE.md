@@ -7,9 +7,13 @@ its behaviour or look needs checking. Its last release was 0.6.2.
 The Phase 0 `spikes/` were removed too (last state: commit `20067c1`), and the rewrite plan and per-phase results were
 folded into the current docs (last state: `docs/` at commit `19e73a8`).
 
+This app follows the CheeseHub standards (https://github.com/CheeseSolutions/CheeseHub, `docs/standards/`); the
+`cheesehub` Claude Code plugin is enabled in `.claude/settings.json` and brings the suite's skills.
+
 Read these first. They hold the design, the reasons behind it and the measurements:
 - `docs/architecture.md`: projects, the git engine rules and why, state and refresh, graph, diff view, askpass, UI.
 - `docs/features.md`: how every screen and flow behaves (staging, diffs incl. images and LFS, history, branches, remotes, conflicts, stash).
+- `docs/development.md`: prerequisites per OS, build/run/test/package commands, environment variables.
 - `docs/testing.md`: the suites, config profiles, fixtures, the graph corpus, large-repository tests, snapshots.
 - `docs/performance.md`: measurements and package sizes.
 - `docs/release.md`: packages per OS, updates, migration from the old app, CI, how to make a release.

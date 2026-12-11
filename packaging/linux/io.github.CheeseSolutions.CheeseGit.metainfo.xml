@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- AppStream metadata for the Flatpak, deb and rpm (software centres, Flathub). Release entries are added
-     by package.sh from the version it builds. -->
+     by dotnet cheese package from the version it builds. -->
 <component type="desktop-application">
   <id>io.github.CheeseSolutions.CheeseGit</id>
   <name>CheeseGit</name>

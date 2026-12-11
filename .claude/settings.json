@@ -1,0 +1,6 @@
+{
+  "extraKnownMarketplaces": {
+    "cheesesolutions": { "source": { "source": "github", "repo": "CheeseSolutions/CheeseHub" } }
+  },
+  "enabledPlugins": { "cheesehub@cheesesolutions": true }
+}

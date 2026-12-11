@@ -23,10 +23,8 @@ hand. This file lists what is not done or not verified, the known limitations, a
 - Code signing: an Apple Developer ID; a Windows certificate (SignPath, Azure Trusted Signing).
 - Store submissions: the AUR package (AUR registration is closed for now). The Flatpak ships from the CheeseSolutions
   Flatpak repository (CheeseHub ADR 0021); a Flathub listing would need a hand-written submission.
-- **Moving old-app users over.** The old updater only installs its own signed artifact types. Options: one last
-  Tauri release whose update banner points to the new download, or signing new-app artifacts for its updater
-  (AppImage and the macOS bundle could work; Windows runs an NSIS installer with arguments Velopack's Setup does not
-  take). Undecided.
+- **Old-app users are not moved over** (decided 2026-12-07, CheeseHub decisions): the Tauri app's update check fails
+  silently; its users install the new app from the download page.
 
 ## Known limitations
 

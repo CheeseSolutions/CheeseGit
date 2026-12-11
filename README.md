@@ -62,7 +62,9 @@ manager updates it (`apt upgrade`, `dnf upgrade`), and the Flatpak with `flatpak
 install never gets a nightly.
 
 ## Development
-You need the [.NET 11 SDK](https://dotnet.microsoft.com/download) (`global.json` pins it) and git.
+You need the [.NET 11 SDK](https://dotnet.microsoft.com/download) (`global.json` pins it) and git. Release builds
+also need the Native AOT toolchain of the OS (clang on Linux, Xcode command line tools on macOS, MSVC on Windows):
+see [docs/development.md](docs/development.md).
 
 ```sh
 dotnet build
@@ -73,7 +75,9 @@ dotnet run --project src/CheeseGit.App
 Release builds use Native AOT: a native executable and a few native libraries, with no .NET runtime to install.
 
 ```sh
-dotnet publish src/CheeseGit.App -c Release -r linux-x64 -o out   # or win-x64, osx-arm64, ...
+dotnet tool restore                                  # once: the cheese tool and vpk
+dotnet cheese publish -r linux-x64                   # or win-x64, osx-arm64, ...
+dotnet cheese package -r linux-x64 --version 0.1.0   # every package format of the RID, on its own OS
 ```
 
 [docs/architecture.md](docs/architecture.md) explains how the code is organised, [docs/testing.md](docs/testing.md)
