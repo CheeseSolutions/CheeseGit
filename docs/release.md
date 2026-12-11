@@ -40,7 +40,8 @@ that RID's OS, into `artifacts/package/<rid>/releases/`; settings are in `cheese
 - `dotnet cheese manifests` fills the Flatpak manifest, AUR `PKGBUILD` and winget manifests (`packaging/**/*.in`) with the
   version and checksums.
 - Velopack's authors (the Windows uninstall entry's publisher) are the SDK's `CheeseSolutions contributors`.
-- **Flatpak:** the distro tarball on `org.freedesktop.Platform` 26.08 with git 2.56 built in (the runtime has ssh,
+- **Flatpak:** published by the CheeseSolutions Flatpak repository (CheeseHub ADR 0021), which fills
+  `packaging/flatpak/*.yml.in` for each stable release. It is the distro tarball on `org.freedesktop.Platform` 26.08 with git 2.56 built in (the runtime has ssh,
   ssh-agent and gpg). Home and removable media are readable, plus the ssh-agent socket and gnupg. External merge
   tools and hooks that need host programs do not run inside it.
 - **Icons:** the master is `packaging/icon/icon.svg` (the suite's colour roles, see CheeseHub
