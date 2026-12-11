@@ -1,5 +1,6 @@
-# Flatpak manifest template. package.sh writes the filled-in manifest next to the tarballs
-# (@VERSION@ and the sha256 of each architecture's distro tarball). Flathub builds from that.
+# Flatpak manifest template for the CheeseSolutions Flatpak repository (CheeseHub ADR 0021). CheeseSolutions/flatpak
+# fills it for each stable release (@VERSION@ and the sha256 of each architecture's distro tarball) and builds it.
+# Not for Flathub.
 #
 # The app is the release tarball built with -p:CheeseGitUpdater=false: Flatpak updates it, so the app only
 # says when a new version exists. git is not in the runtime and is bundled (docs/release.md); ssh and gpg are.
@@ -26,8 +27,8 @@ modules:
   - name: git
     buildsystem: simple
     build-commands:
-      - make -j$FLATPAK_BUILDER_N_JOBS prefix=/app NO_TCLTK=1 NO_GETTEXT=1 INSTALL_SYMLINKS=1 all
-      - make prefix=/app NO_TCLTK=1 NO_GETTEXT=1 INSTALL_SYMLINKS=1 install
+      - make -j$FLATPAK_BUILDER_N_JOBS prefix=/app NO_TCLTK=1 NO_GETTEXT=1 NO_RUST=1 INSTALL_SYMLINKS=1 all
+      - make prefix=/app NO_TCLTK=1 NO_GETTEXT=1 NO_RUST=1 INSTALL_SYMLINKS=1 install
     cleanup:
       - /share/man
       - /share/perl5
