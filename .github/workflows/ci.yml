@@ -21,7 +21,7 @@ jobs:
   ci:
     # Of the labels, only no-changelog changes what CI does.
     if: ${{ !contains(fromJSON('["labeled", "unlabeled"]'), github.event.action) || github.event.label.name == 'no-changelog' }}
-    uses: CheeseSolutions/CheeseHub/.github/workflows/app-ci.yml@v0.13.0
+    uses: CheeseSolutions/CheeseHub/.github/workflows/app-ci.yml@v0.14.0
     with:
       setup-command: |
         git config --global user.name "CheeseGit CI"
