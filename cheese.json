@@ -4,6 +4,6 @@
     "id": "io.github.CheeseSolutions.CheeseGit",
     "categories": "Development"
   },
-  "sizeBudgetMB": { "linux-x64": 64 },
+  "sizeBudgetMB": { "linux-x64": 64, "win-x64": 66, "osx-arm64": 64 },
   "distroProperties": { "CheeseUpdater": "false" }
 }
