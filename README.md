@@ -44,7 +44,7 @@ and Linux (X11 and Wayland) all get the same app, with the same look and the sam
 |---|---|---|
 | Windows | Setup.exe (per user, no admin) | Portable zip. winget: not yet |
 | macOS | .dmg | .pkg, zip. Homebrew: not yet |
-| Linux | AppImage | .deb, .rpm, tar.gz. Flathub, AUR and the apt/dnf repo: not yet |
+| Linux | AppImage | [apt/dnf repo](https://cheesesolutions.github.io/packages/) (`cheesegit`), .deb, .rpm, tar.gz. Flathub and AUR: not yet |
 
 Nightly builds: the pre-releases on the [releases page](https://github.com/CheeseSolutions/CheeseGit/releases); a nightly install updates to newer nightlies.
 <!-- /cheese:install -->
@@ -57,8 +57,9 @@ download it from the releases page instead. CheeseGit picks up your open reposit
 
 ## Updating
 Setup.exe, portable, AppImage and macOS installs update themselves from inside the app. For .deb, .rpm and tar.gz
-installs, the app tells you when a new version is out; install the new package. A nightly install updates only to newer
-nightlies; a regular install never gets a nightly.
+installs, the app tells you when a new version is out; install the new package. From the apt/dnf repo, your package
+manager updates it (`apt upgrade`, `dnf upgrade`). A nightly install updates only to newer nightlies; a regular
+install never gets a nightly.
 
 ## Development
 You need the [.NET 11 SDK](https://dotnet.microsoft.com/download) (`global.json` pins it) and git.
