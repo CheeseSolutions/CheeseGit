@@ -4,7 +4,7 @@ using CheeseGit.Core.Git;
 
 namespace CheeseGit.App.Tests;
 
-/// <summary>The old app's src-tauri/tests/syntax.rs, plus the diff-specific parts.</summary>
+/// <summary>The old app's src-tauri/tests/syntax.rs at commit 5764ed0, plus the diff-specific parts.</summary>
 public class SyntaxHighlighterTests
 {
     private static readonly SyntaxHighlighter Highlighter = new();

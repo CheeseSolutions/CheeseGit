@@ -32,7 +32,7 @@ public readonly record struct SyntaxSpan(int Start, int Length, SyntaxCategory C
 
 /// <summary>
 /// TextMate grammars (TextMateSharp, the VS Code grammar set) mapped to the old
-/// app's semantic categories (src-tauri/src/syntax), so colours come from the
+/// app's semantic categories (src-tauri/src/syntax at commit 5764ed0), so colours come from the
 /// theme palette and follow theme switches. Thread-safe; meant for a background
 /// thread, since a line costs ~0.2 ms (Phase 0).
 /// </summary>

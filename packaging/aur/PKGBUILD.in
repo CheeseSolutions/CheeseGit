@@ -1,6 +1,6 @@
 # Maintainer: Peter Lenkefi <lenkefi.peti at gmail dot com>
-# AUR package from the release's distro tarball (built with -p:CheeseGitUpdater=false: pacman updates it).
-# package.sh fills in the version and checksums and writes the PKGBUILD next to the tarballs.
+# AUR package from the release's distro tarball (built with -p:CheeseUpdater=false: pacman updates it).
+# dotnet cheese manifests fills in the version and checksums.
 pkgname=cheesegit-bin
 pkgver=@VERSION@
 pkgrel=1

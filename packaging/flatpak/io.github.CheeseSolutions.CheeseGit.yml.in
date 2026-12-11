@@ -2,7 +2,7 @@
 # fills it for each stable release (@VERSION@ and the sha256 of each architecture's distro tarball) and builds it.
 # Not for Flathub.
 #
-# The app is the release tarball built with -p:CheeseGitUpdater=false: Flatpak updates it, so the app only
+# The app is the release tarball built with -p:CheeseUpdater=false: Flatpak updates it, so the app only
 # says when a new version exists. git is not in the runtime and is bundled (docs/release.md); ssh and gpg are.
 id: io.github.CheeseSolutions.CheeseGit
 runtime: org.freedesktop.Platform

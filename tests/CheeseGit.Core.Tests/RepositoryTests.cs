@@ -5,7 +5,7 @@ using CheeseGit.Core.Repository;
 namespace CheeseGit.Core.Tests;
 
 /// <summary>
-/// Port of src-tauri/tests/git_provider.rs: opening, branches, status,
+/// Port of src-tauri/tests/git_provider.rs at commit 5764ed0: opening, branches, status,
 /// committing, staging and diffs. Tests that hard-coded "master" use the
 /// repository's actual initial branch (the hostile profile sets init.defaultBranch).
 /// </summary>

@@ -89,7 +89,7 @@ public sealed class AppSettings
 [JsonSerializable(typeof(AppSettings))]
 internal sealed partial class SettingsJsonContext : JsonSerializerContext;
 
-/// <summary>The old Tauri app's <c>state.json</c> (<c>src-tauri/src/state/mod.rs</c>), read once to carry its settings over.</summary>
+/// <summary>The old Tauri app's <c>state.json</c> (<c>src-tauri/src/state/mod.rs</c> at commit 5764ed0), read once to carry its settings over.</summary>
 internal sealed record LegacyAppState(
     [property: JsonPropertyName("open_repos")] List<string>? OpenRepos,
     [property: JsonPropertyName("active_index")] int? ActiveIndex,

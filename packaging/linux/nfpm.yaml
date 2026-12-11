@@ -1,6 +1,6 @@
 # deb and rpm from the distro tarball's folder: `dotnet cheese package` runs nfpm inside it (nfpm does not expand
 # variables in content paths) and sets NFPM_ARCH and VERSION. The system package manager updates these
-# packages, so the app inside is built with -p:CheeseGitUpdater=false.
+# packages, so the app inside is built with -p:CheeseUpdater=false (cheese.json distroProperties).
 name: cheesegit
 arch: ${NFPM_ARCH}
 platform: linux
