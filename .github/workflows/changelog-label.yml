@@ -1,0 +1,36 @@
+# Managed by CheeseHub (cheese sync, templates/.github/workflows/changelog-label.yml): change it there.
+# The no-changelog label skips the changelog fragment check (app-ci.yml reads the PR's labels when it runs). When the
+# label is added or removed, this reruns the head commit's latest ci run, so its checks follow the label. ci.yml does
+# not listen to label events itself: a run that every other label (Renovate's "dependencies") started and skipped
+# would become the head commit's newest ci run, and GitHub would then wait for required checks it never reports
+# (CheeseCAD#53, 2026-12-12).
+name: changelog-label
+
+on:
+  pull_request:
+    types: [labeled, unlabeled]
+
+permissions:
+  actions: write
+
+jobs:
+  rerun-ci:
+    if: github.event.label.name == 'no-changelog'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - name: Rerun ci for the head commit
+        run: |
+          set -euo pipefail
+          id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$SHA" --event pull_request --limit 1 --json databaseId -q '.[0].databaseId')
+          if [ -z "$id" ]; then echo "No ci run for $SHA yet: it will see the label when it runs."; exit 0; fi
+          # A run still going may have read the labels before the change: stop it, then run it again.
+          if [ "$(gh run view "$id" --repo "$GITHUB_REPOSITORY" --json status -q .status)" != completed ]; then
+            gh run cancel "$id" --repo "$GITHUB_REPOSITORY" || true
+            until [ "$(gh run view "$id" --repo "$GITHUB_REPOSITORY" --json status -q .status)" = completed ]; do sleep 10; done
+          fi
+          gh run rerun "$id" --repo "$GITHUB_REPOSITORY"
+          echo "Reran ci run $id for $SHA." >> "$GITHUB_STEP_SUMMARY"
