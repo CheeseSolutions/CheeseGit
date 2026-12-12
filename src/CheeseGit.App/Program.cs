@@ -1,8 +1,8 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Avalonia;
-using CheeseSolutions.Avalonia.Desktop;
 using CheeseGit.App.Services;
+using CheeseSolutions.Avalonia.Desktop;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
