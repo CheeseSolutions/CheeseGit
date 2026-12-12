@@ -59,7 +59,7 @@ How each part of the app behaves, and why where it is not obvious. Tests named h
   - A banner offers to install or set up Git LFS when the repository uses it and it is missing or not configured.
   - A large binary file that is added and not in LFS gets an offer to track its extension with Git LFS.
   - In conflicts, LFS and binary files offer only Current and Incoming: a union would be a broken pointer or garbage.
-- Other binary files say so in one line (see `roadmap.md` for the planned info card).
+- Other binary files say so in one line (see `work/roadmap.md` for the planned info card).
 
 ## History
 

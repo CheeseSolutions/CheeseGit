@@ -17,7 +17,7 @@ Read these first. They hold the design, the reasons behind it and the measuremen
 - `docs/testing.md`: the suites, config profiles, fixtures, the graph corpus, large-repository tests, snapshots.
 - `docs/performance.md`: measurements and package sizes.
 - `docs/release.md`: packages per OS, updates, migration from the old app, CI, how to make a release.
-- `docs/roadmap.md`: what is not verified yet (Windows and macOS by hand), known limitations, what comes next.
+- `work/roadmap.md`: what is not verified yet (Windows and macOS by hand), known limitations, what comes next.
 
 ## Where things are
 
@@ -33,7 +33,7 @@ Read these first. They hold the design, the reasons behind it and the measuremen
 **Current state:** every feature in `docs/features.md` is built and tested on Linux; both test suites also pass in CI
 on Windows and macOS, and the Windows installer was checked by hand. Packaging, in-app updates and the CI workflows are
 built. Open: Windows and macOS by hand (benchmarks, merge tools), macOS packaging, signing, store submissions, and moving
-old-app users over (see `docs/roadmap.md`).
+old-app users over (see `work/roadmap.md`).
 
 ## Commands
 

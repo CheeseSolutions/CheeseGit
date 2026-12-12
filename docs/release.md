@@ -79,7 +79,7 @@ that RID's OS, into `artifacts/package/<rid>/releases/`; settings are in `cheese
   open tabs (missing folders dropped), active tab, last parent folder, theme and merge tool, once.
 - The AppImage asks once to add itself to the applications menu (the old app's desktop entry feature).
 - The old Tauri app's updater reads `latest.json` from the latest release, which new releases no longer carry: old
-  installs stop finding updates (accepted; they are not moved to the new app, see `roadmap.md`).
+  installs stop finding updates (accepted; they are not moved to the new app, see `work/roadmap.md`).
 
 ## CI
 
