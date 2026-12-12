@@ -390,7 +390,7 @@ public sealed partial class MainViewModel : ObservableObject, IAppShell, IDispos
 
     private static byte[] IconPng()
     {
-        using var icon = Avalonia.Platform.AssetLoader.Open(new Uri("avares://CheeseGit/Assets/icon.png"));
+        using var icon = CheeseSolutions.Avalonia.AppIcon.Open(typeof(MainViewModel).Assembly.GetName().Name);
         using var bytes = new MemoryStream();
         icon.CopyTo(bytes);
         return bytes.ToArray();

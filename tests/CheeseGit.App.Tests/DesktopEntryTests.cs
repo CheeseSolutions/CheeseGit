@@ -45,9 +45,9 @@ public sealed class DesktopEntryTests : IDisposable
     {
         DesktopEntry.Register(AppIdentity.DesktopEntry, appImage, _dataHome, [9]);
         var icons = Path.Combine(_dataHome, "icons", "hicolor", "512x512", "apps");
-        File.Move(Path.Combine(icons, AppIdentity.AppId + ".png"), Path.Combine(icons, "io.github.LPeter1997.CheeseGit.png"));
+        File.Move(Path.Combine(icons, CheeseApp.Id + ".png"), Path.Combine(icons, "io.github.LPeter1997.CheeseGit.png"));
         var file = Path.Combine(_dataHome, "applications", "cheesegit.desktop");
-        File.WriteAllText(file, File.ReadAllText(file).Replace(AppIdentity.AppId, "io.github.LPeter1997.CheeseGit", StringComparison.Ordinal));
+        File.WriteAllText(file, File.ReadAllText(file).Replace(CheeseApp.Id, "io.github.LPeter1997.CheeseGit", StringComparison.Ordinal));
     }
 
     [Fact]
