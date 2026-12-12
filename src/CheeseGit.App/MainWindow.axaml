@@ -494,7 +494,7 @@
                 <MenuItem Header="Settings…" Command="{Binding ShowSettingsCommand}" />
                 <MenuItem Header="Command Log" Command="{Binding CommandLog.ToggleCommand}" />
                 <Separator />
-                <MenuItem Header="Add to Applications Menu" Command="{Binding RegisterDesktopEntryCommand}" IsVisible="{Binding CanRegisterDesktopEntry}" />
+                <MenuItem Header="Add to Applications Menu" Command="{Binding MenuEntry.RegisterCommand}" IsVisible="{Binding MenuEntry.CanRegister}" />
                 <MenuItem Header="Check for Updates" Command="{Binding Updater.CheckNowCommand}" IsVisible="{Binding Updater.CanCheck}" />
                 <MenuItem Header="Report a Problem…" Command="{Binding ReportProblemCommand}" />
                 <MenuItem Header="About CheeseGit" Command="{Binding ShowAboutCommand}" />

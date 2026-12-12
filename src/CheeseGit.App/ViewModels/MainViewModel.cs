@@ -347,69 +347,26 @@ public sealed partial class MainViewModel : ObservableObject, IAppShell, IDispos
 
     // ── AppImage desktop entry (the old app's desktop_entry) ──────────
 
-    /// <summary>The running AppImage, or null (packages and other systems). Tests set it.</summary>
+    /// <summary>The running AppImage, or null (packages and other systems). Tests set it, before <see cref="MenuEntry"/> is first read.</summary>
     internal string? AppImagePath { get; set; } = DesktopEntry.AppImagePath;
 
     internal string DataHome { get; set; } = DesktopEntry.DataHome;
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanRegisterDesktopEntry))]
-    public partial DesktopEntryStatus DesktopEntryStatus { get; private set; }
+    private DesktopEntryViewModel? _menuEntry;
 
-    /// <summary>The options menu offers it while the launcher lacks this AppImage.</summary>
-    public bool CanRegisterDesktopEntry => DesktopEntryStatus is DesktopEntryStatus.Missing or DesktopEntryStatus.Stale or DesktopEntryStatus.Outdated;
+    /// <summary>The AppImage's applications-menu entry (CheeseSolutions.Avalonia): the options menu offers it while the launcher lacks this AppImage.</summary>
+    public DesktopEntryViewModel MenuEntry => _menuEntry ??=
+        new(AppIdentity.DesktopEntry, typeof(MainViewModel).Assembly, m => ShowInfo(m), ShowError) { AppImagePath = AppImagePath, DataHome = DataHome };
 
     /// <summary>On start: an AppImage that is not in the launcher asks once (until dismissed).</summary>
     public void CheckDesktopEntry()
     {
-        DesktopEntryStatus = DesktopEntry.Check(AppIdentity.DesktopEntry, AppImagePath, DataHome);
-        if (DesktopEntryStatus == DesktopEntryStatus.Outdated && AppImagePath is { } appImage)
-        {
-            // Our own entry for this file, from an older version (e.g. the app id up to 0.8.2): bring it up to date
-            // quietly, or the launcher no longer matches the windows to it. If that fails, the menu still offers it.
-            try
-            {
-                DesktopEntry.Register(AppIdentity.DesktopEntry, appImage, DataHome, IconPng());
-                DesktopEntryStatus = DesktopEntry.Check(AppIdentity.DesktopEntry, appImage, DataHome);
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-            {
-            }
-            return;
-        }
-        if (!CanRegisterDesktopEntry || Settings.DesktopEntryDismissed) return;
-        var (message, label) = DesktopEntryStatus == DesktopEntryStatus.Missing
-            ? ("Add CheeseGit to your applications menu?", "Add")
-            : ("The applications menu starts a different CheeseGit file. Point it to this one?", "Update");
-        ShowInfo(message, label, () => { RegisterDesktopEntry(); return Task.CompletedTask; }, sticky: true, onDismissed: () =>
+        if (!MenuEntry.Check() || Settings.DesktopEntryDismissed) return;
+        ShowInfo(MenuEntry.Prompt, MenuEntry.ActionText, () => { MenuEntry.Register(); return Task.CompletedTask; }, sticky: true, onDismissed: () =>
         {
             Settings.DesktopEntryDismissed = true;
             _store.Save();
         });
-    }
-
-    private static byte[] IconPng()
-    {
-        using var icon = CheeseSolutions.Avalonia.AppIcon.Open(typeof(MainViewModel).Assembly.GetName().Name);
-        using var bytes = new MemoryStream();
-        icon.CopyTo(bytes);
-        return bytes.ToArray();
-    }
-
-    [RelayCommand]
-    private void RegisterDesktopEntry()
-    {
-        if (AppImagePath is not { } appImage) return;
-        try
-        {
-            DesktopEntry.Register(AppIdentity.DesktopEntry, appImage, DataHome, IconPng());
-            DesktopEntryStatus = DesktopEntry.Check(AppIdentity.DesktopEntry, appImage, DataHome);
-            ShowInfo("CheeseGit is in your applications menu.");
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            ShowError($"Could not add CheeseGit to the applications menu: {e.Message}");
-        }
     }
 
     // ── Askpass (docs/architecture.md, Askpass) ───────────────────────────────────────────
