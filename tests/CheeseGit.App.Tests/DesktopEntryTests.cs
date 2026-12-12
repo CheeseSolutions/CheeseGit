@@ -65,7 +65,7 @@ public sealed class DesktopEntryTests : IDisposable
         using var main = Main(new AppSettings { DesktopEntryDismissed = true });
         main.CheckDesktopEntry();
 
-        Assert.Equal(DesktopEntryStatus.Current, main.DesktopEntryStatus);
+        Assert.Equal(DesktopEntryStatus.Current, main.MenuEntry.Status);
         AppHarness.NoAlerts(main);
         var text = File.ReadAllText(Path.Combine(_dataHome, "applications", "cheesegit.desktop"));
         Assert.Contains("StartupWMClass=io.github.CheeseSolutions.CheeseGit\n", text);
@@ -100,12 +100,12 @@ public sealed class DesktopEntryTests : IDisposable
     {
         using var main = Main();
         main.CheckDesktopEntry();
-        Assert.True(main.CanRegisterDesktopEntry);
+        Assert.True(main.MenuEntry.CanRegister);
         var alert = Assert.Single(main.Alerts);
         Assert.Equal("Add", alert.ActionLabel);
         alert.RunActionCommand.Execute(null);
-        Assert.Equal(DesktopEntryStatus.Current, main.DesktopEntryStatus);
-        Assert.False(main.CanRegisterDesktopEntry);
+        Assert.Equal(DesktopEntryStatus.Current, main.MenuEntry.Status);
+        Assert.False(main.MenuEntry.CanRegister);
     }
 
     [AvaloniaFact]
@@ -121,7 +121,7 @@ public sealed class DesktopEntryTests : IDisposable
         {
             main.CheckDesktopEntry();
             AppHarness.NoAlerts(main);
-            Assert.True(main.CanRegisterDesktopEntry); // The options menu still offers it.
+            Assert.True(main.MenuEntry.CanRegister); // The options menu still offers it.
         }
     }
 

@@ -164,15 +164,21 @@ public sealed class SettingsStore
     public static string EarlierDirectory =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), CheeseApp.Name);
 
-    /// <summary>The old app's folder to migrate from; none when <c>CHEESEGIT_CONFIG_DIR</c> points elsewhere.</summary>
-    public static string? DefaultLegacyDirectory => ConfigOverride is null ? LegacyAppState.DefaultDirectory : null;
+    /// <summary>
+    /// <c>CHEESEGIT_CONFIG_DIR</c>, <c>CHEESEGIT_HOME</c> or <c>CHEESEHUB_HOME</c> points elsewhere (a test run): the
+    /// earlier folders are the user's real ones, so nothing is moved or carried over from them.
+    /// </summary>
+    private static bool Isolated => ConfigOverride is not null || AppPaths.IsRedirected(CheeseApp.Name);
+
+    /// <summary>The old app's folder to migrate from; none in an isolated run.</summary>
+    public static string? DefaultLegacyDirectory => Isolated ? null : LegacyAppState.DefaultDirectory;
 
     /// <summary>
     /// Moves <see cref="EarlierDirectory"/> to <see cref="DefaultDirectory"/> once, when the new folder does not exist yet
     /// (config-paths standard). Returns a line for the log, or null when there was nothing to do.
     /// </summary>
     public static string? MoveFromEarlierFolder() =>
-        ConfigOverride is null ? FolderMove.MoveOnce(EarlierDirectory, DefaultDirectory).Note : null;
+        Isolated ? null : FolderMove.MoveOnce(EarlierDirectory, DefaultDirectory).Note;
 
     public static SettingsStore Load(string directory, bool readOnly = false, string? legacyDirectory = null)
     {
