@@ -165,11 +165,11 @@ public sealed class SettingsStore
     private static string? ConfigOverride =>
         Environment.GetEnvironmentVariable("CHEESEGIT_CONFIG_DIR") is { Length: > 0 } dir ? dir : null;
 
-    public static string DefaultDirectory => ConfigOverride ?? AppPaths.For(AppIdentity.Name).Config;
+    public static string DefaultDirectory => ConfigOverride ?? AppPaths.For(CheeseApp.Name).Config;
 
     /// <summary>CheeseGit's folder up to 0.9: <c>%APPDATA%\CheeseGit</c>, <c>~/.config/CheeseGit</c>.</summary>
     public static string EarlierDirectory =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), AppIdentity.Name);
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), CheeseApp.Name);
 
     /// <summary>The old app's folder to migrate from; none when <c>CHEESEGIT_CONFIG_DIR</c> points elsewhere.</summary>
     public static string? DefaultLegacyDirectory => ConfigOverride is null ? LegacyAppState.DefaultDirectory : null;

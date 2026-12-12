@@ -1,4 +1,3 @@
-using System.Reflection;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
@@ -26,7 +25,7 @@ public partial class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            var version = AppVersion();
+            var version = CheeseApp.Version;
             // Snapshots never touch the network.
             var updates = (Program.SnapshotPath, Program.SnapshotDialog) switch
             {
@@ -47,7 +46,4 @@ public partial class App : Application
         }
         base.OnFrameworkInitializationCompleted();
     }
-
-    internal static string AppVersion() =>
-        typeof(App).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "dev build";
 }

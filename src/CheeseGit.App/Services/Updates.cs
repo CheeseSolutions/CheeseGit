@@ -5,9 +5,7 @@ namespace CheeseGit.App.Services;
 /// <summary>CheeseGit's updater settings (CheeseSolutions.Updater; docs/release.md).</summary>
 public static class AppUpdates
 {
-    public const string Repository = "CheeseSolutions/CheeseGit";
-
-    public static UpdaterOptions Options(string currentVersion) => new("CheeseGit", Repository, currentVersion);
+    public static UpdaterOptions Options(string currentVersion) => new(CheeseApp.Name, CheeseApp.Repository, currentVersion);
 
     /// <summary>Velopack in installed copies, the notice in distro builds (<c>-p:CheeseUpdater=false</c>), none otherwise.</summary>
     public static IUpdateService Create(string currentVersion, AppSettings settings) =>

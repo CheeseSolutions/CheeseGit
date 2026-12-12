@@ -78,10 +78,10 @@ internal static partial class Program
         // Must run first after that: Velopack's install, update and uninstall hooks start the app with special arguments and
         // exit here. The suite turns Velopack's apply on startup off (both channels share one download folder).
         CheeseUpdates.RunStartupHooks();
-        using var logs = AppLog.Create(AppIdentity.Name, AppPaths.For(AppIdentity.Name).Logs);
+        using var logs = AppLog.Create(CheeseApp.Name, AppPaths.For(CheeseApp.Name).Logs);
         Logs = logs;
         var log = logs.CreateLogger("CheeseGit");
-        var version = App.AppVersion();
+        var version = CheeseApp.Version;
         LogStarted(log, version, RuntimeInformation.OSDescription);
         // Before anything reads the settings: CheeseGit's folder up to 0.9 moves into the suite's once.
         if (SnapshotPath is null && SettingsStore.MoveFromEarlierFolder() is { } moved) LogSettingsMoved(log, moved);
@@ -107,8 +107,8 @@ internal static partial class Program
         // assembly name. The packages' desktop files are named after the app id, so the windows carry it too.
         // Snapshots capture the window's own visual tree; popups (flyouts, menus)
         // are separate windows unless they live in its overlay layer.
-        builder = builder.With(new X11PlatformOptions { WmClass = Services.AppIdentity.AppId, OverlayPopups = SnapshotPath is not null });
-        return NativeWayland ? builder.With(new WaylandPlatformOptions { AppId = Services.AppIdentity.AppId }).UseWaylandWithFallback() : builder;
+        builder = builder.With(new X11PlatformOptions { WmClass = CheeseApp.Id, OverlayPopups = SnapshotPath is not null });
+        return NativeWayland ? builder.With(new WaylandPlatformOptions { AppId = CheeseApp.Id }).UseWaylandWithFallback() : builder;
     }
 
     private static string? Env(string name) => Environment.GetEnvironmentVariable(name) is { Length: > 0 } v ? v : null;
