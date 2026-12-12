@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="src/CheeseGit.App/Assets/icon.png" width="128" alt="CheeseGit icon">
+  <img src="packaging/icon/icon.svg" width="128" alt="CheeseGit icon">
 
   # CheeseGit
 
