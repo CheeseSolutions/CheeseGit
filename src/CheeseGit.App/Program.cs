@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Avalonia;
+using CheeseSolutions.Avalonia.Desktop;
 using CheeseGit.App.Services;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -102,13 +103,10 @@ internal static partial class Program
     // Also used by the previewer.
     public static AppBuilder BuildAvaloniaApp()
     {
-        var builder = AppBuilder.Configure<App>().UsePlatformDetect().WithInterFont().LogToTrace();
-        // Launchers match windows to .desktop files by WM_CLASS (X11) and app id (Wayland), which default to the
-        // assembly name. The packages' desktop files are named after the app id, so the windows carry it too.
-        // Snapshots capture the window's own visual tree; popups (flyouts, menus)
-        // are separate windows unless they live in its overlay layer.
-        builder = builder.With(new X11PlatformOptions { WmClass = CheeseApp.Id, OverlayPopups = SnapshotPath is not null });
-        return NativeWayland ? builder.With(new WaylandPlatformOptions { AppId = CheeseApp.Id }).UseWaylandWithFallback() : builder;
+        // Launchers match windows to .desktop files by WM_CLASS (X11) and app id (Wayland): both become the app id.
+        // Snapshots capture the window's own visual tree, so popups (flyouts, menus) live in its overlay layer then.
+        return AppBuilder.Configure<App>().UsePlatformDetect().WithInterFont().LogToTrace()
+            .UseCheeseDesktop(CheeseApp.Id, NativeWayland, overlayPopups: SnapshotPath is not null);
     }
 
     private static string? Env(string name) => Environment.GetEnvironmentVariable(name) is { Length: > 0 } v ? v : null;

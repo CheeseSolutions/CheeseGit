@@ -45,8 +45,8 @@ public sealed class SettingsMigrationTests : IDisposable
         Assert.Equal(_root, s.LastParentFolder);
         Assert.Equal("High contrast", s.Theme);
         Assert.Equal("kdiff3", s.PreferredMergeTool);
-        Assert.Null(s.SkippedVersion);
-        Assert.Null(s.PendingChangelog);
+        Assert.Null(s.Updates.SkippedVersion);
+        Assert.Null(s.Updates.PendingNotes);
         Assert.True(File.Exists(Path.Combine(Config, "settings.json")));
     }
 
@@ -107,4 +107,34 @@ public sealed class SettingsMigrationTests : IDisposable
     }
 
     public void Dispose() => Directory.Delete(_root, recursive: true);
+
+    [Fact]
+    public void UpdateFieldsOfVersion010MoveIntoUpdatesOnce()
+    {
+        Directory.CreateDirectory(Config);
+        var path = Path.Combine(Config, "settings.json");
+        File.WriteAllText(path, """
+            {
+              "Theme": "Dark",
+              "NativeWayland": true,
+              "CheckForUpdates": false,
+              "NightlyBuilds": true,
+              "SkippedVersion": "0.11.0",
+              "PendingChangelog": "- Fixes",
+              "PendingChangelogVersion": "0.10.1"
+            }
+            """);
+
+        var s = SettingsStore.Load(Config).Settings;
+
+        Assert.Equal(("Dark", true), (s.Theme, s.NativeWayland));
+        Assert.Equal((false, true, "0.11.0", "- Fixes", "0.10.1"),
+            (s.Updates.CheckForUpdates, s.Updates.NightlyBuilds, s.Updates.SkippedVersion, s.Updates.PendingNotes, s.Updates.PendingNotesVersion));
+        var written = File.ReadAllText(path);
+        Assert.Contains("\"Updates\"", written, StringComparison.Ordinal);
+        Assert.DoesNotContain("PendingChangelog", written, StringComparison.Ordinal);
+
+        // Loaded again: nothing left to move, the values stay.
+        Assert.Equal("0.11.0", SettingsStore.Load(Config).Settings.Updates.SkippedVersion);
+    }
 }

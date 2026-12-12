@@ -155,8 +155,8 @@ public partial class MainWindow : Window, IPlatformServices
                 break;
             case "whats-new":
                 // As after an update: the notes the download kept, for the running version.
-                vm.Store.Settings.PendingChangelog = "## Highlights\n\n- **Updates** install from inside the app: *Restart now*, *When I quit* or *Skip*.\n- The Windows build ships as `Setup.exe` and a portable zip.\n\n### Fixes\n\n- File rows show the stage and unstage arrows.\n\nSee [the release page](https://github.com/CheeseSolutions/CheeseGit/releases) for details.";
-                vm.Store.Settings.PendingChangelogVersion = vm.AppVersion;
+                vm.Store.Settings.Updates.PendingNotes = "## Highlights\n\n- **Updates** install from inside the app: *Restart now*, *When I quit* or *Skip*.\n- The Windows build ships as `Setup.exe` and a portable zip.\n\n### Fixes\n\n- File rows show the stage and unstage arrows.\n\nSee [the release page](https://github.com/CheeseSolutions/CheeseGit/releases) for details.";
+                vm.Store.Settings.Updates.PendingNotesVersion = vm.AppVersion;
                 vm.Updater.ShowWhatsNewIfUpdated();
                 break;
             case "about": vm.ShowAboutCommand.Execute(null); break;

@@ -24,7 +24,7 @@ internal sealed class UpdaterHost(MainViewModel owner) : IUpdateHost
     /// </summary>
     public static UpdateBannerViewModel Create(MainViewModel owner, IUpdateService service)
     {
-        var flow = new UpdateFlow(service, new SettingsUpdateState(owner.Store), owner.AppVersion);
+        var flow = new UpdateFlow(service, owner.Store.Settings.Updates.Bind(() => owner.Store.Save()), owner.AppVersion);
         var updater = new UpdateBannerViewModel(AppUpdates.Options(owner.AppVersion), flow, new UpdaterHost(owner));
         WhatsNewDialogViewModel? dialog = null;
         updater.PropertyChanged += (_, e) =>

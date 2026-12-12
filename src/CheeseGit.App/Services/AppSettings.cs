@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using CheeseSolutions.Avalonia;
+using CheeseSolutions.Updater;
 
 namespace CheeseGit.App.Services;
 
@@ -70,19 +71,11 @@ public sealed class AppSettings
     /// </summary>
     public int LfsAutoDownloadMegabytes { get; set; } = 10;
 
-    /// <summary>Look for a new version when the app starts (installed copies only).</summary>
-    public bool CheckForUpdates { get; set; } = true;
-
-    /// <summary>The "Nightly builds" setting (CheeseSolutions.Updater): null follows the install.</summary>
-    public bool? NightlyBuilds { get; set; }
-
-    /// <summary>A version the user chose to skip: not offered on start again (a manual check still shows it).</summary>
-    public string? SkippedVersion { get; set; }
-
-    /// <summary>Release notes of the update being installed, shown once as "What's new" by that version.</summary>
-    public string? PendingChangelog { get; set; }
-
-    public string? PendingChangelogVersion { get; set; }
+    /// <summary>
+    /// The updater's state (CheeseSolutions.Updater): checks on start, the nightly setting, a skipped version and the
+    /// notes for What's new. Up to 0.10 these were top-level fields (<see cref="SettingsStore.Load"/> moves them).
+    /// </summary>
+    public UpdateSettings Updates { get; set; } = new();
 }
 
 [JsonSourceGenerationOptions(WriteIndented = true, UseStringEnumConverter = true)]
@@ -188,11 +181,19 @@ public sealed class SettingsStore
         {
             InMemory(migrated).SaveTo(path);
         }
-        var store = new SettingsStore(JsonSettingsStore.Load(path, SettingsJsonContext.Default.AppSettings, readOnly));
+        var store = new SettingsStore(JsonSettingsStore.Load(path, SettingsJsonContext.Default.AppSettings, readOnly, MoveUpdateFields));
         // Written at once, so a migration runs a single time even if the app closes before changing anything.
         if (store._store.IsNew) store.Save();
         return store;
     }
+
+    /// <summary>CheeseGit up to 0.10 kept the updater's fields at the top level, What's new under its own names.</summary>
+    internal static bool MoveUpdateFields(System.Text.Json.Nodes.JsonObject root) =>
+        UpdateSettings.MoveFromTopLevel(root, nameof(AppSettings.Updates), oldNames: new Dictionary<string, string>
+        {
+            [nameof(UpdateSettings.PendingNotes)] = "PendingChangelog",
+            [nameof(UpdateSettings.PendingNotesVersion)] = "PendingChangelogVersion",
+        });
 
     private void SaveTo(string path)
     {

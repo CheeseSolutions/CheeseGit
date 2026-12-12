@@ -12,37 +12,8 @@ namespace CheeseGit.App.Tests;
 /// </summary>
 public sealed class UpdaterTests
 {
-    private sealed class FakeUpdates(UpdateMode mode = UpdateMode.InApp) : IUpdateService
-    {
-        public UpdateMode Mode => mode;
-
-        public AvailableUpdate? Latest { get; set; } = new("1.2.0", "- New things", "https://example.invalid/1.2.0");
-
-        public Exception? CheckFails { get; set; }
-
-        public Exception? DownloadFails { get; set; }
-
-        public List<string> Calls { get; } = [];
-
-        public Task<AvailableUpdate?> CheckAsync(CancellationToken ct = default)
-        {
-            Calls.Add("check");
-            return CheckFails is { } e ? Task.FromException<AvailableUpdate?>(e) : Task.FromResult(Latest);
-        }
-
-        public Task DownloadAsync(AvailableUpdate update, Action<int> progress, CancellationToken ct = default)
-        {
-            Calls.Add("download " + update.Version);
-            if (DownloadFails is { } e) return Task.FromException(e);
-            progress(50);
-            progress(100);
-            return Task.CompletedTask;
-        }
-
-        public void ApplyAndRestart(AvailableUpdate update) => Calls.Add("restart " + update.Version);
-
-        public void ApplyOnExit(AvailableUpdate update) => Calls.Add("on-exit " + update.Version);
-    }
+    private static CannedUpdateService FakeUpdates(UpdateMode mode = UpdateMode.InApp) =>
+        new(mode, new AvailableUpdate("1.2.0", "- New things", "https://example.invalid/1.2.0"));
 
     private static MainViewModel CreateMain(IUpdateService updates, AppSettings? settings = null) =>
         new(SettingsStore.InMemory(settings), ((App)Application.Current!).Themes, new GitRunner(), "1.1.0", updates);
@@ -50,7 +21,7 @@ public sealed class UpdaterTests
     [AvaloniaFact]
     public async Task StartupCheckOffersANewerVersion()
     {
-        var fake = new FakeUpdates();
+        var fake = FakeUpdates();
         using var main = CreateMain(fake);
         await main.Updater.CheckOnStartAsync();
         Assert.True(main.Updater.ShowBanner);
@@ -61,15 +32,15 @@ public sealed class UpdaterTests
     [AvaloniaFact]
     public async Task StartupCheckRespectsTheSettingAndTheSkippedVersion()
     {
-        var off = new FakeUpdates();
-        using (var main = CreateMain(off, new AppSettings { CheckForUpdates = false }))
+        var off = FakeUpdates();
+        using (var main = CreateMain(off, new AppSettings { Updates = new() { CheckForUpdates = false } }))
         {
             await main.Updater.CheckOnStartAsync();
             Assert.Empty(off.Calls);
         }
 
-        var skipped = new FakeUpdates();
-        using (var main = CreateMain(skipped, new AppSettings { SkippedVersion = "1.2.0" }))
+        var skipped = FakeUpdates();
+        using (var main = CreateMain(skipped, new AppSettings { Updates = new() { SkippedVersion = "1.2.0" } }))
         {
             await main.Updater.CheckOnStartAsync();
             Assert.False(main.Updater.ShowBanner);
@@ -82,7 +53,7 @@ public sealed class UpdaterTests
     [AvaloniaFact]
     public async Task StartupFailureIsSilentButAManualOneIsReported()
     {
-        var fake = new FakeUpdates { CheckFails = new HttpRequestException("offline") };
+        var fake = With(FakeUpdates(), u => u.CheckFails = new HttpRequestException("offline"));
         using var main = CreateMain(fake);
         await main.Updater.CheckOnStartAsync();
         AppHarness.NoAlerts(main);
@@ -95,7 +66,7 @@ public sealed class UpdaterTests
     [AvaloniaFact]
     public async Task ManualCheckSaysUpToDate()
     {
-        using var main = CreateMain(new FakeUpdates { Latest = null });
+        using var main = CreateMain(With(FakeUpdates(), u => u.Latest = null));
         await main.Updater.CheckNowCommand.ExecuteAsync();
         Assert.False(main.Updater.ShowBanner);
         Assert.Equal("CheeseGit 1.1.0 is up to date.", Assert.Single(main.Alerts).Message);
@@ -104,19 +75,19 @@ public sealed class UpdaterTests
     [AvaloniaFact]
     public async Task UpdateNowDownloadsKeepsTheNotesAndRestarts()
     {
-        var fake = new FakeUpdates();
+        var fake = FakeUpdates();
         using var main = CreateMain(fake);
         await main.Updater.CheckNowCommand.ExecuteAsync();
         await main.Updater.RestartNowCommand.ExecuteAsync();
         Assert.Equal(["check", "download 1.2.0", "restart 1.2.0"], fake.Calls);
-        Assert.Equal("1.2.0", main.Settings.PendingChangelogVersion);
-        Assert.Equal("- New things", main.Settings.PendingChangelog);
+        Assert.Equal("1.2.0", main.Settings.Updates.PendingNotesVersion);
+        Assert.Equal("- New things", main.Settings.Updates.PendingNotes);
     }
 
     [AvaloniaFact]
     public async Task OnExitHandsTheUpdateToVelopackAndHidesTheBanner()
     {
-        var fake = new FakeUpdates();
+        var fake = FakeUpdates();
         using var main = CreateMain(fake);
         await main.Updater.CheckNowCommand.ExecuteAsync();
         await main.Updater.WhenIQuitCommand.ExecuteAsync();
@@ -132,7 +103,7 @@ public sealed class UpdaterTests
     [AvaloniaFact]
     public async Task AFailedDownloadKeepsTheBannerAndReports()
     {
-        var fake = new FakeUpdates { DownloadFails = new IOException("disk full") };
+        var fake = With(FakeUpdates(), u => u.DownloadFails = new IOException("disk full"));
         using var main = CreateMain(fake);
         await main.Updater.CheckNowCommand.ExecuteAsync();
         await main.Updater.RestartNowCommand.ExecuteAsync();
@@ -140,28 +111,28 @@ public sealed class UpdaterTests
         Assert.True(main.Updater.ShowBanner);
         Assert.False(main.Updater.IsDownloading);
         Assert.Contains("disk full", Assert.Single(main.Alerts).Message);
-        Assert.Null(main.Settings.PendingChangelogVersion);
+        Assert.Null(main.Settings.Updates.PendingNotesVersion);
     }
 
     [AvaloniaFact]
     public async Task SkipRemembersTheVersionAndDismissDoesNot()
     {
-        using var main = CreateMain(new FakeUpdates());
+        using var main = CreateMain(FakeUpdates());
         await main.Updater.CheckNowCommand.ExecuteAsync();
         main.Updater.DismissCommand.Execute(null);
         Assert.False(main.Updater.ShowBanner);
-        Assert.Null(main.Settings.SkippedVersion);
+        Assert.Null(main.Settings.Updates.SkippedVersion);
 
         await main.Updater.CheckNowCommand.ExecuteAsync();
         main.Updater.SkipCommand.Execute(null);
         Assert.False(main.Updater.ShowBanner);
-        Assert.Equal("1.2.0", main.Settings.SkippedVersion);
+        Assert.Equal("1.2.0", main.Settings.Updates.SkippedVersion);
     }
 
     [AvaloniaFact]
     public async Task NoticeOnlyBuildsNeverDownload()
     {
-        var fake = new FakeUpdates(UpdateMode.NoticeOnly);
+        var fake = FakeUpdates(UpdateMode.NoticeOnly);
         using var main = CreateMain(fake);
         await main.Updater.CheckOnStartAsync();
         Assert.True(main.Updater.IsNoticeOnly);
@@ -173,7 +144,7 @@ public sealed class UpdaterTests
     [AvaloniaFact]
     public async Task UninstalledCopiesNeverCheck()
     {
-        var fake = new FakeUpdates(UpdateMode.None);
+        var fake = FakeUpdates(UpdateMode.None);
         using var main = CreateMain(fake);
         await main.Updater.CheckOnStartAsync();
         Assert.False(main.Updater.CanCheck);
@@ -184,28 +155,28 @@ public sealed class UpdaterTests
     [AvaloniaFact]
     public void WhatsNewShowsOnceForTheInstalledVersion()
     {
-        using var main = CreateMain(new FakeUpdates(), new AppSettings { PendingChangelog = "- Fixes", PendingChangelogVersion = "1.1.0" });
+        using var main = CreateMain(FakeUpdates(), new AppSettings { Updates = new() { PendingNotes = "- Fixes", PendingNotesVersion = "1.1.0" } });
         main.Updater.ShowWhatsNewIfUpdated();
         var dialog = Assert.IsType<WhatsNewDialogViewModel>(main.Dialog);
         Assert.Equal("What's new in 1.1.0", dialog.Updater.WhatsNewTitle);
         Assert.Equal("- Fixes", dialog.Updater.WhatsNew);
-        Assert.Null(main.Settings.PendingChangelogVersion);
+        Assert.Null(main.Settings.Updates.PendingNotesVersion);
     }
 
     [AvaloniaFact]
     public void WhatsNewWaitsForAnUpdateOnExitAndDropsStaleNotes()
     {
-        using (var main = CreateMain(new FakeUpdates(), new AppSettings { PendingChangelog = "- Later", PendingChangelogVersion = "1.2.0" }))
+        using (var main = CreateMain(FakeUpdates(), new AppSettings { Updates = new() { PendingNotes = "- Later", PendingNotesVersion = "1.2.0" } }))
         {
             main.Updater.ShowWhatsNewIfUpdated();
             Assert.Null(main.Dialog);
-            Assert.Equal("1.2.0", main.Settings.PendingChangelogVersion);
+            Assert.Equal("1.2.0", main.Settings.Updates.PendingNotesVersion);
         }
-        using (var main = CreateMain(new FakeUpdates(), new AppSettings { PendingChangelog = "- Old", PendingChangelogVersion = "1.0.0" }))
+        using (var main = CreateMain(FakeUpdates(), new AppSettings { Updates = new() { PendingNotes = "- Old", PendingNotesVersion = "1.0.0" } }))
         {
             main.Updater.ShowWhatsNewIfUpdated();
             Assert.Null(main.Dialog);
-            Assert.Null(main.Settings.PendingChangelogVersion);
+            Assert.Null(main.Settings.Updates.PendingNotesVersion);
         }
     }
 
@@ -235,15 +206,21 @@ public sealed class UpdaterTests
     [AvaloniaFact]
     public void Got_it_or_closing_the_dialog_ends_whats_new()
     {
-        using var main = CreateMain(new FakeUpdates(), new AppSettings { PendingChangelog = "- Fixes", PendingChangelogVersion = "1.1.0" });
+        using var main = CreateMain(FakeUpdates(), new AppSettings { Updates = new() { PendingNotes = "- Fixes", PendingNotesVersion = "1.1.0" } });
         main.Updater.ShowWhatsNewIfUpdated();
         main.Updater.CloseWhatsNewCommand.Execute(null); // "Got it"
         Assert.Null(main.Dialog);
 
-        using var again = CreateMain(new FakeUpdates(), new AppSettings { PendingChangelog = "- Fixes", PendingChangelogVersion = "1.1.0" });
+        using var again = CreateMain(FakeUpdates(), new AppSettings { Updates = new() { PendingNotes = "- Fixes", PendingNotesVersion = "1.1.0" } });
         again.Updater.ShowWhatsNewIfUpdated();
         Assert.IsType<WhatsNewDialogViewModel>(again.Dialog).Cancel(); // Esc, the backdrop
         Assert.False(again.Updater.WhatsNewOpen);
         Assert.Null(again.Dialog);
+    }
+
+    private static CannedUpdateService With(CannedUpdateService service, Action<CannedUpdateService> change)
+    {
+        change(service);
+        return service;
     }
 }
