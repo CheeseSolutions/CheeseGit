@@ -32,8 +32,8 @@ public partial class App : Application
                 (null, _) => Services.AppUpdates.Create(version, Program.Store.Settings),
                 // A local update source makes the real updater testable without a window (docs/release.md).
                 (_, "update-on-exit") when Services.AppUpdates.Options(version).SourceOverride is not null => Services.AppUpdates.Create(version, Program.Store.Settings),
-                (_, "update") => new Services.SnapshotUpdateService(CheeseSolutions.Updater.UpdateMode.InApp),
-                (_, "update-notice") => new Services.SnapshotUpdateService(CheeseSolutions.Updater.UpdateMode.NoticeOnly),
+                (_, "update") => Services.AppUpdates.Snapshot(CheeseSolutions.Updater.UpdateMode.InApp),
+                (_, "update-notice") => Services.AppUpdates.Snapshot(CheeseSolutions.Updater.UpdateMode.NoticeOnly),
                 _ => new CheeseSolutions.Updater.NoUpdateService(),
             };
             var vm = new MainViewModel(Program.Store, Themes, new GitRunner(), version, updates);

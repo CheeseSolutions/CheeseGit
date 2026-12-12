@@ -9,10 +9,10 @@
     <PackageReference Include="Avalonia.Desktop" />
     <PackageReference Include="Avalonia.Themes.Fluent" />
     <PackageReference Include="Avalonia.Fonts.Inter" />
-    <PackageReference Include="Avalonia.Wayland" />
     <PackageReference Include="CommunityToolkit.Mvvm" />
     <PackageReference Include="TextMateSharp.Grammars" />
     <PackageReference Include="CheeseSolutions.Avalonia" />
+    <PackageReference Include="CheeseSolutions.Avalonia.Desktop" />
     <PackageReference Include="CheeseSolutions.Platform" />
     <PackageReference Include="CheeseSolutions.Updater.Velopack" />
   </ItemGroup>
