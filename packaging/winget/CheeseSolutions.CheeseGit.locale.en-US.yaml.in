@@ -8,13 +8,10 @@ PackageName: CheeseGit
 PackageUrl: https://github.com/CheeseSolutions/CheeseGit
 License: GPL-3.0-or-later
 LicenseUrl: https://github.com/CheeseSolutions/CheeseGit/blob/main/LICENSE
-ShortDescription: A git client for every desktop
-Description: CheeseGit is a free git client that stays fast on large repositories. Stage files or single lines, browse the history graph, manage branches and remotes, merge, revert, cherry-pick and stash, and resolve conflicts.
+ShortDescription: '@SUMMARY@'
+Description: '@DESCRIPTION@'
 Moniker: cheesegit
-Tags:
-  - git
-  - version-control
-  - gui
+Tags: @TAGS@
 ReleaseNotesUrl: https://github.com/CheeseSolutions/CheeseGit/releases/tag/v@VERSION@
 ManifestType: defaultLocale
 ManifestVersion: 1.28.0

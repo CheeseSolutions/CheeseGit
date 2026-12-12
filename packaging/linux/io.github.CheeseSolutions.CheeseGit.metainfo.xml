@@ -42,6 +42,13 @@
     <category>Development</category>
     <category>RevisionControl</category>
   </categories>
+  <keywords>
+    <keyword>git</keyword>
+    <keyword>version control</keyword>
+    <keyword>commit</keyword>
+    <keyword>branch</keyword>
+    <keyword>gui</keyword>
+  </keywords>
   <releases>
     <!-- @RELEASES@ -->
   </releases>
