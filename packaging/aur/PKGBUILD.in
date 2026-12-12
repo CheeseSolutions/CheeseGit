@@ -4,7 +4,7 @@
 pkgname=cheesegit-bin
 pkgver=@VERSION@
 pkgrel=1
-pkgdesc='A git client for every desktop'
+pkgdesc='@SUMMARY@'
 arch=('x86_64' 'aarch64')
 url='https://github.com/CheeseSolutions/CheeseGit'
 license=('GPL-3.0-or-later')

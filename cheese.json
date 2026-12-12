@@ -1,8 +1,7 @@
 {
   "app": {
     "project": "src/CheeseGit.App",
-    "id": "io.github.CheeseSolutions.CheeseGit",
-    "categories": "Development"
+    "id": "io.github.CheeseSolutions.CheeseGit"
   },
   "sizeBudgetMB": { "linux-x64": 64, "win-x64": 66, "osx-arm64": 64 },
   "distroProperties": { "CheeseUpdater": "false" },

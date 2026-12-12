@@ -8,10 +8,10 @@ version: ${VERSION}
 section: devel
 priority: optional
 maintainer: Peter Lenkefi <lenkefi.peti@gmail.com>
-description: |
-  A git client for every desktop.
-  Staging (down to single lines), diffs, a history graph, branches, remotes,
-  merge, revert, cherry-pick, stash and conflict resolution.
+# The summary and description come from the metainfo (cheese package fills them).
+description: '@SUMMARY@
+
+  @DESCRIPTION@'
 vendor: Peter Lenkefi
 homepage: https://github.com/CheeseSolutions/CheeseGit
 license: GPL-3.0-or-later

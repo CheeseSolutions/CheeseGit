@@ -2,7 +2,7 @@ using CheeseSolutions.Platform;
 
 namespace CheeseGit.App.Services;
 
-/// <summary>CheeseGit's launcher entry for the suite's Platform helpers; the name and app id are the SDK's <see cref="CheeseApp"/>.</summary>
+/// <summary>CheeseGit's launcher entry for the suite's Platform helpers; its text is the SDK's <see cref="CheeseApp"/> (the metainfo's).</summary>
 public static class AppIdentity
 {
     /// <summary>
@@ -13,10 +13,10 @@ public static class AppIdentity
         CheeseApp.Id,
         "cheesegit.desktop",
         CheeseApp.Name,
-        "Git client",
-        "A git client for every desktop",
-        "Development;RevisionControl;",
-        "git;version control;commit;branch;")
+        CheeseApp.GenericName,
+        CheeseApp.Summary,
+        CheeseApp.Categories,
+        CheeseApp.Keywords)
     {
         FormerAppIds = ["io.github.LPeter1997.CheeseGit"],
     };
