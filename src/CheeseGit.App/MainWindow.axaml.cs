@@ -162,9 +162,13 @@ public partial class MainWindow : Window, IPlatformServices
             case "about": vm.ShowAboutCommand.Execute(null); break;
             case "report": await vm.ReportProblemCommand.ExecuteAsync(null); break;
             case "create": vm.ShowCreateRepositoryCommand.Execute(null); break;
-            case "clone":
+            case "clone" or "clone-progress":
                 vm.ShowCloneRepositoryCommand.Execute(null);
-                if (Program.SnapshotSearch is { } url && vm.Dialog is CloneRepositoryDialogViewModel clone) clone.Url = url;
+                if (vm.Dialog is CloneRepositoryDialogViewModel clone)
+                {
+                    if (Program.SnapshotSearch is { } url) clone.Url = url;
+                    if (Program.SnapshotDialog == "clone-progress") clone.ShowSampleProgress();
+                }
                 break;
             case "branches":
                 await WaitAsync(() => vm.SelectedTab?.History.Branches.Count > 0 || this.GetVisualDescendants().OfType<Views.RepoView>().Any());

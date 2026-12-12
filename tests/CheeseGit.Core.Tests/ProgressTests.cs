@@ -1,8 +1,9 @@
 using CheeseGit.Core.Git;
+using CheeseGit.Core.Repository;
 
 namespace CheeseGit.Core.Tests;
 
-/// <summary>git's progress meter (<c>--progress</c>) for fetch, push and pull: parsing and delivery.</summary>
+/// <summary>git's progress meter (<c>--progress</c>) for fetch, push, pull and clone: parsing and delivery.</summary>
 public class ProgressTests
 {
     /// <summary>Collects reports in order, on the reporting thread (<see cref="Progress{T}"/> would reorder them).</summary>
@@ -137,6 +138,42 @@ public class ProgressTests
         other.Raw("merge-base", "--is-ancestor", clone.Head(), "HEAD");
         Assert.Equal(branch, other.CurrentBranch());
         Assert.Contains(pulled.Reports, p => p.Phase == "Receiving objects" && p.Percent == 100 && !p.Remote);
+    }
+
+    [Fact]
+    public async Task Clone_reports_the_objects_it_receives()
+    {
+        var (origin, clone) = RemoteWithObjects();
+        using var _ = origin;
+        using var __ = clone;
+        clone.Raw("push", "-q", "-u", "origin", "HEAD");
+        using var parent = TempRepo.EmptyDirectory();
+        var recorder = new Recorder();
+        // A file:// URL goes through the transport, as a network clone does; a plain path hardlinks the objects.
+        using var git = await GitRepository.CloneAsync(new Uri(origin.Path).AbsoluteUri, parent.Path, clone.Git, recorder, TestContext.Current.CancellationToken);
+
+        Assert.Contains(recorder.Reports, p => p.Phase == "Receiving objects" && p.Percent == 100 && !p.Remote);
+        Assert.True(File.Exists(Path.Combine(git.Root, "f0.bin")));
+    }
+
+    [Fact]
+    public async Task Without_a_receiver_clone_stays_quiet()
+    {
+        var (origin, clone) = RemoteWithObjects(3);
+        using var _ = origin;
+        using var __ = clone;
+        clone.Raw("push", "-q", "-u", "origin", "HEAD");
+        using var parent = TempRepo.EmptyDirectory();
+        var logged = new List<GitInvocation>();
+        clone.Git.Invoked += i =>
+        {
+            lock (logged) logged.Add(i);
+        };
+        using var git = await GitRepository.CloneAsync(new Uri(origin.Path).AbsoluteUri, parent.Path, clone.Git, ct: TestContext.Current.CancellationToken);
+        GitInvocation run;
+        lock (logged) run = logged.Single(i => i.Args.Contains("clone"));
+        Assert.Contains("-q", run.Args);
+        Assert.DoesNotContain("--progress", run.Args);
     }
 
     [Fact]

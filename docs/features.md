@@ -6,6 +6,9 @@ How each part of the app behaves, and why where it is not obvious. Tests named h
 
 - Open, init and clone; one tab per repository, kept across restarts with the window's size and position. A saved
   position on no screen (an unplugged monitor) is dropped; Wayland reports no positions, so only the size is kept.
+- Cloning shows git's progress meter in the dialog: the phase and its count ("Receiving objects 45% (184,233 of
+  409,407)"), the size and speed while receiving, and a bar that fills for phases with a known total. Cancel stops git
+  and deletes the partial clone.
 - Opening a folder inside a repository opens the repository's root; opening another folder of an open repository
   selects its tab.
 - Tabs reorder by dragging (the dragged tab follows the pointer, the others slide aside) and shrink evenly when many

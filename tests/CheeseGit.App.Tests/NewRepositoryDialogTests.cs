@@ -45,4 +45,18 @@ public class NewRepositoryDialogTests
         Assert.Contains(nameof(dialog.PathError), changed);
         Assert.NotNull(dialog.PathError);
     }
+
+    [Fact]
+    public void A_clone_shows_the_phase_its_count_and_the_transfer_speed()
+    {
+        var dialog = new CloneRepositoryDialogViewModel(null);
+        Assert.Equal("Cloning repository…", dialog.ProgressText);
+        Assert.False(dialog.HasProgressValue);
+
+        dialog.ShowSampleProgress();
+        Assert.StartsWith("Receiving objects 45% (", dialog.ProgressText, StringComparison.Ordinal);
+        Assert.Equal("96.41 MiB | 4.62 MiB/s", dialog.ProgressDetail);
+        Assert.True(dialog.HasProgressValue);
+        Assert.Equal(45, dialog.ProgressValue);
+    }
 }

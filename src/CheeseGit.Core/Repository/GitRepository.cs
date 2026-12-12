@@ -82,7 +82,12 @@ public sealed partial class GitRepository : IDisposable
     /// Clones <paramref name="url"/> into a new folder under <paramref name="parentFolder"/>
     /// named after the repository (as git would name it), and opens it.
     /// </summary>
-    public static async Task<GitRepository> CloneAsync(string url, string parentFolder, GitRunner? git = null, CancellationToken ct = default)
+    /// <param name="progress">
+    /// Gets git's progress meter, line by line, on a background thread: the server's phases,
+    /// "Receiving objects", "Resolving deltas" and the checkout's "Updating files". A large clone
+    /// takes minutes (issue #43: 168 s, all of it in git), and without a meter it looks hung.
+    /// </param>
+    public static async Task<GitRepository> CloneAsync(string url, string parentFolder, GitRunner? git = null, IProgress<GitProgress>? progress = null, CancellationToken ct = default)
     {
         git ??= new GitRunner();
         var target = Path.Combine(parentFolder, DirectoryNameForUrl(url));
@@ -90,7 +95,10 @@ public sealed partial class GitRepository : IDisposable
         {
             throw new GitOperationException(GitErrorCode.InvalidName, $"'{target}' already exists and is not empty.");
         }
-        await git.RunCheckedAsync("Clone repository", parentFolder, ["clone", "-q", "--end-of-options", url, target], GitAccess.Write, ct: ct);
+        // -q would also silence the checkout's meter, which --progress does not bring back.
+        string[] verbosity = progress is null ? ["-q"] : ["--progress"];
+        await git.RunCheckedAsync("Clone repository", parentFolder, ["clone", .. verbosity, "--end-of-options", url, target], GitAccess.Write,
+            stderrLine: progress is null ? null : line => progress.Report(GitProgress.Parse(line)), ct: ct);
         return await OpenAsync(target, git, ct);
     }
 

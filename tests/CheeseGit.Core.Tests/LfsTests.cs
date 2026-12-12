@@ -352,7 +352,7 @@ public class LfsTests
             runner.Environment[$"GIT_CONFIG_VALUE_{i}"] = filter[i][1];
         }
 
-        using var clone = await GitRepository.CloneAsync(origin.Path, parent.Path, runner, TestContext.Current.CancellationToken);
+        using var clone = await GitRepository.CloneAsync(origin.Path, parent.Path, runner, ct: TestContext.Current.CancellationToken);
         Assert.Equal(V1, File.ReadAllBytes(Path.Combine(clone.Root, "art.bin")));
         Assert.True((await clone.StatusAsync(TestContext.Current.CancellationToken)).Entries.Count == 0);
     }
