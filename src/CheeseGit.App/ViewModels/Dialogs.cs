@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using CheeseGit.App.Services;
@@ -538,7 +539,45 @@ public sealed partial class CloneRepositoryDialogViewModel(string? parentFolder)
     [ObservableProperty]
     public partial string Url { get; set; } = "";
 
+    /// <summary>git's latest meter line while cloning; null before the first one.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ProgressText), nameof(ProgressDetail), nameof(ProgressValue), nameof(HasProgressValue))]
+    public partial GitProgress? Progress { get; private set; }
+
+    public string ProgressText => Progress switch
+    {
+        { Percent: { } percent, Done: { } done, Total: { } total } p =>
+            $"{p.Phase} {percent}% ({done.ToString("N0", CultureInfo.CurrentCulture)} of {total.ToString("N0", CultureInfo.CurrentCulture)})",
+        { Done: { } done } p => $"{p.Phase} {done.ToString("N0", CultureInfo.CurrentCulture)}",
+        _ => "Cloning repository…",
+    };
+
+    /// <summary>The size and speed git reports while receiving ("1.20 MiB | 600.00 KiB/s"), or empty.</summary>
+    public string ProgressDetail
+    {
+        get
+        {
+            if (Progress?.Line is not { } line || !line.Contains('|', StringComparison.Ordinal)) return "";
+            var start = line.IndexOf("), ", StringComparison.Ordinal);
+            if (start < 0) return "";
+            var detail = line[(start + 3)..];
+            return detail.EndsWith(", done.", StringComparison.Ordinal) ? detail[..^7] : detail;
+        }
+    }
+
+    public double ProgressValue => Progress?.Percent ?? 0;
+
+    /// <summary>The bar fills for phases with a known total and runs indeterminate for the rest.</summary>
+    public bool HasProgressValue => Progress?.Percent is not null;
+
     protected override string FolderName => Url.Trim().Length == 0 ? "" : GitRepository.DirectoryNameForUrl(Url.Trim());
+
+    /// <summary>Snapshot mode (<c>CHEESEGIT_SNAPSHOT_DIALOG=clone-progress</c>): a clone halfway through receiving.</summary>
+    internal void ShowSampleProgress()
+    {
+        Busy = true;
+        Progress = GitProgress.Parse("Receiving objects:  45% (184233/409407), 96.41 MiB | 4.62 MiB/s");
+    }
 
     partial void OnUrlChanged(string value)
     {
@@ -562,9 +601,16 @@ public sealed partial class CloneRepositoryDialogViewModel(string? parentFolder)
         CanClose = true; // Cancel stays available: it stops the clone.
         using var cts = _cancel = new CancellationTokenSource();
         using var scope = GitRunner.BeginOperation("Clone repository");
+        Progress = null;
+        // Progress<T> posts to the UI thread. Lines that are not meters ("Cloning into …") would
+        // replace a meter with nothing to show, and a cancelled clone's late lines are dropped.
+        var progress = new Progress<GitProgress>(p =>
+        {
+            if (_cancel == cts && p.Done is not null) Progress = p;
+        });
         try
         {
-            using var repo = await Task.Run(() => GitRepository.CloneAsync(Url.Trim(), Path.GetDirectoryName(target)!, git, cts.Token));
+            using var repo = await Task.Run(() => GitRepository.CloneAsync(Url.Trim(), Path.GetDirectoryName(target)!, git, progress, cts.Token));
             return repo.Root;
         }
         catch (OperationCanceledException)
@@ -581,6 +627,7 @@ public sealed partial class CloneRepositoryDialogViewModel(string? parentFolder)
         finally
         {
             _cancel = null;
+            Progress = null;
         }
     }
 

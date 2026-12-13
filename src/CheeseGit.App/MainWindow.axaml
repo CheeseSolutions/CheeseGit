@@ -412,9 +412,15 @@
               <Run Text="Repository will be cloned to " /><Run Text="{Binding TargetPath}" Foreground="{DynamicResource Text}" />
             </TextBlock>
           </Panel>
-          <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding Busy}" Margin="0,0,0,8">
-            <ProgressBar IsIndeterminate="True" Width="120" Foreground="{DynamicResource Accent}" />
-            <TextBlock Classes="muted small" Text="Cloning repository…" />
+          <!-- git's progress meter: the phase and its count, the size and speed while receiving -->
+          <StackPanel Spacing="6" IsVisible="{Binding Busy}" Margin="0,0,0,8">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Classes="small" Text="{Binding ProgressText}" TextTrimming="CharacterEllipsis" />
+              <TextBlock Grid.Column="1" Classes="muted small" Text="{Binding ProgressDetail}" Margin="12,0,0,0" />
+            </Grid>
+            <ProgressBar Height="4" MinHeight="4" MinWidth="0" Minimum="0" Maximum="100" CornerRadius="2"
+                         Value="{Binding ProgressValue}" IsIndeterminate="{Binding !HasProgressValue}"
+                         Foreground="{DynamicResource Accent}" Background="{DynamicResource Border}" />
           </StackPanel>
           <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
             <Button Classes="outline" Content="Cancel" Command="{Binding CancelCommand}" Padding="14,5" />
