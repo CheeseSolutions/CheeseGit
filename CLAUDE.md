@@ -1,5 +1,7 @@
 # CheeseGit
 
+@.claude/suite.md
+
 A free, cross-platform (Windows, macOS, Linux X11/Wayland) git GUI client: .NET 11 + Avalonia 12 + Native AOT, as a
 single process. It replaces the original Tauri + React app, which broke down on real repositories. That app is gone
 from the tree; its last state is commit `5764ed0` (`git show 5764ed0:src-tauri/tests/git_provider.rs` and the like) if
@@ -7,8 +9,8 @@ its behaviour or look needs checking. Its last release was 0.6.2.
 The Phase 0 `spikes/` were removed too (last state: commit `20067c1`), and the rewrite plan and per-phase results were
 folded into the current docs (last state: `docs/` at commit `19e73a8`).
 
-This app follows the CheeseHub standards (https://github.com/CheeseSolutions/CheeseHub, `docs/standards/`); the
-`cheesehub` Claude Code plugin is enabled in `.claude/settings.json` and brings the suite's skills.
+The suite's rules for working here (git and GitHub, the checks before pushing, CI, releases) are in
+`.claude/suite.md`, imported above.
 
 Read these first. They hold the design, the reasons behind it and the measurements:
 - `docs/architecture.md`: projects, the git engine rules and why, state and refresh, graph, diff view, askpass, UI.
@@ -147,11 +149,3 @@ The CheeseSolutions conventions (CheeseHub `docs/standards/coding.md`); `.editor
 there, not here. In short: nullable enabled, file-scoped namespaces, no `this.` qualification, `_camelCase` private
 fields, Allman braces, records for data, spans and bytes on hot paths. `dotnet format` applies the rules. Comments
 explain *why* (the measurement or failure behind a choice), not what.
-
-`dotnet tool restore` then `dotnet cheese doctor` checks the repo against the CheeseHub standards (CI runs it with `--strict`: any warning fails the build). An
-accepted deviation goes in `cheese.json` with its reason; `.gitattributes` and the community files come from the hub too.
-
-## Git workflow
-
-Work on a branch from `main`: one change per branch and pull request (squash-merged; `main` is protected). Commit
-locally after each verified step. **Never push.**
