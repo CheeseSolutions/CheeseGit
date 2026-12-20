@@ -44,7 +44,7 @@ This app is part of the CheeseSolutions suite. The suite's standards, decisions 
 
 ## What lives in the hub
 - Managed files (`.editorconfig`, `.gitattributes`, `.claude/`, `.github/workflows/dco.yml`, `nightly.yml`,
-  `changelog-label.yml`, the community files) come from CheeseHub's `templates/`: `cheese sync` writes them and
+  `nightly-watch.yml`, `changelog-label.yml`, the community files) come from CheeseHub's `templates/`: `cheese sync` writes them and
   `cheese doctor` checks them. Change them in the hub, not here.
 - Suite-wide decisions are recorded in the hub (`work/decisions.md`, ADRs in `docs/adr/`). Do not rely on personal or
   agent memory for anything about the suite: if it matters across machines or people, write it in a repo.
