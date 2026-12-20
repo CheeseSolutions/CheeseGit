@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   watch:
-    uses: CheeseSolutions/CheeseHub/.github/workflows/publish-watch.yml@v0.29.0
+    uses: CheeseSolutions/CheeseHub/.github/workflows/publish-watch.yml@v0.30.0
     with:
       retry-after: "30"
       label: nightly-failure
