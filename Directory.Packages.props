@@ -3,6 +3,6 @@
        comes from CheeseSolutions.Sdk; only CheeseGit's own packages are listed here. -->
   <Import Project="CheeseSolutions.Packages.props" Sdk="CheeseSolutions.Sdk" />
   <ItemGroup>
-    <PackageVersion Include="TextMateSharp.Grammars" Version="2.0.4" />
+    <PackageVersion Include="TextMateSharp.Grammars" Version="2.0.5" />
   </ItemGroup>
 </Project>
