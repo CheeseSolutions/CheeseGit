@@ -69,7 +69,7 @@
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" Margin="12,0,0,0">
               <Button Classes="flat" Content="Not now" Padding="10,3" FontSize="12" Command="{Binding DismissLfsBannerCommand}" />
               <Button Classes="flat" Content="Check again" Padding="10,3" FontSize="12" Command="{Binding CheckLfsAgainCommand}" IsVisible="{Binding LfsNotInstalled}" />
-              <Button Classes="primary" Content="Get Git LFS" Padding="10,3" FontSize="12" Command="{Binding GetLfsCommand}" IsVisible="{Binding LfsNotInstalled}"
+              <Button Classes="primary" Content="Get Git LFS" Padding="10,3" FontSize="12" Command="{Binding GetLfsCommand}" IsVisible="{Binding LfsCanGet}"
                       ToolTip.Tip="Opens git-lfs.com. Install it, then choose Check again" />
               <Button Name="SetUpLfsButton" Classes="primary" Content="Set up Git LFS" Padding="10,3" FontSize="12" Command="{Binding SetUpLfsCommand}" IsVisible="{Binding LfsCanSetUp}"
                       ToolTip.Tip="Runs git lfs install (and git lfs pull to fetch the large files), or installs the missing hooks" />

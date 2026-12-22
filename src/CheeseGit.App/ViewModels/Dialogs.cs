@@ -15,7 +15,9 @@ namespace CheeseGit.App.ViewModels;
 /// <summary>A banner under the title bar (the old app's AlertBanners).</summary>
 public sealed partial class AlertViewModel(MainViewModel owner, string message, bool isError, string? actionLabel, Func<Task>? action) : ObservableObject
 {
-    public string Message { get; } = message;
+    /// <summary>Changes only for an alert about a failure that goes on (<see cref="RepoTabViewModel"/>'s refresh alert).</summary>
+    [ObservableProperty]
+    public partial string Message { get; internal set; } = message;
 
     public bool IsError { get; } = isError;
 
