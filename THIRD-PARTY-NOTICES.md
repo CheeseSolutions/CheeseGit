@@ -18,8 +18,8 @@ inside them.
 | MicroCom.Runtime 0.11.7 | MIT | https://github.com/kekekeks/MicroCom |
 | NWayland 0.11.0 (Linux only) | MIT | https://github.com/kekekeks/NWayland |
 | CommunityToolkit.Mvvm 8.4.2 | MIT | https://github.com/CommunityToolkit/dotnet |
-| TextMateSharp 2.0.4 | MIT | https://github.com/danipen/TextMateSharp |
-| TextMateSharp.Grammars 2.0.4 (syntax grammars and themes) | MIT | https://github.com/danipen/TextMateSharp |
+| TextMateSharp 2.0.5 | MIT | https://github.com/danipen/TextMateSharp |
+| TextMateSharp.Grammars 2.0.5 (syntax grammars and themes) | MIT | https://github.com/danipen/TextMateSharp |
 | Onigwrap 1.0.11 | MIT | https://github.com/aikawayataro/Onigwrap |
 | Oniguruma (native, inside Onigwrap) | BSD-2-Clause | https://github.com/kkos/oniguruma |
 | .NET runtime and libraries | MIT | https://github.com/dotnet/runtime |
@@ -459,7 +459,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED *AS IS*, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-## TextMateSharp 2.0.4
+## TextMateSharp 2.0.5
 
 License: MIT. Source: https://github.com/danipen/TextMateSharp
 
@@ -487,7 +487,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## TextMateSharp.Grammars 2.0.4 (syntax grammars and themes)
+## TextMateSharp.Grammars 2.0.5 (syntax grammars and themes)
 
 License: MIT. Source: https://github.com/danipen/TextMateSharp
 
@@ -979,7 +979,7 @@ Copyright © Serilog Contributors
 
 ## Notices of the syntax grammars
 
-The projects whose grammars TextMateSharp.Grammars 2.0.4 contains, with the languages they are used for.
+The projects whose grammars TextMateSharp.Grammars 2.0.5 contains, with the languages they are used for.
 
 - https://github.com/AnsonYeung/vscode-pascal-language-basics (pascal)
 
