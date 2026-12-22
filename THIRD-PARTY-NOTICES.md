@@ -1,8 +1,8 @@
 # Third-party notices
 
 CheeseGit is licensed under GPL-3.0-or-later (see `LICENSE`). Builds of CheeseGit include the components below,
-each under its own license. Their license texts follow the table. CheeseGit runs the system's `git`; it does not
-bundle it. At the end are the notices of the syntax grammars, and those that SkiaSharp and .NET give for the libraries
+each under its own license. Their license texts follow the table. CheeseGit runs the system's `git`; only the
+Flatpak bundles git (GPL-2.0) and git-lfs (MIT, licence in `/app/share/licenses/git-lfs`). At the end are the notices of the syntax grammars, and those that SkiaSharp and .NET give for the libraries
 inside them.
 
 | Component | License | Source |
