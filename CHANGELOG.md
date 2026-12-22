@@ -5,6 +5,15 @@ All notable changes to this project are documented in this file. The format is b
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). It is generated from `changes/unreleased/` at each
 release (`dotnet cheese changes release`).
 
+## [0.11.0] - 2026-12-22
+
+### Changed
+- Cloning shows git's progress: the phase and its count, the transfer size and speed, and a bar. A large clone no longer looks stuck.
+
+### Fixed
+- A refresh that keeps failing shows one alert, which goes away once refreshing works again.
+- The Flatpak includes Git LFS. Without it, repositories that use LFS could not show their changes and raised one error after another.
+
 ## [0.10.0] - 2026-12-10
 
 ### Added
