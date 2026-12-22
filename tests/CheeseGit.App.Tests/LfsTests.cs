@@ -216,13 +216,27 @@ public class LfsTests
 
     private static void BreakFilter(TempRepo repo, string command = "no-such-filter") => repo.Raw("config", "filter.lfs.clean", command);
 
+    /// <summary>False while a background refresh reads the file: Windows refuses to overwrite a file that git has mapped.</summary>
+    private static bool TryWrite(TempRepo repo, string file, string content)
+    {
+        try
+        {
+            repo.Write(file, content);
+            return true;
+        }
+        catch (IOException)
+        {
+            return false;
+        }
+    }
+
     /// <summary>Same size, other content: git has to run the filter to compare it.</summary>
     private static async Task FailRefreshAsync(AppHarness app, TempRepo repo, string file, string content)
     {
         var failed = 0;
         void Count(SnapshotParts parts, Exception e) => Interlocked.Increment(ref failed);
         app.Tab.Session!.RefreshFailed += Count;
-        repo.Write(file, content);
+        await AppHarness.Until(() => TryWrite(repo, file, content), $"{file} to be writable");
         app.Tab.Session.Invalidate(SnapshotParts.Status);
         await AppHarness.Until(() => Volatile.Read(ref failed) > 0, "the refresh to fail");
         app.Tab.Session.RefreshFailed -= Count;
