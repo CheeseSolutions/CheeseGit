@@ -3,7 +3,8 @@
 # Not for Flathub.
 #
 # The app is the release tarball built with -p:CheeseUpdater=false: Flatpak updates it, so the app only
-# says when a new version exists. git is not in the runtime and is bundled (docs/release.md); ssh and gpg are.
+# says when a new version exists. git and git-lfs are not in the runtime and are bundled (docs/release.md); ssh and gpg
+# are.
 id: io.github.CheeseSolutions.CheeseGit
 runtime: org.freedesktop.Platform
 runtime-version: '26.08'
@@ -40,6 +41,26 @@ modules:
         mirror-urls:
           - https://mirrors.edge.kernel.org/pub/software/scm/git/git-2.56.0.tar.xz
         sha256: 26c56c296b38c0695b26fa95f475f1d01704d2d38e73465ca30b0b2f5dc789d3
+
+  # The user's ~/.gitconfig applies in the sandbox, and "git lfs install" makes the filter required there: without
+  # git-lfs, git status fails in every repository that uses LFS. A static Go binary, from git-lfs's own release.
+  - name: git-lfs
+    buildsystem: simple
+    build-commands:
+      - install -Dm755 git-lfs /app/bin/git-lfs
+      - install -Dm644 LICENSE.md /app/share/licenses/git-lfs/LICENSE.md
+    sources:
+      - type: archive
+        only-arches: [x86_64]
+        url: https://github.com/git-lfs/git-lfs/releases/download/v3.8.1/git-lfs-linux-amd64-v3.8.1.tar.gz
+        sha256: e72cf723a4a660438862282e8aecf3885fc8123e88bfcad534cf6b941a354b75
+      - type: archive
+        only-arches: [aarch64]
+        url: https://github.com/git-lfs/git-lfs/releases/download/v3.8.1/git-lfs-linux-arm64-v3.8.1.tar.gz
+        sha256: 67895dd77b63329796bc5efdd47b57f218e1f7b98717ebaf936a8238dbcaec0f
+      - type: file
+        url: https://raw.githubusercontent.com/git-lfs/git-lfs/v3.8.1/LICENSE.md
+        sha256: 4fae9062ab5cdd5fb15486b728534d8aded8b4ae9d84b6d66a956f5162c366b6
 
   - name: cheesegit
     buildsystem: simple

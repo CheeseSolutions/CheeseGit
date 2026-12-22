@@ -368,7 +368,7 @@ public sealed partial class RepoTabViewModel : ObservableObject, IDisposable
             session.SnapshotChanged += change => Dispatcher.UIThread.Post(() => Apply(change.Snapshot));
             session.Refreshed += parts => Dispatcher.UIThread.Post(() => OnRefreshed(parts));
             session.CurrentOperationChanged += label => Dispatcher.UIThread.Post(() => CurrentOperation = label);
-            session.RefreshFailed += e => Dispatcher.UIThread.Post(() => _shell.ShowError($"{Name}: {e.Message}"));
+            session.RefreshFailed += (parts, e) => Dispatcher.UIThread.Post(() => OnRefreshFailed(parts, e));
             Apply(session.Snapshot);
             OnRefreshed(SnapshotParts.All);
             await CheckLfsAsync();
@@ -395,9 +395,68 @@ public sealed partial class RepoTabViewModel : ObservableObject, IDisposable
         if (_conflicts is { Busy: false } dialog && !CanResolveOperation) dialog.Cancel();
     }
 
+    // ── Failed refreshes ──────────────────────────────────────────────
+
+    /// <summary>The parts whose last refresh failed: what the tab shows of them is old.</summary>
+    private SnapshotParts _failedParts;
+
+    private string _refreshError = "";
+
+    private AlertViewModel? _refreshAlert;
+
+    /// <summary>The user closed the alert (or the LFS banner) about the current failure: quiet until a refresh works again.</summary>
+    private bool _refreshAlertDismissed;
+
+    private void OnRefreshFailed(SnapshotParts parts, Exception e)
+    {
+        if (_disposed) return;
+        var isNew = _failedParts == SnapshotParts.None;
+        _failedParts |= parts;
+        _refreshError = $"{Name}: {e.Message}";
+        UpdateRefreshAlert();
+        // git-lfs may have been removed since the tab opened; the banner then explains the failure.
+        if (isNew && LfsSetup is LfsSetup.Ready) _ = CheckLfsAsync();
+    }
+
+    private void OnRefreshRecovered(SnapshotParts parts)
+    {
+        if (_failedParts == SnapshotParts.None) return;
+        _failedParts &= ~parts;
+        // The rest failed along with these and nothing else would re-read it.
+        if (_failedParts != SnapshotParts.None) Session?.Invalidate(_failedParts);
+        else _refreshAlertDismissed = false;
+        UpdateRefreshAlert();
+    }
+
+    /// <summary>
+    /// One alert per tab, however often the refresh fails and whatever git says each time: a missing
+    /// git-lfs failed 619 refreshes in four hours, and its message names whichever file came first,
+    /// so telling failures apart by message stacked up alerts and brought dismissed ones back.
+    /// </summary>
+    private void UpdateRefreshAlert()
+    {
+        LfsBlocksStatus = LfsNotInstalled && (_failedParts & SnapshotParts.Status) != 0;
+        var show = !_disposed && _failedParts != SnapshotParts.None && !LfsBlocksStatus && !_refreshAlertDismissed;
+        if (!show)
+        {
+            if (_refreshAlert is not null) _shell.Alerts.Remove(_refreshAlert);
+            _refreshAlert = null;
+        }
+        else if (_refreshAlert is not null && _shell.Alerts.Contains(_refreshAlert))
+        {
+            _refreshAlert.Message = _refreshError;
+        }
+        else
+        {
+            _refreshAlert = new AlertViewModel(_shell, _refreshError, isError: true, null, null) { OnDismissed = () => _refreshAlertDismissed = true };
+            _shell.Alerts.Add(_refreshAlert);
+        }
+    }
+
     private void OnRefreshed(SnapshotParts parts)
     {
         if (_disposed) return;
+        OnRefreshRecovered(parts);
         if ((parts & SnapshotParts.Status) != 0)
         {
             Staging.ReloadStats();
@@ -412,15 +471,15 @@ public sealed partial class RepoTabViewModel : ObservableObject, IDisposable
     {
         Session?.Invalidate(SnapshotParts.Status);
         // Git LFS may have been installed or set up in a terminal meanwhile.
-        if (HasLfsBanner) _ = CheckLfsAsync();
+        if (HasLfsBanner || LfsBlocksStatus) _ = CheckLfsAsync();
     }
 
     // ── Git LFS ───────────────────────────────────────────────────────
 
     /// <summary>Whether the repository uses LFS and git-lfs is ready for it; read when the tab opens.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(LfsBanner), nameof(HasLfsBanner), nameof(LfsNotInstalled), nameof(LfsCanSetUp))]
-    public partial LfsSetup LfsSetup { get; private set; } = LfsSetup.NotUsed;
+    [NotifyPropertyChangedFor(nameof(LfsBanner), nameof(HasLfsBanner), nameof(LfsNotInstalled), nameof(LfsCanGet), nameof(LfsCanSetUp))]
+    public partial LfsSetup LfsSetup { get; internal set; } = LfsSetup.NotUsed;
 
     /// <summary>"Not now" on the banner: hidden until the tab is opened again.</summary>
     [ObservableProperty]
@@ -432,8 +491,28 @@ public sealed partial class RepoTabViewModel : ObservableObject, IDisposable
 
     internal bool CanTrackWithLfs => LfsInstalled && LfsSetup is LfsSetup.Ready or LfsSetup.NotUsed;
 
-    public string? LfsBanner => LfsBannerDismissed ? null : LfsSetup switch
+    /// <summary>
+    /// The status cannot be read while git-lfs is missing: git runs the LFS filter on changed files, and
+    /// <c>filter.lfs.required</c> (which <c>git lfs install</c> sets) makes its failure fatal. The
+    /// banner says so instead of an alert with git's message, even after "Not now" on its milder text.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(LfsBanner), nameof(HasLfsBanner))]
+    public partial bool LfsBlocksStatus { get; private set; }
+
+    /// <summary>
+    /// The Flatpak brings its own git-lfs and cannot run the system's, so getting it from the website
+    /// does not help there.
+    /// </summary>
+    internal static bool InFlatpak { get; set; } = File.Exists("/.flatpak-info");
+
+    public bool LfsCanGet => LfsNotInstalled && !InFlatpak;
+
+    public string? LfsBanner => (LfsBlocksStatus ? _refreshAlertDismissed : LfsBannerDismissed) ? null : LfsSetup switch
     {
+        LfsSetup.NotInstalled when InFlatpak => (LfsBlocksStatus ? "The list of changes is out of date. " : "") +
+            "This repository uses Git LFS, which is missing from this Flatpak. A git-lfs installed on the system cannot be used from inside it; update or reinstall CheeseGit.",
+        LfsSetup.NotInstalled when LfsBlocksStatus => "The list of changes is out of date: this repository uses Git LFS, which is not installed, and git could not read the changed files.",
         LfsSetup.NotInstalled => "This repository uses Git LFS, which is not installed. Images and other large files show as small pointer files, and new ones would be committed without LFS.",
         LfsSetup.NotConfigured => "Git LFS is not set up for this repository. Checkouts leave pointer files in place of large files, and pushes can leave the large files behind.",
         _ => null,
@@ -504,7 +583,12 @@ public sealed partial class RepoTabViewModel : ObservableObject, IDisposable
             });
             if (_disposed) return;
             LfsInstalled = installed;
+            var wasMissing = LfsNotInstalled;
             LfsSetup = setup;
+            if (_failedParts == SnapshotParts.None) return;
+            // Installed meanwhile: read again what failed without it, and let the result decide about the alert.
+            if (wasMissing && !LfsNotInstalled) session.Invalidate(_failedParts);
+            else UpdateRefreshAlert();
         }
         catch (Exception e) when (e is GitException or IOException or UnauthorizedAccessException or ObjectDisposedException)
         {
@@ -529,7 +613,14 @@ public sealed partial class RepoTabViewModel : ObservableObject, IDisposable
     private Task GetLfs() => _shell.OpenUrlAsync("https://git-lfs.com");
 
     [RelayCommand]
-    private void DismissLfsBanner() => LfsBannerDismissed = true;
+    private void DismissLfsBanner()
+    {
+        if (LfsBlocksStatus) _refreshAlertDismissed = true;
+        LfsBannerDismissed = true;
+        // Already dismissed once with the milder text: the property above did not change.
+        OnPropertyChanged(nameof(LfsBanner));
+        OnPropertyChanged(nameof(HasLfsBanner));
+    }
 
     /// <summary>
     /// Runs a mutation on the session's queue. Failures become an error
@@ -706,6 +797,7 @@ public sealed partial class RepoTabViewModel : ObservableObject, IDisposable
     {
         if (_disposed) return;
         _disposed = true;
+        UpdateRefreshAlert(); // Its alert would outlive the tab.
         History.Dispose();
         // Dispose waits for a running mutation; do it off the UI thread.
         var session = Session;

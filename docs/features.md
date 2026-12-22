@@ -60,6 +60,9 @@ How each part of the app behaves, and why where it is not obvious. Tests named h
   - Rows of LFS files show an LFS tag and no line counts. Status runs `check-attr` only when the repository may use
     LFS; a commit's files use that commit's attributes (git 2.40+).
   - A banner offers to install or set up Git LFS when the repository uses it and it is missing or not configured.
+    When git cannot read the status without git-lfs (the filter is required), the banner says that the list of changes
+    is out of date, and no alert with git's message is shown. The Flatpak has its own git-lfs, so the banner there does
+    not offer the website.
   - A large binary file that is added and not in LFS gets an offer to track its extension with Git LFS.
   - In conflicts, LFS and binary files offer only Current and Incoming: a union would be a broken pointer or garbage.
 - Other binary files say so in one line (see `work/roadmap.md` for the planned info card).

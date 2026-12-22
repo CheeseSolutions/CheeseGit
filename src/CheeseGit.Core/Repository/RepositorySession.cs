@@ -86,8 +86,11 @@ public sealed class RepositorySession : IDisposable
     /// </summary>
     public event Action<SnapshotParts>? Refreshed;
 
-    /// <summary>A background refresh failed (for example, the repository was deleted).</summary>
-    public event Action<Exception>? RefreshFailed;
+    /// <summary>
+    /// A background refresh failed (for example, the repository was deleted). The parts it was to
+    /// re-read keep their old values until a later refresh covers them (<see cref="Refreshed"/>).
+    /// </summary>
+    public event Action<SnapshotParts, Exception>? RefreshFailed;
 
     internal RepositoryWatcher? Watcher => _watcher;
 
@@ -263,7 +266,7 @@ public sealed class RepositorySession : IDisposable
         }
         catch (Exception e) when (!throwOnError && e is GitException or IOException or OperationCanceledException)
         {
-            if (e is not OperationCanceledException) RefreshFailed?.Invoke(e);
+            if (e is not OperationCanceledException) RefreshFailed?.Invoke(parts, e);
             return;
         }
 

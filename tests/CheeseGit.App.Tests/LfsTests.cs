@@ -200,6 +200,94 @@ public class LfsTests
         Assert.False(app.Tab.HasLfsBanner);
     }
 
+    /// <summary>A repository whose LFS filter is required and does not run, as in a Flatpak without git-lfs.</summary>
+    private static TempRepo BrokenFilterRepo()
+    {
+        var repo = TempRepo.Init();
+        repo.Raw("config", "filter.lfs.clean", "cat");
+        repo.Raw("config", "filter.lfs.smudge", "cat");
+        repo.Raw("config", "filter.lfs.required", "true");
+        repo.Write(".gitattributes", "*.bin filter=lfs -text\n");
+        repo.Write("a.bin", "aaaa");
+        repo.Write("b.bin", "bbbb");
+        repo.CommitAll("files");
+        return repo;
+    }
+
+    private static void BreakFilter(TempRepo repo, string command = "no-such-filter") => repo.Raw("config", "filter.lfs.clean", command);
+
+    /// <summary>Same size, other content: git has to run the filter to compare it.</summary>
+    private static async Task FailRefreshAsync(AppHarness app, TempRepo repo, string file, string content)
+    {
+        var failed = 0;
+        void Count(SnapshotParts parts, Exception e) => Interlocked.Increment(ref failed);
+        app.Tab.Session!.RefreshFailed += Count;
+        repo.Write(file, content);
+        app.Tab.Session.Invalidate(SnapshotParts.Status);
+        await AppHarness.Until(() => Volatile.Read(ref failed) > 0, "the refresh to fail");
+        app.Tab.Session.RefreshFailed -= Count;
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+    }
+
+    [AvaloniaFact]
+    public async Task A_refresh_that_keeps_failing_shows_one_alert_until_it_works_again()
+    {
+        using var repo = BrokenFilterRepo();
+        using var app = await AppHarness.OpenAsync(repo);
+        await app.Tab.CheckLfsAsync();
+        app.Tab.LfsSetup = LfsSetup.NotConfigured; // Whether or not this machine has git-lfs.
+        BreakFilter(repo);
+
+        await FailRefreshAsync(app, repo, "b.bin", "BBBB");
+        await AppHarness.Until(() => app.Main.Alerts.Count == 1, "the alert");
+        Assert.Contains("no-such-filter", app.Main.Alerts[0].Message);
+        BreakFilter(repo, "other-missing-filter"); // git's message changes, as it does with the file it names.
+        await FailRefreshAsync(app, repo, "a.bin", "AAAA");
+        await AppHarness.Until(() => app.Main.Alerts.Count == 1 && app.Main.Alerts[0].Message.Contains("other-missing-filter", StringComparison.Ordinal), "the alert's new message");
+
+        app.Main.Alerts[0].DismissCommand.Execute(null);
+        await FailRefreshAsync(app, repo, "a.bin", "AaAa");
+        AppHarness.NoAlerts(app.Main);
+
+        repo.Raw("config", "filter.lfs.clean", "cat");
+        app.Tab.Session!.Invalidate(SnapshotParts.Status);
+        await AppHarness.Until(() => app.UnstagedPaths.Count == 2, "the status to be read again");
+        BreakFilter(repo);
+        await FailRefreshAsync(app, repo, "a.bin", "aAaA");
+        await AppHarness.Until(() => app.Main.Alerts.Count == 1, "an alert about the new failure");
+
+        repo.Raw("config", "filter.lfs.clean", "cat");
+        app.Tab.Session.Invalidate(SnapshotParts.Status);
+        await AppHarness.Until(() => app.Main.Alerts.Count == 0, "the alert to go");
+    }
+
+    [AvaloniaFact]
+    public async Task A_status_that_fails_without_git_lfs_shows_in_the_banner_instead_of_an_alert()
+    {
+        using var repo = BrokenFilterRepo();
+        using var app = await AppHarness.OpenAsync(repo);
+        await app.Tab.CheckLfsAsync();
+        app.Tab.LfsSetup = LfsSetup.NotInstalled;
+        app.Tab.DismissLfsBannerCommand.Execute(null);
+        Assert.False(app.Tab.HasLfsBanner);
+        BreakFilter(repo);
+
+        await FailRefreshAsync(app, repo, "a.bin", "AAAA");
+        await AppHarness.Until(() => app.Tab.HasLfsBanner, "the banner");
+        Assert.Contains("out of date", app.Tab.LfsBanner);
+        AppHarness.NoAlerts(app.Main);
+
+        app.Tab.DismissLfsBannerCommand.Execute(null);
+        await FailRefreshAsync(app, repo, "b.bin", "BBBB");
+        Assert.False(app.Tab.HasLfsBanner);
+        AppHarness.NoAlerts(app.Main);
+
+        repo.Raw("config", "filter.lfs.clean", "cat");
+        app.Tab.Session!.Invalidate(SnapshotParts.Status);
+        await AppHarness.Until(() => !app.Tab.LfsBlocksStatus, "the status to be read again");
+        AppHarness.NoAlerts(app.Main);
+    }
+
     [AvaloniaFact]
     public async Task A_large_new_binary_file_offers_tracking_with_lfs()
     {

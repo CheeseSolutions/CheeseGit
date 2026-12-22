@@ -120,7 +120,7 @@ public static class Program
             Console.WriteLine($"── v{change.Snapshot.Version}: {change.Changed}");
             Print(change.Snapshot);
         };
-        session.RefreshFailed += e => Console.Error.WriteLine($"refresh failed: {e.Message}");
+        session.RefreshFailed += (_, e) => Console.Error.WriteLine($"refresh failed: {e.Message}");
         var stop = new TaskCompletionSource();
         Console.CancelKeyPress += (_, e) =>
         {

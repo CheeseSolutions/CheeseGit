@@ -14,7 +14,9 @@
   AppImage's own desktop entry keeps the old app's `cheesegit.desktop` name, so it replaces that entry.
 - **winget id `CheeseSolutions.CheeseGit`** (`LPeter1997.CheeseGit` was never published). The Velopack `packId` stays
   `CheeseGit`: it is the update identity of every installed copy.
-- **git is not bundled**, except in the Flatpak, whose runtime has none.
+- **git and git-lfs are not bundled**, except in the Flatpak, whose runtime has neither. git-lfs is not optional there:
+  the user's `~/.gitconfig` makes the LFS filter required, so without it `git status` fails in LFS repositories. Their
+  versions are pinned in the template by hand; check git-lfs for security releases before a release.
 - **The AOT compiler comes from the SDK** (`global.json`): an SDK picks the ILCompiler it was built with, and that pack
   also supplies the runtime compiled into the binary. A vulnerability advisory on it fails restore (NuGet audit, NU1903;
   warnings are errors). The fix is a newer SDK; if one is not available yet, pin the patched pack with
@@ -41,7 +43,7 @@ that RID's OS, into `artifacts/package/<rid>/releases/`; settings are in `cheese
   version and checksums.
 - Velopack's authors (the Windows uninstall entry's publisher) are the SDK's `CheeseSolutions contributors`.
 - **Flatpak:** published by the CheeseSolutions Flatpak repository (CheeseHub ADR 0021), which fills
-  `packaging/flatpak/*.yml.in` for each stable release. It is the distro tarball on `org.freedesktop.Platform` 26.08 with git 2.56 built in (the runtime has ssh,
+  `packaging/flatpak/*.yml.in` for each stable release. It is the distro tarball on `org.freedesktop.Platform` 26.08 with git 2.56 and git-lfs 3.8 built in (the runtime has ssh,
   ssh-agent and gpg). Home and removable media are readable, plus the ssh-agent socket and gnupg. External merge
   tools and hooks that need host programs do not run inside it.
 - **Icons:** the master is `packaging/icon/icon.svg` (the suite's colour roles, see CheeseHub
